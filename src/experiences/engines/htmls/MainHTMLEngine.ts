@@ -2,13 +2,10 @@ import { HTMLLayerId } from '@/constants/HTMLLayerId';
 import { ViewId, type HTMLViewId } from '@/constants/ViewId';
 import type HTMLViewBase from '@/views/htmls/bases/HTMLViewBase';
 import LoaderHTMLView from '@/views/htmls/loaders/LoaderHTMLView';
-import World1HTMLView from '@/views/htmls/worlds/World1HTMLView';
-import World2HTMLView from '@/views/htmls/worlds/World2HTMLView';
-import WorldMenuHTMLView from '@/views/htmls/worlds/WorldMenuHTMLView';
 import { DomUtils } from '@benjos/cookware';
 
 class MainHTMLEngine {
-    private static readonly _ENTRY_VIEW_IDS: HTMLViewId[] = [ViewId.HTML_WORLD_MENU];
+    private static readonly _ENTRY_VIEW_IDS: HTMLViewId[] = [];
 
     declare private _domElementContainer: HTMLElement;
     private readonly _viewBuilder = new Map<HTMLViewId, new () => HTMLViewBase>();
@@ -23,9 +20,6 @@ class MainHTMLEngine {
 
     private _declareViews(): void {
         this._viewBuilder.set(ViewId.HTML_LOADER, LoaderHTMLView);
-        this._viewBuilder.set(ViewId.HTML_WORLD_1, World1HTMLView);
-        this._viewBuilder.set(ViewId.HTML_WORLD_2, World2HTMLView);
-        this._viewBuilder.set(ViewId.HTML_WORLD_MENU, WorldMenuHTMLView);
     }
 
     private _generateView(viewId: HTMLViewId): HTMLViewBase {

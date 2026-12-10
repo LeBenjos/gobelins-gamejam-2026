@@ -7,8 +7,7 @@ import { ViewId } from '@/constants/ViewId';
 import DebugManager from '@/managers/DebugManager';
 import DomKeyboardManager from '@/managers/doms/DomKeyboardManager';
 import MainThreeWebGLRenderer from '@/renderers/threes/MainThreeWebGLRenderer';
-import World1ThreeView from '@/views/threes/worlds/World1ThreeView';
-import World2ThreeView from '@/views/threes/worlds/World2ThreeView';
+import InputsThreeView from '@/views/threes/worlds/InputsThreeView';
 import { DomUtils } from '@benjos/cookware';
 import { KeyboardCode } from '@benjos/spices';
 import { MeshStandardMaterial, Scene } from 'three';
@@ -68,8 +67,7 @@ class MainThreeApp extends ThreeAppBase {
     }
 
     protected override _declareViews(): void {
-        this._viewBuilder.set(ViewId.THREE_WORLD_1, World1ThreeView);
-        this._viewBuilder.set(ViewId.THREE_WORLD_2, World2ThreeView);
+        this._viewBuilder.set(ViewId.THREE_INPUTS, InputsThreeView);
     }
 
     protected override _generateComposer(): ThreeEffectComposerBase {
@@ -124,12 +122,6 @@ class MainThreeApp extends ThreeAppBase {
     private _generateViewsDebugFolder(folder: FolderApi): FolderApi {
         const viewsFolder = folder.addFolder({ title: 'Views', expanded: false });
         viewsFolder.addButton({ title: 'resetCurrentView' }).on('click', () => this._currentView?.init());
-        viewsFolder
-            .addButton({ title: 'switchWorld1' })
-            .on('click', () => void this.setCurrentView(ViewId.THREE_WORLD_1));
-        viewsFolder
-            .addButton({ title: 'switchWorld2' })
-            .on('click', () => void this.setCurrentView(ViewId.THREE_WORLD_2));
         return viewsFolder;
     }
 
