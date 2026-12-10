@@ -1,0 +1,93 @@
+@use '../../../styles/abstracts/import.scss' as *;
+
+$introFadeInDuration: 0.5s;
+$outroFadeOutDuration: 1.5s;
+
+body {
+    > #app,
+    > #root {
+        > #loader {
+            .html-view {
+                transition-duration: $outroFadeOutDuration;
+
+                &.show {
+                    transition-duration: $introFadeInDuration;
+                    pointer-events: auto;
+                }
+            }
+        }
+    }
+}
+
+#loader {
+    z-index: 999999;
+
+    .loading-screen {
+        z-index: 1;
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100dvw;
+        height: 100dvh;
+        user-select: none;
+
+        .loading-progress {
+            z-index: 2;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            padding-bottom: 2.5rem;
+            opacity: 1;
+            font-size: 2rem;
+            color: $white;
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+
+            &[hidden] {
+                display: none;
+            }
+        }
+
+        .loading-bar {
+            z-index: 1;
+            width: 100dvw;
+            height: 0.25rem;
+            position: absolute;
+            top: 50%;
+            left: 0;
+            opacity: 1;
+            background-color: $white;
+            transform-origin: top left;
+            translate: 0 -50%;
+            scale: var(--loading-progress, 0) 1;
+
+            &.ended {
+                transform-origin: top right;
+                animation: outBar $outroFadeOutDuration cubic-bezier(0.77, 0, 0.175, 1) forwards;
+
+                @keyframes outBar {
+                    0% {
+                        scale: 1 1;
+                    }
+
+                    100% {
+                        scale: 0 1;
+                    }
+                }
+            }
+        }
+
+        .loading-error {
+            z-index: 2;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            margin: 0;
+            font-size: 1.5rem;
+            color: $white;
+        }
+    }
+}

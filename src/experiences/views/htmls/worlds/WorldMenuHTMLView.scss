@@ -1,0 +1,24 @@
+@use '../../../styles/abstracts/import.scss' as *;
+
+body {
+    > #app,
+    > #root {
+        .world-menu {
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            gap: 1rem;
+            padding: 2rem;
+
+            .world-menu-button {
+                padding: 0.75rem 1.5rem;
+                border: none;
+                border-radius: 999px;
+                background-color: $black;
+                color: $white;
+                font: inherit;
+                cursor: pointer;
+            }
+        }
+    }
+}

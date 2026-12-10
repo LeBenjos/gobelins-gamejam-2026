@@ -1,0 +1,21 @@
+@use '../../../styles/abstracts/import.scss' as *;
+
+body {
+    > #app,
+    > #root {
+        .world-1 {
+            padding: 2rem;
+
+            .world-1-title {
+                margin: 0;
+                color: $black;
+            }
+
+            .world-1-doc-link {
+                display: inline-block;
+                margin-top: 0.5rem;
+                color: $black;
+            }
+        }
+    }
+}

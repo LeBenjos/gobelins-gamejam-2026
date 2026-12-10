@@ -1,0 +1,7 @@
+dist
+node_modules
+*.min.js
+*.min.css
+public/assets
+package-lock.json
+.claude

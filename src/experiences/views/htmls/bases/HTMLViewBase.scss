@@ -1,0 +1,42 @@
+$viewTransition: 0.5s;
+
+body {
+    > #app,
+    > #root {
+        .html-view {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition-property: opacity, visibility;
+            transition-duration: $viewTransition;
+            transition-timing-function: ease;
+
+            &.show {
+                opacity: 1;
+                visibility: visible;
+
+                a,
+                button,
+                input,
+                select,
+                textarea,
+                label,
+                [tabindex] {
+                    pointer-events: auto;
+                }
+            }
+        }
+
+        > .html-view.show {
+            @starting-style {
+                opacity: 0;
+                visibility: hidden;
+            }
+        }
+    }
+}

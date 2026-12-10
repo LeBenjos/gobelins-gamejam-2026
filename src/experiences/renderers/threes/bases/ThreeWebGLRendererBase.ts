@@ -1,0 +1,37 @@
+import DomResizeManager from '@/managers/doms/DomResizeManager';
+import { Vector2, WebGLRenderer, type Camera, type Scene, type WebGLRendererParameters } from 'three';
+import type { FolderApi } from 'tweakpane';
+
+export default abstract class ThreeWebGLRendererBase extends WebGLRenderer {
+    protected readonly _maxPixelRatio: number = 2;
+    private readonly _scene: Scene;
+    private _camera: Camera;
+    private readonly _size = new Vector2();
+
+    constructor(scene: Scene, camera: Camera, parameters: WebGLRendererParameters = {}) {
+        super(parameters);
+
+        this._scene = scene;
+        this._camera = camera;
+    }
+
+    public setCamera(camera: Camera): void {
+        this._camera = camera;
+    }
+
+    public resize(width: number, height: number): void {
+        const pixelRatio = Math.min(DomResizeManager.pixelRatio, this._maxPixelRatio);
+        this.getSize(this._size);
+        if (this._size.x === width && this._size.y === height && this.getPixelRatio() === pixelRatio) return;
+        this.setSize(width, height, false);
+        if (this.getPixelRatio() !== pixelRatio) this.setPixelRatio(pixelRatio);
+    }
+
+    public update(_dt: number): void {
+        this.render(this._scene, this._camera);
+    }
+
+    public setupDebug(_folder: FolderApi): void {
+        //
+    }
+}

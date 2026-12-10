@@ -1,0 +1,83 @@
+import { HTMLLayerId } from '@/constants/HTMLLayerId';
+import { ViewId, type HTMLViewId } from '@/constants/ViewId';
+import type HTMLViewBase from '@/views/htmls/bases/HTMLViewBase';
+import LoaderHTMLView from '@/views/htmls/loaders/LoaderHTMLView';
+import World1HTMLView from '@/views/htmls/worlds/World1HTMLView';
+import World2HTMLView from '@/views/htmls/worlds/World2HTMLView';
+import WorldMenuHTMLView from '@/views/htmls/worlds/WorldMenuHTMLView';
+import { DomUtils } from '@benjos/cookware';
+
+class MainHTMLEngine {
+    private static readonly _ENTRY_VIEW_IDS: HTMLViewId[] = [ViewId.HTML_WORLD_MENU];
+
+    declare private _domElementContainer: HTMLElement;
+    private readonly _viewBuilder = new Map<HTMLViewId, new () => HTMLViewBase>();
+    private readonly _views = new Map<HTMLViewId, HTMLViewBase>();
+    private readonly _currentViewByLayer = new Map<HTMLLayerId, HTMLViewBase>();
+
+    public init(): void {
+        this._domElementContainer = DomUtils.GetApp();
+        this._declareViews();
+        this._generateView(ViewId.HTML_LOADER).init();
+    }
+
+    private _declareViews(): void {
+        this._viewBuilder.set(ViewId.HTML_LOADER, LoaderHTMLView);
+        this._viewBuilder.set(ViewId.HTML_WORLD_1, World1HTMLView);
+        this._viewBuilder.set(ViewId.HTML_WORLD_2, World2HTMLView);
+        this._viewBuilder.set(ViewId.HTML_WORLD_MENU, WorldMenuHTMLView);
+    }
+
+    private _generateView(viewId: HTMLViewId): HTMLViewBase {
+        const ViewConstructor = this._viewBuilder.get(viewId);
+        if (!ViewConstructor) throw new Error(`[MainHTMLEngine]: view '${viewId}' is not declared`);
+        const view = new ViewConstructor();
+        view.htmlElement.style.zIndex = String(Object.values(HTMLLayerId).indexOf(view.layerId) + 1);
+        this._views.set(viewId, view);
+        return view;
+    }
+
+    public async setEntryViews(): Promise<void> {
+        await Promise.all(MainHTMLEngine._ENTRY_VIEW_IDS.map((viewId) => this.show(viewId)));
+    }
+
+    public async show(viewId: HTMLViewId): Promise<void> {
+        const view = this.getViewById(viewId) ?? this._generateView(viewId);
+        const previousView = this._currentViewByLayer.get(view.layerId);
+        if (previousView === view) return;
+        this._currentViewByLayer.set(view.layerId, view);
+        const transitions = [this._mountView(view)];
+        if (previousView) transitions.push(this._unmountView(previousView));
+        await Promise.all(transitions);
+    }
+
+    public async hide(viewId: HTMLViewId): Promise<void> {
+        const view = this.getViewById(viewId);
+        if (!view || !this._isShown(view)) return;
+        this._currentViewByLayer.delete(view.layerId);
+        await this._unmountView(view);
+    }
+
+    private async _mountView(view: HTMLViewBase): Promise<void> {
+        if (!view.htmlElement.isConnected) this._domElementContainer.appendChild(view.htmlElement);
+        view.init();
+        await view.show();
+    }
+
+    private async _unmountView(view: HTMLViewBase): Promise<void> {
+        await view.hide();
+        if (this._isShown(view)) return;
+        view.reset();
+        view.htmlElement.remove();
+    }
+
+    private _isShown(view: HTMLViewBase): boolean {
+        return this._currentViewByLayer.get(view.layerId) === view;
+    }
+
+    public getViewById(viewId: HTMLViewId): HTMLViewBase | null {
+        return this._views.get(viewId) ?? null;
+    }
+}
+
+export default new MainHTMLEngine();

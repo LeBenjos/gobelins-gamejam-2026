@@ -1,0 +1,469 @@
+# 🎨 Three.js Experience Boilerplate
+
+Three.js + Vite + TypeScript boilerplate for web experiences: a 3D scene, worlds you switch between behind a loader, HTML views on layers, and a debug panel.
+
+## 🚀 Quick start
+
+```bash
+npm i
+npm run dev
+```
+
+Open the printed URL, and add `#debug` to it for the debug panel.
+
+### Scripts
+
+| Script                 | When to use it                                                    |
+| ---------------------- | ----------------------------------------------------------------- |
+| `npm run dev`          | While working: dev server with hot reload.                        |
+| `npm run build`        | To deploy: type-checks, then builds to `dist/`.                   |
+| `npm run preview`      | To check the built site locally before deploying.                 |
+| `npm run typecheck`    | Types only, faster than a build.                                  |
+| `npm run lint`         | ESLint, zero warnings allowed.                                    |
+| `npm run lint:fix`     | ESLint with automatic fixes.                                      |
+| `npm run format`       | Prettier on every file.                                           |
+| `npm run format:check` | Prettier, without writing.                                        |
+| `npm run verify`       | Before a commit: typecheck, lint and format check in one command. |
+
+## 🧭 How it works
+
+### Startup
+
+1. `index.html` shows the loading screen right away, then loads `src/main.ts`.
+2. `main.ts` calls `Experience.init()`.
+3. `InitCommand.load()` loads what the init needs (the debug libraries when `#debug` is on).
+4. `InitCommand.init()` runs its steps in order: utils, registries, models, managers, libs, shared assets, three shared assets, engines.
+5. The entry views start together: the HTML ones (`MainHTMLEngine._ENTRY_VIEW_IDS`) and the first world (`MainThreeEngine._ENTRY_VIEW_ID`), behind the loader.
+
+### The pieces
+
+- **Engines**: one per technology. `MainHTMLEngine` shows HTML views on layers; `MainThreeEngine` holds two three apps, `LoaderThreeApp` (the loader's canvas) and `MainThreeApp` (the experience).
+- **Apps** (`engines/threes/apps/`): an app owns a scene, its cameras, a renderer and its worlds, and switches worlds behind the loader.
+- **Worlds** (`views/threes/worlds/`): a three view, the content of one world. It generates its actors the first time it is shown.
+- **Actors** (`ThreeActorBase`): what is in the scene. An actor creates its content, combines behaviors, has its debug folder and frees what it created.
+- **Behaviors** (`ThreeBehaviorBase`): something an actor does, reusable by any actor, on a target given by its actor (rotate, animate, react to a click or a key…). It can be turned off (`isEnabled`), which stops its `update()`.
+- **Models** (`models/`): logic and state with no rendering. A model knows nobody and emits `Action`s; actors and HTML views listen.
+- **Registries** (`registries/`): reference data looked up by id (products, places, texts from a JSON or a CMS).
+- **HTML views** (`views/htmls/`): a `.html`, a `.scss` and a `.ts` side by side, shown on a layer.
+- **Managers** (`managers/`): singletons for the ticker, the DOM (keyboard, pointer, resize), assets, raycasting, loading and debug.
+
+### Folders
+
+```
+src/experiences/
+├── commands/      InitCommand: the startup steps
+├── engines/       MainHTMLEngine, MainThreeEngine and the three apps
+├── views/
+│   ├── htmls/     HTML views (loader, world examples)
+│   └── threes/    worlds, the loader view, and their actors
+├── behaviors/     behaviors
+├── models/        models (logic and state)
+├── registries/    registries (reference data)
+├── cameras/       camera controllers
+├── renderers/     WebGL renderers
+├── composers/     post-processing composer and passes
+├── materials/     custom materials
+├── shaders/       shared shader chunks
+├── managers/      singleton managers
+├── constants/     ids (AssetId, ViewId, CameraId, Object3DId, AnimationId…)
+├── types/         global declarations
+└── styles/        global styles
+```
+
+## 📏 Rules to know
+
+- **Singletons**: a singleton's constructor never reads another singleton. Anything that depends on one goes in `init()`, which `InitCommand` calls in order, so the order of `import`s never matters.
+- **Lifecycle**: worlds, actors, behaviors and HTML views are shown and left many times: their `init()` starts with `reset()`, and `reset()` undoes what `init()` did. Apps, engines and managers are initialized once and have no `reset()`. `dispose()` only frees GPU memory (geometries, materials, textures the class created), never a cached asset.
+- **Leaving a world**: its view is reset and the GPU memory its actors created is freed, but it stays cached; coming back re-uploads it, without reloading the assets. Cached assets (glTF, textures) stay on the GPU.
+- **Construction**: a constructor reads as a list of steps, `this._x = this._generateX();`. Each `_generateX()` creates its object, attaches it and returns it.
+- **Callbacks**: listeners are added in `_addCallbacks()`, which starts with `_removeCallbacks()`, and removed in `_removeCallbacks()`.
+- **Failures**: an error stops visibly with a clear message; it is fixed in dev, not caught.
+
+## 🍳 Recipes
+
+### Content
+
+#### Replace the template content
+
+Everything named `Template*` is an example to replace or delete:
+
+- actors in `views/threes/worlds/actors/` (`TemplateMeshThreeActor`, `TemplateMesh2ThreeActor`, `TemplateThreeGltfActor`, `TemplateFontThreeActor`) and `TemplateThreeBehavior`;
+- the pass `TemplateThreePass` and the `GlitchPass`, in `MainThreeEffectComposer`;
+- the loader's visual: `TemplateLoaderThreeActor` with `LoaderThreeMaterial`, and the HTML loading screen (`index.html`, `LoaderHTMLView.scss`);
+- the assets `public/assets/*/template.*` and their `AssetId.*_TEMPLATE`, declared in `InitCommand._initThreeSharedAssets()`;
+- the example worlds `World1ThreeView` and `World2ThreeView`, and their HTML views in `views/htmls/worlds/`;
+- the favicon, in `public/assets/icons/`.
+
+#### Add a world
+
+1. Add its id to `ThreeViewId` in `constants/ViewId.ts`.
+2. Create the view in `views/threes/worlds/`:
+
+    ```ts
+    export default class ForestThreeView extends ThreeViewBase {
+        constructor(scene: Scene) {
+            super(ViewId.THREE_FOREST, scene);
+        }
+
+        protected override _generateActors(): ThreeActorBase[] {
+            const actors = [new EnvironmentThreeActor(this._scene), new TreeThreeActor()];
+            for (const actor of actors) this.add(actor);
+            return actors;
+        }
+    }
+    ```
+
+3. Declare it in `MainThreeApp._declareViews()`: `this._viewBuilder.set(ViewId.THREE_FOREST, ForestThreeView);`.
+4. Switch to it with `MainThreeApp.setCurrentView(ViewId.THREE_FOREST)`. The loader shows, the world's assets load, then the loader hides. A call during a transition is ignored. To start on it, set `MainThreeEngine._ENTRY_VIEW_ID`.
+
+#### Add an actor
+
+```ts
+export default class TreeThreeActor extends ThreeActorBase {
+    private readonly _geometry: ConeGeometry;
+    private readonly _material: MeshStandardMaterial;
+    private readonly _mesh: Mesh;
+
+    constructor() {
+        super();
+        this._geometry = this._generateGeometry();
+        this._material = this._generateMaterial();
+        this._mesh = this._generateMesh();
+    }
+
+    private _generateGeometry(): ConeGeometry {
+        return new ConeGeometry();
+    }
+
+    private _generateMaterial(): MeshStandardMaterial {
+        return new MeshStandardMaterial();
+    }
+
+    private _generateMesh(): Mesh {
+        const mesh = new Mesh(this._geometry, this._material);
+        this.add(mesh);
+        return mesh;
+    }
+
+    public override dispose(): void {
+        this._geometry.dispose();
+        this._material.dispose();
+        super.dispose();
+    }
+}
+```
+
+An actor frees only what it created. Its debug goes in `setupDebug(folder)`: it creates its own folder and passes it to `super.setupDebug()`, which hands it to its behaviors.
+
+#### Add a behavior
+
+Where does code go?
+
+- It exists without anything displayed: a **Model**.
+- It is something an actor does that may be reused, tuned or switched off (a movement, an animation, a reaction to a click or a key): a **Behavior**.
+- Otherwise: the **Actor**.
+
+```ts
+export default class FloatThreeBehavior extends ThreeBehaviorBase {
+    private _elapsedTime = 0;
+
+    public override init(): void {
+        this.reset();
+        super.init();
+    }
+
+    public override reset(): void {
+        super.reset();
+        this._elapsedTime = 0;
+        this._target.position.y = 0;
+    }
+
+    public override update(dt: number): void {
+        this._elapsedTime += dt;
+        this._target.position.y = Math.sin(this._elapsedTime);
+    }
+}
+```
+
+Add it in the actor's constructor: `this._floatBehavior = this._addBehavior(new FloatThreeBehavior(this._mesh));`. Adding it in `init()` would add it again each time the world is shown. A behavior's `reset()` may run several times in a row, so it must be safe to call again.
+
+#### Use an object from Blender
+
+The name of a Blender object becomes the name of its node. Declare it in `constants/Object3DId.ts`, then, in an actor extending `ThreeGltfActorBase`:
+
+```ts
+const statue = this._getObjectByName(Object3DId.STATUE, Mesh);
+```
+
+The method checks the type and returns it typed. Watch out: an object with **one** material arrives as a `Mesh`, an object with **several** as a `Group` holding one `Mesh` per material (`Rock`, `Rock_1`…), and an Empty as an `Object3D`. Adding a material in Blender changes the type, and the error says so: "is a Group, not a Mesh". three also removes `.`, `:`, `/`, `[` and `]` from names and turns spaces into `_`: the bone `upper_arm.L` is `upper_armL`.
+
+The actor's `_gltfObject` is a clone: its objects belong to it, but its geometries and materials are shared with the cache. To change a material, clone it first and dispose the clone in `dispose()`.
+
+#### Play animations
+
+Declare the clip names in `constants/AnimationId.ts`. Add the behavior in the actor's constructor, and play in `init()`, after `super.init()`:
+
+```ts
+this._animationBehavior = this._addBehavior(
+    new AnimationThreeBehavior(this._gltfObject, ThreeAssetManager.getGltf(AssetId.CHARACTER).animations)
+);
+```
+
+```ts
+public override init(): void {
+    this.reset();
+    super.init();
+    this._animationBehavior.play(AnimationId.WALK);
+}
+```
+
+`init()` resets the behavior, which stops every clip: a `play()` in the constructor would be undone. `play()` crossfades from the current clip. A missing clip throws with the list of available names.
+
+#### Load assets
+
+- An asset used everywhere is declared in `InitCommand._initThreeSharedAssets()`.
+- An asset used by one or a few worlds is declared in their `declareAssets()`:
+
+    ```ts
+    public override declareAssets(): void {
+        ThreeAssetManager.addGltf(AssetId.TREE, AssetUtils.GetPath('gltfs/tree.glb'));
+    }
+    ```
+
+    Declaring the same id and path twice is ignored; the same id with another path throws.
+
+- Read an asset in the actors' generation (`ThreeAssetManager.getGltf(id)`…), never in a view's constructor: it is not loaded yet.
+- The loader's view is shown without loading, so it must not declare anything.
+
+Compressed glTF works out of the box: Draco and meshopt are plugged in.
+
+#### Textures
+
+What describes the image (`colorSpace`, `wrapping`) is given when declaring it:
+
+```ts
+ThreeAssetManager.addTexture(AssetId.BRICK, AssetUtils.GetPath('textures/brick.jpg'), { colorSpace: SRGBColorSpace });
+```
+
+What depends on the mesh (`repeat`, `offset`, `center`) is set in the actor on a clone, never on the cached texture: `const map = ThreeAssetManager.getTexture(AssetId.BRICK).clone();`. The clone shares the image and the GPU texture, and is disposed with the actor.
+
+#### KTX2 textures (optional)
+
+Not plugged in by default: it needs the renderer, adds 24 kB gzip and a 585 kB transcoder. To use GLBs with `KHR_texture_basisu`, add a method to `ThreeAssetManager`, which owns the glTF loader:
+
+```ts
+public enableKTX2(renderer: WebGLRenderer): void {
+    this._gltfLoader.setKTX2Loader(new KTX2Loader().detectSupport(renderer));
+}
+```
+
+Call it in `MainThreeApp.init()`, after `super.init()`: `ThreeAssetManager.enableKTX2(this._renderer);`. The renderer exists by then, and loading starts after. The transcoder is found and copied to the build by itself.
+
+#### Many objects
+
+No special class: an actor like the others.
+
+- **Same geometry, same material**: `InstancedMesh`.
+- **Different geometries, same material, one draw call**: `BatchedMesh`. It copies the geometries, so the sources can be disposed once added.
+- **Static objects**: merge the geometries.
+
+After `setMatrixAt`, set `instanceMatrix.needsUpdate = true` and call `computeBoundingSphere()`; otherwise frustum culling and raycasting keep the old positions. Use `setUsage(DynamicDrawUsage)` if instances move every frame. Raycasts return an `instanceId`. Geometries and materials taken from a glTF belong to the cache and are not disposed by the actor.
+
+#### Click a 3D object
+
+The actor listens to pointer presses and raycasts from the current camera:
+
+```ts
+public override init(): void {
+    this.reset();
+    super.init();
+    this._addCallbacks();
+}
+
+public override reset(): void {
+    super.reset();
+    this._removeCallbacks();
+}
+
+private _addCallbacks(): void {
+    this._removeCallbacks();
+    DomPointerManager.onPointerDown.add(this._onPointerDown);
+}
+
+private _removeCallbacks(): void {
+    DomPointerManager.onPointerDown.remove(this._onPointerDown);
+}
+
+private readonly _onPointerDown = (event: PointerEvent): void => {
+    const canvas = MainThreeApp.renderer.domElement;
+    if (event.target !== canvas) return;
+    const [intersection] = ThreeRaycasterManager.castFromCameraToPointer(
+        MainThreeApp.currentCameraController.camera,
+        [this._mesh],
+        canvas
+    );
+    if (intersection) ScoreModel.increment();
+};
+```
+
+A world calls its actors' `init()` when it is shown and their `reset()` when it is left, so the actor only listens while its world is shown. HTML views let clicks through to the canvas, except on their interactive elements. What a click changes beyond the actor, like a score, goes to a Model (here `ScoreModel`, one of the project's models). On an `InstancedMesh`, the intersection also gives the `instanceId`.
+
+### HTML views
+
+#### Add a view
+
+1. Add its id to `HTMLViewId` in `constants/ViewId.ts`.
+2. Create three files side by side in `views/htmls/<group>/`. The markup, `ScoreHTMLView.html`, has a single root with the `html-view` class:
+
+    ```html
+    <div class="html-view score">
+        <p class="score-value"></p>
+    </div>
+    ```
+
+    The class, `ScoreHTMLView.ts`, reads it as a string:
+
+    ```ts
+    import markup from './ScoreHTMLView.html?raw';
+    import './ScoreHTMLView.scss';
+
+    export default class ScoreHTMLView extends HTMLViewBase {
+        private static readonly _VALUE_SELECTOR: string = '.score-value';
+
+        private readonly _value: HTMLParagraphElement;
+
+        constructor() {
+            super(ViewId.HTML_SCORE, HTMLLayerId.UI_1, DomUtils.CreateElement(markup, HTMLDivElement));
+            this._value = DomUtils.GetElement(this._htmlElement, ScoreHTMLView._VALUE_SELECTOR, HTMLParagraphElement);
+        }
+
+        public setScore(score: number): void {
+            this._value.textContent = score.toString();
+        }
+    }
+    ```
+
+    Style it in `ScoreHTMLView.scss`, under the same `body { > #app, > #root { … } }` nesting as the other views.
+
+3. Declare it in `MainHTMLEngine._declareViews()`: `this._viewBuilder.set(ViewId.HTML_SCORE, ScoreHTMLView);`.
+4. Show and hide it with `MainHTMLEngine.show(ViewId.HTML_SCORE)` and `MainHTMLEngine.hide(ViewId.HTML_SCORE)`. A view is in the DOM only while it is shown; its `init()` and `reset()` run on show and hide.
+
+Put data in the page with `textContent`, never `innerHTML`: text from a user, an API or a CMS could then run as code.
+
+#### Layers
+
+A view sits on one layer, `UI_1` to `UI_10`, in drawing order (`UI_10` on top). A layer holds one view at a time: showing a view on an occupied layer replaces the previous one with a crossfade. Put views that replace each other on the same layer, and views that coexist on different ones.
+
+#### A view tied to a world, or free
+
+- **Tied to a world**: the world's three view shows it in `init()` and hides it in `reset()`, as `World1ThreeView` does with its title. It then follows the world, switching behind the loader.
+- **Free**: shown and hidden from anywhere (a button, an actor, a model), at once, without the loader.
+- **At startup**: add it to `MainHTMLEngine._ENTRY_VIEW_IDS`, as the world menu is.
+
+#### Clicks
+
+A shown view lets clicks through to the 3D; only its interactive elements (`a`, `button`, `input`, `select`, `textarea`, `label`, `[tabindex]`) take them. A view that must block the 3D, like a full-screen pause menu, sets `pointer-events: auto` on its shown root, as the loader does.
+
+#### Fonts
+
+Put the files in `public/assets/fonts/` and declare them in `styles/commons/fonts.scss`. `getAssetUrl()` points to `public/assets/`, and the build turns the path into a relative one:
+
+```scss
+@font-face {
+    font-family: 'din-condensed';
+    src: getAssetUrl('fonts/din_bold_c.woff2') format('woff2');
+    font-weight: bold;
+    font-display: swap;
+}
+```
+
+### Rendering
+
+#### A camera with controls
+
+With controls such as OrbitControls, move the camera, not the controller's container (its rig), as `DebugThreeCameraController` does. An app adds a controller with `_addCameraController()` and switches with `setCurrentCameraController(CameraId.X)`.
+
+#### Post-processing
+
+- Turn it on with `MainThreeApp._DEFAULT_IS_POST_PROCESSING_ACTIVE`, or the `postProcessing` box of the debug panel ("Main App" folder).
+- Add your passes in `MainThreeEffectComposer` with `this._addPass()`, above the `SMAAPass` line, so it stays the last of your passes. The base adds the `OutputPass` after all of them. Never use three's `addPass()`: it would place the pass after the `OutputPass`.
+- Remove the `SMAAPass` if performance requires it.
+- If the project has no post-processing (−43 kB gzip):
+    - delete `composers/threes/MainThreeEffectComposer.ts` and `composers/threes/passes/`, but keep `composers/threes/bases/`: `ThreeAppBase` imports its type, which costs nothing in the build;
+    - in `MainThreeApp`, delete the two `composers/` imports, `_DEFAULT_IS_POST_PROCESSING_ACTIVE`, the `setIsPostProcessingActive()` line in `init()`, `_generateComposer()`, and the `postProcessing` box in `_generateDebugFolder()`.
+
+#### Layout
+
+- The 3D fills its container, `#app`, which must have a size: the canvas fills it but never makes it grow.
+- The scene's background is the page's: one line of CSS on `body`.
+- To force a format (21:9, square…), change the container's size in `styles/commons/main.scss`; the camera and the renderer follow. The format fits the screen, centered, with the page's background around it:
+
+    ```scss
+    body {
+        display: grid;
+        place-items: center;
+
+        > #app {
+            width: min(100%, calc(100dvh * 21 / 9));
+            aspect-ratio: 21 / 9;
+        }
+    }
+    ```
+
+    Edit the existing `body > #app` rule rather than adding one: its `height: 100%` would win over `aspect-ratio`.
+
+- Phone notches: with `viewport-fit=cover` (already in `index.html`), the page goes under the notch and the bottom bar. The canvas stays full screen; an HTML view with content near the edges shifts it with `padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)`.
+
+### Running
+
+#### gsap
+
+gsap moves with `TickerManager`, set up in `InitCommand._initGsap()`. A per-frame callback (Lenis…) goes on `TickerManager.add()`, never on `gsap.ticker.add()`: gsap puts its own ticker to sleep when no tween runs.
+
+#### Hide and show the experience
+
+The experience loads once and lives for the whole page. To hide it, hide `#app` in CSS and call `TickerManager.pause()`: no frame and no computation, gsap freezes too. To show it again, `TickerManager.play()` resumes without a time jump and without loading. In a single-page application, the 3D container belongs to the persistent layout, not to a page component.
+
+### Data
+
+- **Registries**: reference data looked up by id, in `registries/`, set up in `InitCommand._initRegistries()`.
+- **Models**: logic and state, in `models/`, set up in `InitCommand._initModels()`, after the registries they may read.
+
+### Deploying
+
+`npm run build` writes Vite's hashed files (JS, CSS, WASM) to `dist/static/` and the public assets, unhashed, to `dist/assets/`. On the host:
+
+- `/static/*`: `Cache-Control: public, max-age=31536000, immutable`;
+- `/assets/*` and `index.html`: `no-cache`, revalidated on each visit.
+
+Never cache `/assets/*` as immutable: models and textures would stay frozen after a redeploy.
+
+## 🐛 Debug mode
+
+Add `#debug` to the URL: `http://localhost:5173/#debug`.
+
+- `Left Shift + H`: toggle the debug panel and the perf boxes
+- `Left Shift + C`: toggle the debug camera (OrbitControls)
+- `Left Shift + W`: toggle wireframe
+- `Left Ctrl + Click`, with the debug camera on: center it on an object
+
+The panel's "Experience" folder shows the refresh rate, the frame budget, the JS time per frame and the dropped frames, and can pause the experience. Each world has its folder, filled by its actors.
+
+## 📦 Optional libraries
+
+Installed but not imported anywhere: they cost nothing in the build until you import them.
+
+- **Physics**: `@dimforge/rapier3d`. Import it dynamically; a static import adds a top-level await to the entry chunk.
+    ```ts
+    const RAPIER = await import('@dimforge/rapier3d');
+    ```
+- **Custom shader materials**: `three-custom-shader-material`. Import the vanilla entry; the root entry is the React version and breaks the build.
+    ```ts
+    import CustomShaderMaterial from 'three-custom-shader-material/vanilla';
+    ```
+- **Audio**: `howler`. For sound positioned in the scene, three's `PositionalAudio` needs no extra library.
+    ```ts
+    import { Howl } from 'howler';
+    ```
+
+Remove the ones you don't use: `npm uninstall <name>`.
