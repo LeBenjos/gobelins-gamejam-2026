@@ -8,6 +8,7 @@ import DomPointerManager from '@/managers/doms/DomPointerManager';
 import DomResizeManager from '@/managers/doms/DomResizeManager';
 import GyroDynamoManager from '@/managers/GyroDynamoManager';
 import LoaderManager from '@/managers/LoaderManager';
+import SerialControllerManager from '@/managers/SerialControllerManager';
 import ThreeAssetManager from '@/managers/threes/ThreeAssetManager';
 import ThreeRaycasterManager from '@/managers/threes/ThreeRaycasterManager';
 import TickerManager from '@/managers/TickerManager';
@@ -53,6 +54,7 @@ class InitCommand {
         DomResizeManager.init();
 
         AxisManager.init();
+        SerialControllerManager.init();
         GyroDynamoManager.init();
 
         ThreeAssetManager.init();

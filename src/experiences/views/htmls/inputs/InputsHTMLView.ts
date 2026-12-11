@@ -234,7 +234,7 @@ export default class InputsHTMLView extends HTMLViewBase {
     private _getControllerStatus(): string {
         if (!GyroDynamoManager.isConnected) return InputsHTMLView._STATUS_DISCONNECTED;
         if (GyroDynamoManager.isCalibrating) return InputsHTMLView._STATUS_CALIBRATING;
-        return AxisManager.isOnMachine ? InputsHTMLView._STATUS_CONNECTED : InputsHTMLView._STATUS_EMULATED;
+        return GyroDynamoManager.isEmulated ? InputsHTMLView._STATUS_EMULATED : InputsHTMLView._STATUS_CONNECTED;
     }
 
     private async _renderKeyboardLabels(): Promise<void> {

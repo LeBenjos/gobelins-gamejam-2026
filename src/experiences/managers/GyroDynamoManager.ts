@@ -3,6 +3,7 @@ import AxisManager from '@/managers/AxisManager';
 import DebugManager from '@/managers/DebugManager';
 import DomKeyboardManager from '@/managers/doms/DomKeyboardManager';
 import DomPointerManager from '@/managers/doms/DomPointerManager';
+import SerialControllerManager from '@/managers/SerialControllerManager';
 import TickerManager from '@/managers/TickerManager';
 import { Action } from '@benjos/cookware';
 import { KeyboardCode } from '@benjos/spices';
@@ -188,7 +189,7 @@ class GyroDynamoManager {
     }
 
     private readonly _update = (dt: number): void => {
-        if (!AxisManager.isOnMachine) this._emulate(dt);
+        if (this.isEmulated) this._emulate(dt);
         this._smoothDynamoSpeed(dt);
     };
 
@@ -209,6 +210,13 @@ class GyroDynamoManager {
 
     public get isConnected(): boolean {
         return this._controller.isConnected;
+    }
+
+    public get isEmulated(): boolean {
+        return (
+            !AxisManager.isOnMachine &&
+            !SerialControllerManager.isControllerConnected(GyroDynamoManager._CONTROLLER_NAME)
+        );
     }
 
     public get isCalibrating(): boolean {
