@@ -5,6 +5,7 @@ const ThreeViewId = {
 
 const HTMLViewId = {
     HTML_LOADER: 'HTML_LOADER',
+    HTML_INPUTS: 'HTML_INPUTS',
 } as const;
 
 export const ViewId = {

@@ -1,0 +1,130 @@
+@use '../../../styles/abstracts/import.scss' as *;
+
+$joystickPadSize: 4rem;
+$joystickDotSize: 1rem;
+$joystickTravel: 1.5rem;
+$buttonSize: 2.5rem;
+$panelBackground: rgba(5, 5, 5, 0.75);
+
+body {
+    > #app,
+    > #root {
+        .inputs {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 2rem;
+            color: $white;
+            font-family: system-ui, sans-serif;
+
+            .inputs-hint {
+                align-self: center;
+                margin: 0;
+                padding: 0.5rem 1rem;
+                border-radius: 999px;
+                background-color: $panelBackground;
+            }
+
+            .inputs-gamepads {
+                display: flex;
+                align-items: flex-end;
+                justify-content: space-between;
+            }
+
+            .inputs-gamepad {
+                display: flex;
+                flex-direction: column;
+                gap: 1rem;
+                padding: 1rem 1.25rem;
+                border-radius: 1rem;
+                background-color: $panelBackground;
+            }
+
+            .inputs-gamepad-title {
+                margin: 0;
+                font-size: 1rem;
+            }
+
+            .inputs-joystick {
+                display: flex;
+                align-items: center;
+                gap: 1rem;
+            }
+
+            .inputs-joystick-pad {
+                position: relative;
+                width: $joystickPadSize;
+                height: $joystickPadSize;
+                border: 2px solid $silverGrey;
+                border-radius: 50%;
+            }
+
+            .inputs-joystick-dot {
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                width: $joystickDotSize;
+                height: $joystickDotSize;
+                margin: calc($joystickDotSize / -2) 0 0 calc($joystickDotSize / -2);
+                border-radius: 50%;
+                background-color: $white;
+                transform: translate(
+                    calc(var(--joystick-x, 0) * #{$joystickTravel}),
+                    calc(var(--joystick-y, 0) * -#{$joystickTravel})
+                );
+            }
+
+            .inputs-joystick-texts {
+                display: flex;
+                flex-direction: column;
+                gap: 0.25rem;
+            }
+
+            .inputs-joystick-value,
+            .inputs-joystick-direction {
+                min-width: 9rem;
+                margin: 0;
+                font-family: ui-monospace, monospace;
+                font-variant-numeric: tabular-nums;
+            }
+
+            .inputs-buttons {
+                display: flex;
+                gap: 0.5rem;
+                margin: 0;
+                padding: 0;
+                list-style: none;
+            }
+
+            .inputs-button {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 0.25rem;
+
+                &.is-down .inputs-button-name {
+                    border-color: $white;
+                    background-color: $white;
+                    color: $black;
+                }
+            }
+
+            .inputs-button-name {
+                display: grid;
+                place-items: center;
+                width: $buttonSize;
+                height: $buttonSize;
+                border: 2px solid $silverGrey;
+                border-radius: 50%;
+                font-weight: 700;
+            }
+
+            .inputs-joystick-keyboard,
+            .inputs-button-keyboard {
+                color: $silverGrey;
+                font-family: ui-monospace, monospace;
+                font-size: 0.75rem;
+            }
+        }
+    }
+}

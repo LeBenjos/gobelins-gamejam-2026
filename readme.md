@@ -90,7 +90,7 @@ Everything named `Template*` is an example to replace or delete:
 - the pass `TemplateThreePass` and the `GlitchPass`, in `MainThreeEffectComposer`;
 - the loader's visual: `TemplateLoaderThreeActor` with `LoaderThreeMaterial`, and the HTML loading screen (`index.html`, `LoaderHTMLView.scss`);
 - the assets `public/assets/*/template.*` and their `AssetId.*_TEMPLATE`, declared in `InitCommand._initThreeSharedAssets()`;
-- the starting world `InputsThreeView` and its floor, `FloorThreeActor`;
+- the input test world `InputsThreeView` (cube, floor, `AxisInputThreeBehavior`) and its HTML view `InputsHTMLView`;
 - the favicon, in `public/assets/icons/`.
 
 #### Add a world
@@ -355,7 +355,7 @@ A view sits on one layer, `UI_1` to `UI_10`, in drawing order (`UI_10` on top). 
 
 #### A view tied to a world, or free
 
-- **Tied to a world**: the world's three view shows it in `init()` and hides it in `reset()`. It then follows the world, switching behind the loader.
+- **Tied to a world**: the world's three view shows it in `init()` and hides it in `reset()`, as `InputsThreeView` does with `InputsHTMLView`. It then follows the world, switching behind the loader.
 - **Free**: shown and hidden from anywhere (a button, an actor, a model), at once, without the loader.
 - **At startup**: add it to `MainHTMLEngine._ENTRY_VIEW_IDS`.
 

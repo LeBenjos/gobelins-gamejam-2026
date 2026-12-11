@@ -2,6 +2,7 @@ import { HTMLLayerId } from '@/constants/HTMLLayerId';
 import { ViewId, type HTMLViewId } from '@/constants/ViewId';
 import type HTMLViewBase from '@/views/htmls/bases/HTMLViewBase';
 import LoaderHTMLView from '@/views/htmls/loaders/LoaderHTMLView';
+import InputsHTMLView from '@/views/htmls/inputs/InputsHTMLView';
 import { DomUtils } from '@benjos/cookware';
 
 class MainHTMLEngine {
@@ -20,6 +21,7 @@ class MainHTMLEngine {
 
     private _declareViews(): void {
         this._viewBuilder.set(ViewId.HTML_LOADER, LoaderHTMLView);
+        this._viewBuilder.set(ViewId.HTML_INPUTS, InputsHTMLView);
     }
 
     private _generateView(viewId: HTMLViewId): HTMLViewBase {

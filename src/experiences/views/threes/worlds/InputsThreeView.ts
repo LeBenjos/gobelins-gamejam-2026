@@ -1,7 +1,9 @@
 import { ViewId } from '@/constants/ViewId';
+import MainHTMLEngine from '@/engines/htmls/MainHTMLEngine';
 import type ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import ThreeViewBase from '@/views/threes/bases/ThreeViewBase';
 import type { Scene } from 'three';
+import CubeThreeActor from './actors/CubeThreeActor';
 import EnvironmentThreeActor from './actors/EnvironmentThreeActor';
 import FloorThreeActor from './actors/FloorThreeActor';
 
@@ -10,8 +12,19 @@ export default class InputsThreeView extends ThreeViewBase {
         super(ViewId.THREE_INPUTS, scene);
     }
 
+    public override init(): void {
+        this.reset();
+        super.init();
+        void MainHTMLEngine.show(ViewId.HTML_INPUTS);
+    }
+
+    public override reset(): void {
+        super.reset();
+        void MainHTMLEngine.hide(ViewId.HTML_INPUTS);
+    }
+
     protected override _generateActors(): ThreeActorBase[] {
-        const actors = [new EnvironmentThreeActor(this._scene), new FloorThreeActor()];
+        const actors = [new EnvironmentThreeActor(this._scene), new FloorThreeActor(), new CubeThreeActor()];
         for (const actor of actors) this.add(actor);
         return actors;
     }
