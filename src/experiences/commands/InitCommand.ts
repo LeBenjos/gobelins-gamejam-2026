@@ -6,6 +6,7 @@ import DebugManager from '@/managers/DebugManager';
 import DomKeyboardManager from '@/managers/doms/DomKeyboardManager';
 import DomPointerManager from '@/managers/doms/DomPointerManager';
 import DomResizeManager from '@/managers/doms/DomResizeManager';
+import GyroDynamoManager from '@/managers/GyroDynamoManager';
 import LoaderManager from '@/managers/LoaderManager';
 import ThreeAssetManager from '@/managers/threes/ThreeAssetManager';
 import ThreeRaycasterManager from '@/managers/threes/ThreeRaycasterManager';
@@ -52,6 +53,7 @@ class InitCommand {
         DomResizeManager.init();
 
         AxisManager.init();
+        GyroDynamoManager.init();
 
         ThreeAssetManager.init();
         ThreeRaycasterManager.init();

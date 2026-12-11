@@ -1,4 +1,5 @@
 declare module 'axis-api' {
+    import type { AxisAlternativeControllerEvent } from '@/constants/AxisAlternativeControllerEvent';
     import type { AxisButtonKey } from '@/constants/AxisButtonKey';
     import type { AxisEvent } from '@/constants/AxisEvent';
     import type { AxisGamepadId } from '@/constants/AxisGamepadId';
@@ -58,6 +59,23 @@ declare module 'axis-api' {
         [AxisEvent.EXIT_COMPLETED]: undefined;
         [AxisEvent.SLEEP]: undefined;
         [AxisEvent.AWAKE]: undefined;
+    }
+
+    export type AxisAlternativeControllerData = Record<string, string>;
+
+    export interface AxisAlternativeControllerConnectionEvent {
+        name: string;
+        slot: number | null;
+    }
+
+    export interface AxisAlternativeControllerMessageEvent extends AxisAlternativeControllerConnectionEvent {
+        data: AxisAlternativeControllerData;
+    }
+
+    interface AxisAlternativeControllerEventMap {
+        [AxisAlternativeControllerEvent.CONNECTED]: AxisAlternativeControllerConnectionEvent;
+        [AxisAlternativeControllerEvent.DISCONNECTED]: AxisAlternativeControllerConnectionEvent;
+        [AxisAlternativeControllerEvent.MESSAGE]: AxisAlternativeControllerMessageEvent;
     }
 
     interface AxisVirtualKeyboardEventMap {
@@ -137,6 +155,17 @@ declare module 'axis-api' {
         getLedGroupByName(name: string): AxisLedGroup | undefined;
     }
 
+    export interface AxisAlternativeController extends AxisEventDispatcher<AxisAlternativeControllerEventMap> {
+        readonly name: string;
+        readonly slot: number | null;
+        readonly isConnected: boolean;
+        readonly data: AxisAlternativeControllerData;
+        send(fields: Record<string, string | number | boolean>): boolean;
+        connectHandler(slot?: number | null): void;
+        disconnectHandler(): void;
+        messageHandler(data: AxisAlternativeControllerData): void;
+    }
+
     interface AxisApi extends AxisEventDispatcher<AxisEventMap> {
         readonly ipcRenderer: AxisLauncherConnection | null;
         readonly joystick1: AxisJoystick;
@@ -152,6 +181,7 @@ declare module 'axis-api' {
             buttonKey: AxisButtonKey,
             gamepadId: AxisGamepadId
         ): AxisButton | undefined;
+        getAlternativeController(name: string): AxisAlternativeController;
         createLeaderboard(options: { id: string }): AxisLeaderboard;
         enableMouseInteraction(speed: number): void;
         disableMouseInteraction(): void;

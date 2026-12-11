@@ -1,0 +1,223 @@
+import { AxisAlternativeControllerEvent } from '@/constants/AxisAlternativeControllerEvent';
+import AxisManager from '@/managers/AxisManager';
+import DebugManager from '@/managers/DebugManager';
+import DomKeyboardManager from '@/managers/doms/DomKeyboardManager';
+import DomPointerManager from '@/managers/doms/DomPointerManager';
+import TickerManager from '@/managers/TickerManager';
+import { Action } from '@benjos/cookware';
+import { KeyboardCode } from '@benjos/spices';
+import {
+    Axis,
+    type AxisAlternativeController,
+    type AxisAlternativeControllerData,
+    type AxisAlternativeControllerMessageEvent,
+} from 'axis-api';
+import { Euler, MathUtils, Quaternion, Vector2, type EulerOrder } from 'three';
+
+interface DynamoParams {
+    deadzone: number;
+    smoothing: number;
+}
+
+class GyroDynamoManager {
+    private static readonly _CONTROLLER_NAME: string = 'controller-gyro-dynamo';
+    private static readonly _MESSAGE_KEY: string = 'gyro';
+    private static readonly _CALIBRATING_EVENT: string = 'calibrating';
+    private static readonly _CALIBRATED_EVENT: string = 'calibrated';
+    private static readonly _CRANK_KEYBOARD_CODE: string = KeyboardCode.KEY_R;
+    private static readonly _GAMEPAD_INDEX: number = 0;
+    private static readonly _GAMEPAD_RIGHT_STICK_X_INDEX: number = 2;
+    private static readonly _GAMEPAD_RIGHT_STICK_Y_INDEX: number = 3;
+    private static readonly _GAMEPAD_CRANK_BUTTON_INDEX: number = 7;
+    private static readonly _GAMEPAD_STICK_DEADZONE: number = 0.15;
+    private static readonly _EMULATED_MAX_YAW: number = MathUtils.degToRad(60);
+    private static readonly _EMULATED_MAX_PITCH: number = MathUtils.degToRad(45);
+    private static readonly _EMULATED_EULER_ORDER: EulerOrder = 'YXZ';
+    private static readonly _EMULATED_CRANK_IMPULSE: number = 30;
+    private static readonly _EMULATED_CRANK_DECAY: number = 4;
+    private static readonly _DEFAULT_DYNAMO_PARAMS: DynamoParams = {
+        deadzone: 3,
+        smoothing: 10,
+    };
+
+    private readonly _rawOrientation = new Quaternion();
+    private readonly _referenceInverse = new Quaternion();
+    private readonly _orientation = new Quaternion();
+    private readonly _emulatedEuler = new Euler(0, 0, 0, GyroDynamoManager._EMULATED_EULER_ORDER);
+    private readonly _emulatedOrientation = new Quaternion();
+    private readonly _gamepadStick = new Vector2();
+    private readonly _dynamoParams: DynamoParams = { ...GyroDynamoManager._DEFAULT_DYNAMO_PARAMS };
+    private _rawMoveAmount = 0;
+    private _dynamoSpeed = 0;
+    private _emulatedMoveAmount = 0;
+    private _isGamepadCrankButtonDown = false;
+    private _isCalibrating = false;
+    declare private _controller: AxisAlternativeController;
+    public readonly onCalibrating = new Action();
+    public readonly onCalibrated = new Action();
+
+    public init(): void {
+        this._controller = this._generateController();
+        this._addCallbacks();
+        if (DebugManager.isActive) this._setupDebug();
+    }
+
+    private _addCallbacks(): void {
+        this._removeCallbacks();
+        TickerManager.add(this._update);
+        DomKeyboardManager.onKeyDown.add(this._onKeyDown);
+        this._controller.addEventListener(AxisAlternativeControllerEvent.DISCONNECTED, this._onDisconnect);
+        this._controller.addEventListener(AxisAlternativeControllerEvent.MESSAGE, this._onMessage);
+    }
+
+    private _removeCallbacks(): void {
+        TickerManager.remove(this._update);
+        DomKeyboardManager.onKeyDown.remove(this._onKeyDown);
+        this._controller.removeEventListener(AxisAlternativeControllerEvent.DISCONNECTED, this._onDisconnect);
+        this._controller.removeEventListener(AxisAlternativeControllerEvent.MESSAGE, this._onMessage);
+    }
+
+    private _generateController(): AxisAlternativeController {
+        return Axis.getAlternativeController(GyroDynamoManager._CONTROLLER_NAME);
+    }
+
+    public resetOrientation(): void {
+        this._referenceInverse.copy(this._rawOrientation).invert();
+        this._updateOrientation();
+    }
+
+    private readonly _onDisconnect = (): void => {
+        this._rawMoveAmount = 0;
+    };
+
+    private readonly _onMessage = (e: AxisAlternativeControllerMessageEvent): void => {
+        if (e.data.key !== GyroDynamoManager._MESSAGE_KEY) return;
+        this._readOrientation(e.data);
+        this._readMoveAmount(e.data.moveAmount);
+        this._readCalibration(e.data.event);
+    };
+
+    private readonly _onKeyDown = (e: KeyboardEvent): void => {
+        if (e.repeat || e.code !== GyroDynamoManager._CRANK_KEYBOARD_CODE) return;
+        this._crank();
+    };
+
+    private _readOrientation(data: AxisAlternativeControllerData): void {
+        const values = [data.x, data.y, data.z, data.w].map((value) => this._parseField(value));
+        if (values.some((value) => Number.isNaN(value))) return;
+        this._rawOrientation.fromArray(values);
+        this._updateOrientation();
+    }
+
+    private _readMoveAmount(value: string | undefined): void {
+        const moveAmount = this._parseField(value);
+        if (Number.isNaN(moveAmount)) return;
+        this._rawMoveAmount = moveAmount;
+    }
+
+    private _readCalibration(event: string | undefined): void {
+        if (event === GyroDynamoManager._CALIBRATING_EVENT) {
+            this._isCalibrating = true;
+            this.onCalibrating.execute();
+        } else if (event === GyroDynamoManager._CALIBRATED_EVENT) {
+            this._isCalibrating = false;
+            this.resetOrientation();
+            this.onCalibrated.execute();
+        }
+    }
+
+    private _parseField(value: string | undefined): number {
+        if (value === undefined) return Number.NaN;
+        return Number.parseFloat(value);
+    }
+
+    private _updateOrientation(): void {
+        this._orientation.copy(this._referenceInverse).multiply(this._rawOrientation);
+    }
+
+    private _smoothDynamoSpeed(dt: number): void {
+        const isInDeadzone = Math.abs(this._rawMoveAmount) < this._dynamoParams.deadzone;
+        const targetSpeed = isInDeadzone ? 0 : this._rawMoveAmount;
+        this._dynamoSpeed += (targetSpeed - this._dynamoSpeed) * (1 - Math.exp(-this._dynamoParams.smoothing * dt));
+    }
+
+    private _emulate(dt: number): void {
+        if (!this._controller.isConnected) this._controller.connectHandler();
+        this._readGamepad();
+        this._emulatedMoveAmount *= Math.exp(-GyroDynamoManager._EMULATED_CRANK_DECAY * dt);
+        const orientation = this._getEmulatedOrientation();
+        this._controller.messageHandler({
+            key: GyroDynamoManager._MESSAGE_KEY,
+            x: String(orientation.x),
+            y: String(orientation.y),
+            z: String(orientation.z),
+            w: String(orientation.w),
+            moveAmount: String(this._emulatedMoveAmount),
+        });
+    }
+
+    private _readGamepad(): void {
+        const gamepad = navigator.getGamepads()[GyroDynamoManager._GAMEPAD_INDEX] ?? null;
+        this._gamepadStick.set(
+            this._getGamepadStickValue(gamepad, GyroDynamoManager._GAMEPAD_RIGHT_STICK_X_INDEX),
+            this._getGamepadStickValue(gamepad, GyroDynamoManager._GAMEPAD_RIGHT_STICK_Y_INDEX)
+        );
+        const isCrankButtonDown = gamepad?.buttons[GyroDynamoManager._GAMEPAD_CRANK_BUTTON_INDEX]?.pressed ?? false;
+        if (isCrankButtonDown && !this._isGamepadCrankButtonDown) this._crank();
+        this._isGamepadCrankButtonDown = isCrankButtonDown;
+    }
+
+    private _getGamepadStickValue(gamepad: Gamepad | null, index: number): number {
+        const value = gamepad?.axes[index] ?? 0;
+        return Math.abs(value) < GyroDynamoManager._GAMEPAD_STICK_DEADZONE ? 0 : value;
+    }
+
+    private _getEmulatedOrientation(): Quaternion {
+        const horizontal = MathUtils.clamp(DomPointerManager.ndcX + this._gamepadStick.x, -1, 1);
+        const vertical = MathUtils.clamp(DomPointerManager.ndcY - this._gamepadStick.y, -1, 1);
+        this._emulatedEuler.set(
+            vertical * GyroDynamoManager._EMULATED_MAX_PITCH,
+            -horizontal * GyroDynamoManager._EMULATED_MAX_YAW,
+            0
+        );
+        return this._emulatedOrientation.setFromEuler(this._emulatedEuler);
+    }
+
+    private _crank(): void {
+        this._emulatedMoveAmount += GyroDynamoManager._EMULATED_CRANK_IMPULSE;
+    }
+
+    private readonly _update = (dt: number): void => {
+        if (!AxisManager.isOnMachine) this._emulate(dt);
+        this._smoothDynamoSpeed(dt);
+    };
+
+    private _setupDebug(): void {
+        const gyroDynamoFolder = DebugManager.addFolder('Gyro Dynamo');
+        gyroDynamoFolder.addBinding(this._dynamoParams, 'deadzone', { min: 0, max: 50, step: 0.1 });
+        gyroDynamoFolder.addBinding(this._dynamoParams, 'smoothing', { min: 0, max: 30, step: 0.1 });
+        gyroDynamoFolder.addButton({ title: 'resetOrientation' }).on('click', () => this.resetOrientation());
+    }
+
+    public get orientation(): Readonly<Quaternion> {
+        return this._orientation;
+    }
+
+    public get dynamoSpeed(): number {
+        return this._dynamoSpeed;
+    }
+
+    public get isConnected(): boolean {
+        return this._controller.isConnected;
+    }
+
+    public get isCalibrating(): boolean {
+        return this._isCalibrating;
+    }
+
+    public get crankKeyboardCode(): string {
+        return GyroDynamoManager._CRANK_KEYBOARD_CODE;
+    }
+}
+
+export default new GyroDynamoManager();

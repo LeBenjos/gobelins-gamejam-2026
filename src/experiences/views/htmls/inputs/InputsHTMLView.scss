@@ -5,6 +5,7 @@ $joystickDotSize: 1rem;
 $joystickTravel: 1.5rem;
 $buttonSize: 2.5rem;
 $panelBackground: rgba(5, 5, 5, 0.75);
+$lampColor: #ffd27a;
 
 body {
     > #app,
@@ -31,7 +32,8 @@ body {
                 justify-content: space-between;
             }
 
-            .inputs-gamepad {
+            .inputs-gamepad,
+            .inputs-controller {
                 display: flex;
                 flex-direction: column;
                 gap: 1rem;
@@ -40,7 +42,7 @@ body {
                 background-color: $panelBackground;
             }
 
-            .inputs-gamepad-title {
+            .inputs-panel-title {
                 margin: 0;
                 font-size: 1rem;
             }
@@ -119,8 +121,34 @@ body {
                 font-weight: 700;
             }
 
+            .inputs-controller-status,
+            .inputs-controller-orientation,
+            .inputs-controller-dynamo {
+                margin: 0;
+                font-family: ui-monospace, monospace;
+                font-variant-numeric: tabular-nums;
+            }
+
+            .inputs-lamp-charge {
+                overflow: hidden;
+                width: 100%;
+                height: 0.5rem;
+                border-radius: 999px;
+                background-color: $jet;
+            }
+
+            .inputs-lamp-charge-bar {
+                display: block;
+                width: 100%;
+                height: 100%;
+                background-color: $lampColor;
+                transform: scaleX(var(--charge, 1));
+                transform-origin: left;
+            }
+
             .inputs-joystick-keyboard,
-            .inputs-button-keyboard {
+            .inputs-button-keyboard,
+            .inputs-controller-keyboard {
                 color: $silverGrey;
                 font-family: ui-monospace, monospace;
                 font-size: 0.75rem;

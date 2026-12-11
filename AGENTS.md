@@ -32,7 +32,7 @@ These are not all enforced by ESLint; follow them.
 - **Members**: explicit visibility; private and protected `_camelCase`; constants `private static readonly _UPPER_CASE: Type`, values as `_DEFAULT_*`; fields set outside the constructor with `declare private _x: T`. Order: statics, fields, constructor, then the rest, with `reset` right after `init`, and `update`, `dispose`, `setupDebug` and the getters last. Empty hooks have a `//` body.
 - **No code comments**: names carry the meaning; reasons go in the commit message.
 - **No logical assignment** (`??=`, `||=`, `&&=`): write `if (!x) x = y;`.
-- **Game controls** come from `AxisManager` (the Axis arcade machine), never from `DomKeyboardManager`, which stays for debug shortcuts.
+- **Game controls** come from `AxisManager` (the Axis arcade machine) and `GyroDynamoManager` (the gyro-dynamo controller), never from `DomKeyboardManager` or `DomPointerManager`, which stay for debug shortcuts and emulation.
 - **DOM events** use spices (`DomEvent.CLICK`, `KeyboardCode.KEY_C`), never string literals. Debug-only code (Tweakpane titles, labels, ranges) may use literals.
 - **three**: never override a three.js method; use the template's helper instead (`_addPass()` in composers, never `addPass()`). Read an asset in the actors' generation, never in a view's constructor.
 - **HTML views**: markup in a `.html` file with a single `html-view` root, read with `?raw` and `DomUtils.CreateElement()`. Put data in the page with `textContent`, never `innerHTML`. A view lets clicks through; only interactive elements take them.

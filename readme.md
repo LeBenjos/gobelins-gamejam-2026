@@ -452,9 +452,29 @@ On a computer, by key position (AZERTY in brackets):
 
 Z Q S D drive the game's moves, split like on the machine: Z S on joystick 1 (forward, backward), Q D on joystick 2 (left, right). The arrows fill the two other axes.
 
-One USB or Bluetooth gamepad plugged into the development computer stands in for both of the machine's gamepads, alongside the keyboard. Its left stick drives the moves like Z Q S D: up and down on joystick 1, left and right on joystick 2; the right stick stays free. Buttons 0 to 3 (A B X Y) are A X I S of gamepad 1, buttons 4 to 7 (shoulders and triggers) those of gamepad 2, d-pad left and right are W1 and W2. Press one of its buttons once so the browser detects it. `Escape` plays the machine's Home button.
+One USB or Bluetooth gamepad plugged into the development computer stands in for both of the machine's gamepads and for the gyro-dynamo controller, alongside the keyboard:
+
+- left stick: the moves, like Z Q S D (up and down on joystick 1, left and right on joystick 2);
+- d-pad: A X I S of gamepad 1 (down, right, left, up);
+- face buttons A B X Y: A X I S of gamepad 2, in the same positions as the d-pad;
+- LB and RB: W1 and W2;
+- right stick and RT: the gyro-dynamo controller (orientation and crank).
+
+Press one of its buttons once so the browser detects it. `Escape` plays the machine's Home button.
 
 The exit overlay (Home) and the machine's sleep pause `TickerManager`; canceling and waking up resume it.
+
+#### External controller (gyro-dynamo)
+
+The gyro-dynamo is an alternative controller plugged into the machine: an Arduino announcing itself as `controller-gyro-dynamo`, with a 3-axis gyroscope, a dynamo crank and a recalibration button. `GyroDynamoManager` reads it:
+
+- `GyroDynamoManager.orientation`: the gyroscope's orientation as a three.js `Quaternion`, relative to a reference reset after each calibration or with `resetOrientation()`.
+- `GyroDynamoManager.dynamoSpeed`: the crank's speed and direction, smoothed and with a deadzone (both tunable in `#debug`), `0` at rest.
+- `isConnected`, `isCalibrating`, and the `onCalibrating` / `onCalibrated` Actions.
+
+On the development computer the controller is emulated: the mouse position and the USB gamepad's right stick orient it, each press on `R` or on the gamepad's RT gives the crank a push that fades out, so tapping repeatedly cranks it. The sensor's axes may not match three.js's: check the orientation on the real controller.
+
+In the test scene, the cone just above the cube is a lamp that follows it (`FollowThreeBehavior`): `GyroOrientationThreeBehavior` points it, `LampChargeThreeBehavior` drains its charge (`LampModel`) while it shines and recharges it with the crank.
 
 #### Leaderboard, virtual keyboard, LEDs
 

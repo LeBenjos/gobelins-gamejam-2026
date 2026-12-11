@@ -77,16 +77,16 @@ class AxisManager {
         },
     ];
     private static readonly _GAMEPAD_BUTTON_MAPPINGS: readonly GamepadButtonMapping[] = [
-        { gamepadButtonIndexes: [0], buttonKey: AxisButtonKey.A, gamepadId: AxisGamepadId.GAMEPAD_1 },
-        { gamepadButtonIndexes: [1], buttonKey: AxisButtonKey.X, gamepadId: AxisGamepadId.GAMEPAD_1 },
-        { gamepadButtonIndexes: [2], buttonKey: AxisButtonKey.I, gamepadId: AxisGamepadId.GAMEPAD_1 },
-        { gamepadButtonIndexes: [3], buttonKey: AxisButtonKey.S, gamepadId: AxisGamepadId.GAMEPAD_1 },
-        { gamepadButtonIndexes: [14], buttonKey: AxisButtonKey.W, gamepadId: AxisGamepadId.GAMEPAD_1 },
-        { gamepadButtonIndexes: [4], buttonKey: AxisButtonKey.A, gamepadId: AxisGamepadId.GAMEPAD_2 },
-        { gamepadButtonIndexes: [5], buttonKey: AxisButtonKey.X, gamepadId: AxisGamepadId.GAMEPAD_2 },
-        { gamepadButtonIndexes: [6], buttonKey: AxisButtonKey.I, gamepadId: AxisGamepadId.GAMEPAD_2 },
-        { gamepadButtonIndexes: [7], buttonKey: AxisButtonKey.S, gamepadId: AxisGamepadId.GAMEPAD_2 },
-        { gamepadButtonIndexes: [15], buttonKey: AxisButtonKey.W, gamepadId: AxisGamepadId.GAMEPAD_2 },
+        { gamepadButtonIndexes: [13], buttonKey: AxisButtonKey.A, gamepadId: AxisGamepadId.GAMEPAD_1 },
+        { gamepadButtonIndexes: [15], buttonKey: AxisButtonKey.X, gamepadId: AxisGamepadId.GAMEPAD_1 },
+        { gamepadButtonIndexes: [14], buttonKey: AxisButtonKey.I, gamepadId: AxisGamepadId.GAMEPAD_1 },
+        { gamepadButtonIndexes: [12], buttonKey: AxisButtonKey.S, gamepadId: AxisGamepadId.GAMEPAD_1 },
+        { gamepadButtonIndexes: [4], buttonKey: AxisButtonKey.W, gamepadId: AxisGamepadId.GAMEPAD_1 },
+        { gamepadButtonIndexes: [0], buttonKey: AxisButtonKey.A, gamepadId: AxisGamepadId.GAMEPAD_2 },
+        { gamepadButtonIndexes: [1], buttonKey: AxisButtonKey.X, gamepadId: AxisGamepadId.GAMEPAD_2 },
+        { gamepadButtonIndexes: [2], buttonKey: AxisButtonKey.I, gamepadId: AxisGamepadId.GAMEPAD_2 },
+        { gamepadButtonIndexes: [3], buttonKey: AxisButtonKey.S, gamepadId: AxisGamepadId.GAMEPAD_2 },
+        { gamepadButtonIndexes: [5], buttonKey: AxisButtonKey.W, gamepadId: AxisGamepadId.GAMEPAD_2 },
     ];
     private static readonly _GAMEPAD_STICK_MAPPINGS: readonly GamepadStickMapping[] = [
         { gamepadId: AxisGamepadId.GAMEPAD_1, xIndex: null, yIndex: AxisManager._GAMEPAD_LEFT_STICK_Y_INDEX },
@@ -246,10 +246,6 @@ class AxisManager {
         return mapping;
     }
 
-    private _isOnMachine(): boolean {
-        return Axis.ipcRenderer !== null;
-    }
-
     private _getButton(buttonKey: AxisButtonKey, gamepadId: AxisGamepadId): AxisButton {
         const button = Axis.buttonManager.getButton(buttonKey, gamepadId);
         if (!button) throw new Error(`[AxisManager]: no button ${buttonKey} on gamepad ${gamepadId}`);
@@ -262,8 +258,12 @@ class AxisManager {
 
     private readonly _update = (): void => {
         this._gamepadEmulator.update();
-        if (!this._isOnMachine()) this._emulateJoysticks();
+        if (!this.isOnMachine) this._emulateJoysticks();
     };
+
+    public get isOnMachine(): boolean {
+        return Axis.ipcRenderer !== null;
+    }
 }
 
 export default new AxisManager();

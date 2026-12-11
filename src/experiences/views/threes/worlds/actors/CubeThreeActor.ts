@@ -57,4 +57,8 @@ export default class CubeThreeActor extends ThreeActorBase {
         const cubeFolder = folder.addFolder({ title: 'Cube', expanded: false });
         super.setupDebug(cubeFolder);
     }
+
+    public get mesh(): Mesh<BoxGeometry, MeshStandardMaterial> {
+        return this._mesh;
+    }
 }

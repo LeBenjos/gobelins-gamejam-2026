@@ -6,6 +6,7 @@ import type { Scene } from 'three';
 import CubeThreeActor from './actors/CubeThreeActor';
 import EnvironmentThreeActor from './actors/EnvironmentThreeActor';
 import FloorThreeActor from './actors/FloorThreeActor';
+import LampThreeActor from './actors/LampThreeActor';
 
 export default class InputsThreeView extends ThreeViewBase {
     constructor(scene: Scene) {
@@ -24,7 +25,13 @@ export default class InputsThreeView extends ThreeViewBase {
     }
 
     protected override _generateActors(): ThreeActorBase[] {
-        const actors = [new EnvironmentThreeActor(this._scene), new FloorThreeActor(), new CubeThreeActor()];
+        const cube = new CubeThreeActor();
+        const actors = [
+            new EnvironmentThreeActor(this._scene),
+            new FloorThreeActor(),
+            cube,
+            new LampThreeActor(cube.mesh),
+        ];
         for (const actor of actors) this.add(actor);
         return actors;
     }

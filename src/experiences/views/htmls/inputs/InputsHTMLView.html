@@ -1,11 +1,11 @@
 <div class="html-view inputs">
     <p class="inputs-hint">
-        Joystick 1 : avancer / reculer · Joystick 2 : gauche / droite · W : sauter · Boutons : couleur · En gris :
-        clavier
+        Joystick 1 : avancer / reculer · Joystick 2 : gauche / droite · W : sauter · Boutons : couleur · Gyro : orienter
+        la lampe · Manivelle : la recharger · En gris : clavier
     </p>
     <div class="inputs-gamepads">
         <section class="inputs-gamepad" data-gamepad="1">
-            <h2 class="inputs-gamepad-title">Manette 1</h2>
+            <h2 class="inputs-panel-title">Manette 1</h2>
             <div class="inputs-joystick">
                 <div class="inputs-joystick-pad"><span class="inputs-joystick-dot"></span></div>
                 <div class="inputs-joystick-texts">
@@ -32,8 +32,16 @@
                 </li>
             </ul>
         </section>
+        <section class="inputs-controller">
+            <h2 class="inputs-panel-title">Gyro-dynamo</h2>
+            <p class="inputs-controller-status"></p>
+            <p class="inputs-controller-orientation"></p>
+            <p class="inputs-controller-dynamo"></p>
+            <div class="inputs-lamp-charge"><span class="inputs-lamp-charge-bar"></span></div>
+            <kbd class="inputs-controller-keyboard"></kbd>
+        </section>
         <section class="inputs-gamepad" data-gamepad="2">
-            <h2 class="inputs-gamepad-title">Manette 2</h2>
+            <h2 class="inputs-panel-title">Manette 2</h2>
             <div class="inputs-joystick">
                 <div class="inputs-joystick-pad"><span class="inputs-joystick-dot"></span></div>
                 <div class="inputs-joystick-texts">
