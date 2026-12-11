@@ -1,6 +1,7 @@
 import { AssetId } from '@/constants/AssetId';
 import MainHTMLEngine from '@/engines/htmls/MainHTMLEngine';
 import MainThreeEngine from '@/engines/threes/MainThreeEngine';
+import AxisManager from '@/managers/AxisManager';
 import DebugManager from '@/managers/DebugManager';
 import DomKeyboardManager from '@/managers/doms/DomKeyboardManager';
 import DomPointerManager from '@/managers/doms/DomPointerManager';
@@ -49,6 +50,8 @@ class InitCommand {
         DomKeyboardManager.init();
         DomPointerManager.init();
         DomResizeManager.init();
+
+        AxisManager.init();
 
         ThreeAssetManager.init();
         ThreeRaycasterManager.init();

@@ -25,6 +25,7 @@ The recipes are in `readme.md`, under "🍳 Recipes". Read the one that matches 
 | Post-processing                                                       | Rendering › Post-processing                                                   |
 | A fixed aspect ratio or another layout                                | Rendering › Layout                                                            |
 | gsap, hiding and showing the experience                               | Running › gsap, Hide and show the experience                                  |
+| Arcade buttons and joysticks, leaderboard, virtual keyboard, LEDs     | Arcade machine › Controls, Leaderboard, virtual keyboard, LEDs                |
 | Logic, state, reference data                                          | Data, and the placement rule in `AGENTS.md`                                   |
 | Putting the site online                                               | Deploying                                                                     |
 

@@ -35,6 +35,7 @@
         "@benjos/cookware": "^2.2.1",
         "@benjos/spices": "^2.1.0",
         "@dimforge/rapier3d": "^0.21.0",
+        "axis-api": "github:gobelins-axis/axis-api",
         "gsap": "^3.15.1",
         "howler": "^2.2.4",
         "three": "^0.187.0",

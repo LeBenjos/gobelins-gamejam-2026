@@ -423,6 +423,43 @@ gsap moves with `TickerManager`, set up in `InitCommand._initGsap()`. A per-fram
 
 The experience loads once and lives for the whole page. To hide it, hide `#app` in CSS and call `TickerManager.pause()`: no frame and no computation, gsap freezes too. To show it again, `TickerManager.play()` resumes without a time jump and without loading. In a single-page application, the 3D container belongs to the persistent layout, not to a page component.
 
+### Arcade machine
+
+#### Controls
+
+The game runs on the Axis arcade machine through [`axis-api`](https://github.com/gobelins-axis/axis-api). `AxisManager` is the input layer: read the controls from it, never from the keyboard, so the game behaves the same on the machine and on a computer.
+
+```ts
+AxisManager.onButtonDown.add(this._onButtonDown);
+
+private readonly _onButtonDown = (buttonKey: AxisButtonKey, gamepadId: AxisGamepadId): void => {
+    if (buttonKey === AxisButtonKey.A && gamepadId === AxisGamepadId.GAMEPAD_1) this._jump();
+};
+```
+
+The machine has two gamepads, `AxisGamepadId.GAMEPAD_1` on the left and `GAMEPAD_2` on the right, each with a joystick and five buttons (`axis-api` calls them groups).
+
+- `AxisManager.getJoystickPosition(gamepadId)`: `{ x, y }` from `-1` to `1`, `y` up, to read in `update()`.
+- `AxisManager.isButtonDown(buttonKey, gamepadId)`: for a button held down.
+- `AxisManager.onJoystickQuickMove`: a direction, repeated while the joystick is held at its limit, for menus.
+
+On a computer, by key position (AZERTY in brackets):
+
+| Gamepad | Joystick up / down | Joystick left / right | A     | X   | I   | S     | W     |
+| ------- | ------------------ | --------------------- | ----- | --- | --- | ----- | ----- |
+| 1       | W S (Z S)          | ← →                   | J     | K   | L   | ; (M) | Space |
+| 2       | ↑ ↓                | A D (Q D)             | Z (W) | X   | C   | V     | B     |
+
+Z Q S D drive the game's moves, split like on the machine: Z S on joystick 1 (forward, backward), Q D on joystick 2 (left, right). The arrows fill the two other axes.
+
+One USB or Bluetooth gamepad plugged into the development computer stands in for both of the machine's gamepads, alongside the keyboard. Its left stick drives the moves like Z Q S D: up and down on joystick 1, left and right on joystick 2; the right stick stays free. Buttons 0 to 3 (A B X Y) are A X I S of gamepad 1, buttons 4 to 7 (shoulders and triggers) those of gamepad 2, d-pad left and right are W1 and W2. Press one of its buttons once so the browser detects it. `Escape` plays the machine's Home button.
+
+The exit overlay (Home) and the machine's sleep pause `TickerManager`; canceling and waking up resume it.
+
+#### Leaderboard, virtual keyboard, LEDs
+
+Use the library directly with `import { Axis } from 'axis-api'`: its default import resolves to the wrong object under Vite. Its types are in `types/axis-api.d.ts`; complete them when you use something they don't cover, with every type name starting with `Axis`.
+
 ### Data
 
 - **Registries**: reference data looked up by id, in `registries/`, set up in `InitCommand._initRegistries()`.
