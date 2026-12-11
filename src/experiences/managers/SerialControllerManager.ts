@@ -5,6 +5,7 @@ import { Axis, type AxisAlternativeController, type AxisAlternativeControllerDat
 interface SerialConnection {
     port: SerialPort;
     controller: AxisAlternativeController | null;
+    reader: ReadableStreamDefaultReader<Uint8Array> | null;
 }
 
 class SerialControllerManager {
@@ -68,7 +69,7 @@ class SerialControllerManager {
 
     private async _connect(port: SerialPort): Promise<void> {
         if (this._connections.has(port) || AxisManager.isOnMachine) return;
-        const connection: SerialConnection = { port, controller: null };
+        const connection: SerialConnection = { port, controller: null, reader: null };
         this._connections.set(port, connection);
         try {
             await port.open({ baudRate: SerialControllerManager._BAUD_RATE });
@@ -90,6 +91,7 @@ class SerialControllerManager {
     private async _readLines(connection: SerialConnection): Promise<void> {
         if (!connection.port.readable) throw new Error('[SerialControllerManager]: the port is not readable');
         const reader = connection.port.readable.getReader();
+        connection.reader = reader;
         const decoder = new TextDecoder();
         let buffer = '';
         try {
@@ -104,6 +106,7 @@ class SerialControllerManager {
         } catch (error) {
             if (!this._isDomError(error, SerialControllerManager._DEVICE_LOST_ERROR)) throw error;
         } finally {
+            connection.reader = null;
             reader.releaseLock();
         }
     }
@@ -131,6 +134,10 @@ class SerialControllerManager {
         this._nextSlot += 1;
     }
 
+    private async _closePorts(): Promise<void> {
+        for (const connection of this._connections.values()) await connection.reader?.cancel();
+    }
+
     private _disconnect(connection: SerialConnection): void {
         this._connections.delete(connection.port);
         connection.controller?.disconnectHandler();
@@ -143,6 +150,7 @@ class SerialControllerManager {
     private _setupDebug(): void {
         const serialFolder = DebugManager.addFolder('Serial Controllers');
         serialFolder.addButton({ title: 'connect' }).on('click', () => void this._requestPort());
+        serialFolder.addButton({ title: 'disconnect' }).on('click', () => void this._closePorts());
     }
 }
 
