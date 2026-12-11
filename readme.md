@@ -472,7 +472,7 @@ The gyro-dynamo is an alternative controller plugged into the machine: an Arduin
 - `GyroDynamoManager.dynamoSpeed`: the crank's speed and direction, smoothed and with a deadzone (both tunable in `#debug`), `0` at rest.
 - `isConnected`, `isCalibrating`, and the `onCalibrating` / `onCalibrated` Actions.
 
-On the development computer the controller is emulated: the mouse position and the USB gamepad's right stick orient it, each press on `R` or on the gamepad's RT gives the crank a push that fades out, so tapping repeatedly cranks it. The sensor's axes may not match three.js's: check the orientation on the real controller.
+On the development computer the controller is emulated: the mouse position and the USB gamepad's right stick orient it, each press on `R` or on the gamepad's RT gives the crank a push that fades out, so tapping repeatedly cranks it; tapping at a steady pace gives about 3 to 5, what the real crank reads when turned quickly. The sensor's axes may not match three.js's: check the orientation on the real controller.
 
 In the test scene, the cone just above the cube is a lamp that follows it (`FollowThreeBehavior`): `GyroOrientationThreeBehavior` points it, `LampChargeThreeBehavior` drains its charge (`LampModel`) while it shines and recharges it with the crank.
 

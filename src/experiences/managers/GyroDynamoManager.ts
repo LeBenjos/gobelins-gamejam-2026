@@ -33,10 +33,10 @@ class GyroDynamoManager {
     private static readonly _EMULATED_MAX_YAW: number = MathUtils.degToRad(60);
     private static readonly _EMULATED_MAX_PITCH: number = MathUtils.degToRad(45);
     private static readonly _EMULATED_EULER_ORDER: EulerOrder = 'YXZ';
-    private static readonly _EMULATED_CRANK_IMPULSE: number = 30;
+    private static readonly _EMULATED_CRANK_IMPULSE: number = 3;
     private static readonly _EMULATED_CRANK_DECAY: number = 4;
     private static readonly _DEFAULT_DYNAMO_PARAMS: DynamoParams = {
-        deadzone: 3,
+        deadzone: 1,
         smoothing: 10,
     };
 
@@ -194,7 +194,7 @@ class GyroDynamoManager {
 
     private _setupDebug(): void {
         const gyroDynamoFolder = DebugManager.addFolder('Gyro Dynamo');
-        gyroDynamoFolder.addBinding(this._dynamoParams, 'deadzone', { min: 0, max: 50, step: 0.1 });
+        gyroDynamoFolder.addBinding(this._dynamoParams, 'deadzone', { min: 0, max: 5, step: 0.05 });
         gyroDynamoFolder.addBinding(this._dynamoParams, 'smoothing', { min: 0, max: 30, step: 0.1 });
         gyroDynamoFolder.addButton({ title: 'resetOrientation' }).on('click', () => this.resetOrientation());
     }

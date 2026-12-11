@@ -13,7 +13,7 @@ interface LampChargeParams {
 export default class LampChargeThreeBehavior extends ThreeBehaviorBase<SpotLight> {
     private static readonly _DEFAULT_PARAMS: LampChargeParams = {
         maxIntensity: 30,
-        rechargeRate: 0.01,
+        rechargeRate: 0.06,
         drainRate: 0.05,
     };
 
@@ -47,7 +47,7 @@ export default class LampChargeThreeBehavior extends ThreeBehaviorBase<SpotLight
         const lampChargeFolder = folder.addFolder({ title: 'Lamp Charge Behavior', expanded: false });
         lampChargeFolder.addBinding(this, 'isEnabled');
         lampChargeFolder.addBinding(this._params, 'maxIntensity', { min: 0, max: 100, step: 0.1 });
-        lampChargeFolder.addBinding(this._params, 'rechargeRate', { min: 0, max: 0.1, step: 0.001 });
+        lampChargeFolder.addBinding(this._params, 'rechargeRate', { min: 0, max: 0.5, step: 0.005 });
         lampChargeFolder.addBinding(this._params, 'drainRate', { min: 0, max: 1, step: 0.01 });
     }
 }
