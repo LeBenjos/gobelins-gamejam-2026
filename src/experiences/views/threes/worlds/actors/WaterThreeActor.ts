@@ -56,6 +56,7 @@ export default class WaterThreeActor extends ThreeActorBase {
     private _generateMesh(): Mesh {
         const mesh = new Mesh(this._geometry, this._material);
         mesh.frustumCulled = false;
+        mesh.receiveShadow = true;
         this.add(mesh);
         return mesh;
     }

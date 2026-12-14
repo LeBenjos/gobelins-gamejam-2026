@@ -36,6 +36,8 @@ export default class RocksThreeActor extends ThreeActorBase {
     private _generateMesh(): InstancedMesh {
         const mesh = new InstancedMesh(this._geometry, this._material, RocksModel.maxCount);
         mesh.count = 0;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
         this.add(mesh);
         return mesh;
     }

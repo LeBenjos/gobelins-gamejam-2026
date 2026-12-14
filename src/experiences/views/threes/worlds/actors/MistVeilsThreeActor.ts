@@ -66,6 +66,7 @@ export default class MistVeilsThreeActor extends ThreeActorBase {
 
     private readonly _noisyFog: NoisyFogThreeShader;
     private readonly _lampBeam: LampBeamThreeShader;
+    private readonly _lampShadow: Node<'vec3'>;
     private readonly _params: MistVeilsParams = { ...MistVeilsThreeActor._DEFAULT_PARAMS };
     private readonly _color: UniformNode<'color', Color> = uniform(new Color(MistVeilsThreeActor._DEFAULT_COLOR));
     private readonly _opacity: UniformNode<'float', number> = uniform(MistVeilsThreeActor._DEFAULT_OPACITY);
@@ -90,10 +91,11 @@ export default class MistVeilsThreeActor extends ThreeActorBase {
     private readonly _material: SpriteNodeMaterial;
     private readonly _sprite: Sprite;
 
-    constructor(noisyFog: NoisyFogThreeShader, lampBeam: LampBeamThreeShader) {
+    constructor(noisyFog: NoisyFogThreeShader, lampBeam: LampBeamThreeShader, lampShadow: Node<'vec3'>) {
         super();
         this._noisyFog = noisyFog;
         this._lampBeam = lampBeam;
+        this._lampShadow = lampShadow;
         this._texture = this._generateTexture();
         this._material = this._generateMaterial();
         this._sprite = this._generateSprite();
@@ -115,13 +117,15 @@ export default class MistVeilsThreeActor extends ThreeActorBase {
         material.scaleNode = size.mul(this._lampBeam.getReachNode(center.xz, size.mul(0.5)));
         material.rotationNode = instancedBufferAttribute(this._rotations);
         material.colorNode = mix(this._color, this._noisyFog.colorNode, densityFogFactor(this._noisyFog.densityNode));
-        material.opacityNode = this._generateOpacityNode();
+        const worldPosition = cameraWorldMatrix.mul(vec4(positionView, 1)).xyz;
+        material.receivedShadowPositionNode = worldPosition;
+        material.opacityNode = this._generateOpacityNode(worldPosition);
         return material;
     }
 
-    private _generateOpacityNode(): Node<'float'> {
-        const veilWorldPosition = cameraWorldMatrix.mul(vec4(positionView, 1)).xyz;
-        const light = this._lampBeam.getLightNode(veilWorldPosition).add(this._ambientVisibility).min(1);
+    private _generateOpacityNode(worldPosition: Node<'vec3'>): Node<'float'> {
+        const occlusion = this._lampShadow.x;
+        const light = this._lampBeam.getLightNode(worldPosition).mul(occlusion).add(this._ambientVisibility).min(1);
         const nearFade = smoothstep(this._nearFadeStart, this._nearFadeEnd, positionView.z.negate());
         const depthGap = viewportLinearDepth.sub(linearDepth()).mul(cameraFar.sub(cameraNear));
         const softness = depthGap.div(this._softDistance).clamp(0, 1);

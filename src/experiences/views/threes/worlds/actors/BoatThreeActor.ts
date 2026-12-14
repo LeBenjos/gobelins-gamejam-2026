@@ -18,6 +18,8 @@ import {
     Vector3,
     type MeshStandardMaterialParameters,
 } from 'three';
+import { shadow } from 'three/tsl';
+import type { Node, ShadowNode } from 'three/webgpu';
 import type { FolderApi } from 'tweakpane';
 
 export default class BoatThreeActor extends ThreeActorBase {
@@ -41,6 +43,10 @@ export default class BoatThreeActor extends ThreeActorBase {
     private static readonly _LAMP_LIGHT_PENUMBRA: number = 0.4;
     private static readonly _LAMP_LIGHT_DECAY: number = 1;
     private static readonly _LAMP_LIGHT_MAX_INTENSITY: number = 500;
+    private static readonly _LAMP_SHADOW_MAP_SIZE: number = 512;
+    private static readonly _LAMP_SHADOW_NEAR: number = 0.5;
+    private static readonly _LAMP_SHADOW_BIAS: number = -0.0005;
+    private static readonly _LAMP_SHADOW_NORMAL_BIAS: number = 0.05;
     private static readonly _LAMP_BEAM_RADIAL_SEGMENTS: number = 32;
     private static readonly _LAMP_BEAM_MATERIAL_PARAMETERS: BeamThreeMaterialParameters = {
         color: BoatThreeActor._LAMP_LIGHT_COLOR,
@@ -60,6 +66,7 @@ export default class BoatThreeActor extends ThreeActorBase {
     private readonly _lampMaterial: MeshStandardMaterial;
     private readonly _lampMesh: Mesh;
     private readonly _lampLight: SpotLight;
+    private readonly _lampShadow: ShadowNode;
     private readonly _lampBeamGeometry: ConeGeometry;
     private readonly _lampBeamMaterial: BeamThreeMaterial;
     private readonly _lampBeam: Mesh;
@@ -81,6 +88,7 @@ export default class BoatThreeActor extends ThreeActorBase {
         this._lampMaterial = this._generateLampMaterial();
         this._lampMesh = this._generateLampMesh();
         this._lampLight = this._generateLampLight();
+        this._lampShadow = this._generateLampShadow();
         this._lampBeamGeometry = this._generateLampBeamGeometry();
         this._lampBeamMaterial = this._generateLampBeamMaterial();
         this._lampBeam = this._generateLampBeam();
@@ -155,8 +163,19 @@ export default class BoatThreeActor extends ThreeActorBase {
             BoatThreeActor._LAMP_LIGHT_DECAY
         );
         light.position.setScalar(0);
+        light.castShadow = true;
+        light.shadow.mapSize.setScalar(BoatThreeActor._LAMP_SHADOW_MAP_SIZE);
+        light.shadow.camera.near = BoatThreeActor._LAMP_SHADOW_NEAR;
+        light.shadow.bias = BoatThreeActor._LAMP_SHADOW_BIAS;
+        light.shadow.normalBias = BoatThreeActor._LAMP_SHADOW_NORMAL_BIAS;
         this._lampHead.add(light, light.target);
         return light;
+    }
+
+    private _generateLampShadow(): ShadowNode {
+        const lampShadow = shadow(this._lampLight, this._lampLight.shadow);
+        this._lampLight.shadow.shadowNode = lampShadow;
+        return lampShadow;
     }
 
     private _generateLampBeamGeometry(): ConeGeometry {
@@ -209,6 +228,7 @@ export default class BoatThreeActor extends ThreeActorBase {
         this._lampGeometry.dispose();
         this._lampMaterial.dispose();
         this._lampLight.dispose();
+        this._lampShadow.dispose();
         this._lampBeamGeometry.dispose();
         this._lampBeamMaterial.dispose();
         super.dispose();
@@ -217,5 +237,9 @@ export default class BoatThreeActor extends ThreeActorBase {
     public override setupDebug(folder: FolderApi): void {
         const boatFolder = folder.addFolder({ title: 'Boat', expanded: false });
         super.setupDebug(boatFolder);
+    }
+
+    public get lampShadow(): Node<'vec3'> {
+        return this._lampShadow as unknown as Node<'vec3'>;
     }
 }
