@@ -1,8 +1,9 @@
 import SpinThreeBehavior from '@/behaviors/threes/SpinThreeBehavior';
-import BeamThreeMaterial from '@/materials/threes/beams/BeamThreeMaterial';
+import BeamThreeMaterial, { type BeamThreeMaterialParameters } from '@/materials/threes/beams/BeamThreeMaterial';
 import LighthouseModel from '@/models/LighthouseModel';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import {
+    AdditiveBlending,
     CanvasTexture,
     ConeGeometry,
     CylinderGeometry,
@@ -42,10 +43,17 @@ export default class LighthouseThreeActor extends ThreeActorBase {
     private static readonly _BEAM_COUNT: number = 2;
     private static readonly _BEAM_RADIAL_SEGMENTS: number = 32;
     private static readonly _BEAM_TURN_DURATION: number = 8;
+    private static readonly _BEAM_MATERIAL_PARAMETERS: BeamThreeMaterialParameters = {
+        color: LighthouseThreeActor._LIGHT_COLOR,
+        intensity: 0.45,
+        lengthFalloff: 0.8,
+        edgeFalloff: 1.5,
+        fog: false,
+    };
     private static readonly _DEFAULT_BEAM_PARAMS: BeamParams = {
         length: 1600,
-        halfAngle: 2,
-        tilt: 0.8,
+        halfAngle: 1,
+        tilt: -1.5,
     };
     private static readonly _DEFAULT_TOWER_MATERIAL_OPTIONS: MeshStandardMaterialParameters = {
         color: 0x8a8a8a,
@@ -122,7 +130,7 @@ export default class LighthouseThreeActor extends ThreeActorBase {
     }
 
     private _generateLanternMaterial(): MeshBasicMaterial {
-        return new MeshBasicMaterial({ color: LighthouseThreeActor._LIGHT_COLOR });
+        return new MeshBasicMaterial({ color: LighthouseThreeActor._LIGHT_COLOR, fog: false });
     }
 
     private _generateLantern(): Mesh {
@@ -151,6 +159,7 @@ export default class LighthouseThreeActor extends ThreeActorBase {
         return new SpriteMaterial({
             map: this._haloTexture,
             color: LighthouseThreeActor._LIGHT_COLOR,
+            blending: AdditiveBlending,
             depthWrite: false,
             sizeAttenuation: false,
             fog: false,
@@ -166,14 +175,11 @@ export default class LighthouseThreeActor extends ThreeActorBase {
     }
 
     private _generateBeamGeometry(): ConeGeometry {
-        const geometry = new ConeGeometry(1, 1, LighthouseThreeActor._BEAM_RADIAL_SEGMENTS, 1, true);
-        geometry.translate(0, -0.5, 0);
-        geometry.rotateX(-Math.PI / 2);
-        return geometry;
+        return BeamThreeMaterial.CreateGeometry(LighthouseThreeActor._BEAM_RADIAL_SEGMENTS);
     }
 
     private _generateBeamMaterial(): BeamThreeMaterial {
-        return new BeamThreeMaterial(LighthouseThreeActor._LIGHT_COLOR);
+        return new BeamThreeMaterial(LighthouseThreeActor._BEAM_MATERIAL_PARAMETERS);
     }
 
     private _generateBeamPivot(): Group {

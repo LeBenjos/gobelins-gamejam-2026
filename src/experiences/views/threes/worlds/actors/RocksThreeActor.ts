@@ -4,9 +4,11 @@ import { BoxGeometry, InstancedMesh, MeshStandardMaterial, Object3D, type MeshSt
 
 export default class RocksThreeActor extends ThreeActorBase {
     private static readonly _DEFAULT_MATERIAL_OPTIONS: MeshStandardMaterialParameters = {
-        color: 0x5a5a5a,
-        roughness: 0.9,
+        color: 0x2b2e33,
+        roughness: 1,
     };
+
+    private static readonly _SINK: number = 0.6;
 
     private readonly _geometry: BoxGeometry;
     private readonly _material: MeshStandardMaterial;
@@ -66,7 +68,7 @@ export default class RocksThreeActor extends ThreeActorBase {
     private _updateInstances(): void {
         for (let index = 0; index < RocksModel.count; index++) {
             const size = RocksModel.getSize(index);
-            this._instance.position.set(RocksModel.getX(index), 0, RocksModel.getZ(index));
+            this._instance.position.set(RocksModel.getX(index), -RocksThreeActor._SINK, RocksModel.getZ(index));
             this._instance.rotation.y = RocksModel.getRotation(index);
             this._instance.scale.setScalar(size);
             this._instance.updateMatrix();

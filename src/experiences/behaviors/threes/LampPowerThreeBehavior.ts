@@ -1,4 +1,5 @@
 import ThreeBehaviorBase from '@/behaviors/threes/bases/ThreeBehaviorBase';
+import type BeamThreeMaterial from '@/materials/threes/beams/BeamThreeMaterial';
 import LampModel from '@/models/LampModel';
 import type { MeshStandardMaterial, SpotLight } from 'three';
 import type { FolderApi } from 'tweakpane';
@@ -18,12 +19,21 @@ export default class LampPowerThreeBehavior extends ThreeBehaviorBase<SpotLight>
     };
 
     private readonly _material: MeshStandardMaterial;
+    private readonly _beamMaterial: BeamThreeMaterial | null;
+    private readonly _beamMaxIntensity: number;
     private readonly _params: LampPowerParams;
     private _flickerTime = 0;
 
-    constructor(target: SpotLight, material: MeshStandardMaterial, maxIntensity: number) {
+    constructor(
+        target: SpotLight,
+        material: MeshStandardMaterial,
+        maxIntensity: number,
+        beamMaterial: BeamThreeMaterial | null = null
+    ) {
         super(target);
         this._material = material;
+        this._beamMaterial = beamMaterial;
+        this._beamMaxIntensity = beamMaterial?.uniforms.uIntensity.value ?? 0;
         this._params = { ...LampPowerThreeBehavior._DEFAULT_PARAMS, maxIntensity };
     }
 
@@ -35,8 +45,13 @@ export default class LampPowerThreeBehavior extends ThreeBehaviorBase<SpotLight>
     public override reset(): void {
         super.reset();
         this._flickerTime = 0;
-        this._target.intensity = 0;
-        this._material.emissiveIntensity = 0;
+        this._applyPower(0);
+    }
+
+    private _applyPower(power: number): void {
+        this._target.intensity = power * this._params.maxIntensity;
+        this._material.emissiveIntensity = power;
+        if (this._beamMaterial) this._beamMaterial.uniforms.uIntensity.value = power * this._beamMaxIntensity;
     }
 
     private _getFlickeringPower(): number {
@@ -55,9 +70,7 @@ export default class LampPowerThreeBehavior extends ThreeBehaviorBase<SpotLight>
 
     public override update(dt: number): void {
         this._flickerTime += dt;
-        const power = this._getFlickeringPower();
-        this._target.intensity = power * this._params.maxIntensity;
-        this._material.emissiveIntensity = power;
+        this._applyPower(this._getFlickeringPower());
     }
 
     public override setupDebug(folder: FolderApi): void {

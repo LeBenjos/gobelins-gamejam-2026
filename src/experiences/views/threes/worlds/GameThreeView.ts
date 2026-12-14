@@ -4,6 +4,7 @@ import HTMLEngine from '@/engines/htmls/HTMLEngine';
 import DebugManager from '@/managers/DebugManager';
 import GameManager from '@/managers/GameManager';
 import GameModel from '@/models/GameModel';
+import Waves from '@/tools/Waves';
 import type ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import ThreeViewBase from '@/views/threes/bases/ThreeViewBase';
 import type { Scene } from 'three';
@@ -14,6 +15,7 @@ import HitboxesThreeActor from './actors/HitboxesThreeActor';
 import LighthouseThreeActor from './actors/LighthouseThreeActor';
 import RocksThreeActor from './actors/RocksThreeActor';
 import RoutesThreeActor from './actors/RoutesThreeActor';
+import WaterThreeActor from './actors/WaterThreeActor';
 
 export default class GameThreeView extends ThreeViewBase {
     private static readonly _STATE_HTML_VIEW_IDS: ReadonlyMap<GameState, HTMLViewId> = new Map<GameState, HTMLViewId>([
@@ -66,14 +68,17 @@ export default class GameThreeView extends ThreeViewBase {
     }
 
     protected override _generateActors(): ThreeActorBase[] {
+        const waves = new Waves();
         const actors: ThreeActorBase[] = [
-            new AtmosphereThreeActor(),
-            new GridThreeActor(),
+            new AtmosphereThreeActor(this._scene),
+            new WaterThreeActor(waves),
             new LighthouseThreeActor(),
             new RocksThreeActor(),
-            new BoatThreeActor(),
+            new BoatThreeActor(waves),
         ];
-        if (DebugManager.isActive) actors.push(new HitboxesThreeActor(), new RoutesThreeActor());
+        if (DebugManager.isActive) {
+            actors.push(new GridThreeActor(), new HitboxesThreeActor(), new RoutesThreeActor());
+        }
         for (const actor of actors) this.add(actor);
         return actors;
     }

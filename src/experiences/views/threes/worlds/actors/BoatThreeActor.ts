@@ -1,11 +1,15 @@
+import BoatFloatThreeBehavior from '@/behaviors/threes/BoatFloatThreeBehavior';
 import BoatMotionThreeBehavior from '@/behaviors/threes/BoatMotionThreeBehavior';
 import HullBlinkThreeBehavior from '@/behaviors/threes/HullBlinkThreeBehavior';
 import LampAimThreeBehavior from '@/behaviors/threes/LampAimThreeBehavior';
 import LampPowerThreeBehavior from '@/behaviors/threes/LampPowerThreeBehavior';
+import BeamThreeMaterial, { type BeamThreeMaterialParameters } from '@/materials/threes/beams/BeamThreeMaterial';
 import LampModel from '@/models/LampModel';
+import type Waves from '@/tools/Waves';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import {
     BoxGeometry,
+    type ConeGeometry,
     CylinderGeometry,
     Group,
     Mesh,
@@ -18,11 +22,13 @@ import type { FolderApi } from 'tweakpane';
 
 export default class BoatThreeActor extends ThreeActorBase {
     private static readonly _SIZE: Vector3 = new Vector3(1.2, 0.6, 3);
+    private static readonly _DRAFT: number = 0.25;
     private static readonly _DEFAULT_MATERIAL_OPTIONS: MeshStandardMaterialParameters = {
         color: 0xd8d8d8,
         roughness: 0.6,
+        emissive: 0x1a1a1a,
     };
-    private static readonly _LAMP_HEIGHT: number = 0.9;
+    private static readonly _LAMP_HEIGHT_ABOVE_DECK: number = 0.3;
     private static readonly _LAMP_RADIUS: number = 0.15;
     private static readonly _LAMP_LENGTH: number = 0.35;
     private static readonly _LAMP_RADIAL_SEGMENTS: number = 12;
@@ -35,7 +41,17 @@ export default class BoatThreeActor extends ThreeActorBase {
     private static readonly _LAMP_LIGHT_PENUMBRA: number = 0.4;
     private static readonly _LAMP_LIGHT_DECAY: number = 1;
     private static readonly _LAMP_LIGHT_MAX_INTENSITY: number = 500;
+    private static readonly _LAMP_BEAM_RADIAL_SEGMENTS: number = 32;
+    private static readonly _LAMP_BEAM_MATERIAL_PARAMETERS: BeamThreeMaterialParameters = {
+        color: BoatThreeActor._LAMP_LIGHT_COLOR,
+        intensity: 0.35,
+        lengthFalloff: 1.6,
+        edgeFalloff: 2,
+        fog: true,
+    };
 
+    private readonly _waves: Waves;
+    private readonly _floatGroup: Group;
     private readonly _geometry: BoxGeometry;
     private readonly _material: MeshStandardMaterial;
     private readonly _mesh: Mesh;
@@ -44,13 +60,19 @@ export default class BoatThreeActor extends ThreeActorBase {
     private readonly _lampMaterial: MeshStandardMaterial;
     private readonly _lampMesh: Mesh;
     private readonly _lampLight: SpotLight;
+    private readonly _lampBeamGeometry: ConeGeometry;
+    private readonly _lampBeamMaterial: BeamThreeMaterial;
+    private readonly _lampBeam: Mesh;
     private readonly _motionBehavior: BoatMotionThreeBehavior;
+    private readonly _floatBehavior: BoatFloatThreeBehavior;
     private readonly _hullBlinkBehavior: HullBlinkThreeBehavior;
     private readonly _lampAimBehavior: LampAimThreeBehavior;
     private readonly _lampPowerBehavior: LampPowerThreeBehavior;
 
-    constructor() {
+    constructor(waves: Waves) {
         super();
+        this._waves = waves;
+        this._floatGroup = this._generateFloatGroup();
         this._geometry = this._generateGeometry();
         this._material = this._generateMaterial();
         this._mesh = this._generateMesh();
@@ -59,10 +81,20 @@ export default class BoatThreeActor extends ThreeActorBase {
         this._lampMaterial = this._generateLampMaterial();
         this._lampMesh = this._generateLampMesh();
         this._lampLight = this._generateLampLight();
+        this._lampBeamGeometry = this._generateLampBeamGeometry();
+        this._lampBeamMaterial = this._generateLampBeamMaterial();
+        this._lampBeam = this._generateLampBeam();
         this._motionBehavior = this._generateMotionBehavior();
+        this._floatBehavior = this._generateFloatBehavior();
         this._hullBlinkBehavior = this._generateHullBlinkBehavior();
         this._lampAimBehavior = this._generateLampAimBehavior();
         this._lampPowerBehavior = this._generateLampPowerBehavior();
+    }
+
+    private _generateFloatGroup(): Group {
+        const floatGroup = new Group();
+        this.add(floatGroup);
+        return floatGroup;
     }
 
     private _generateGeometry(): BoxGeometry {
@@ -76,15 +108,19 @@ export default class BoatThreeActor extends ThreeActorBase {
 
     private _generateMesh(): Mesh {
         const mesh = new Mesh(this._geometry, this._material);
-        mesh.position.y = BoatThreeActor._SIZE.y / 2;
-        this.add(mesh);
+        mesh.position.y = BoatThreeActor._SIZE.y / 2 - BoatThreeActor._DRAFT;
+        this._floatGroup.add(mesh);
         return mesh;
     }
 
     private _generateLampHead(): Group {
         const lampHead = new Group();
-        lampHead.position.set(0, BoatThreeActor._LAMP_HEIGHT, LampModel.pivotForward);
-        this.add(lampHead);
+        lampHead.position.set(
+            0,
+            BoatThreeActor._SIZE.y - BoatThreeActor._DRAFT + BoatThreeActor._LAMP_HEIGHT_ABOVE_DECK,
+            LampModel.pivotForward
+        );
+        this._floatGroup.add(lampHead);
         return lampHead;
     }
 
@@ -122,8 +158,29 @@ export default class BoatThreeActor extends ThreeActorBase {
         return light;
     }
 
+    private _generateLampBeamGeometry(): ConeGeometry {
+        return BeamThreeMaterial.CreateGeometry(BoatThreeActor._LAMP_BEAM_RADIAL_SEGMENTS);
+    }
+
+    private _generateLampBeamMaterial(): BeamThreeMaterial {
+        return new BeamThreeMaterial(BoatThreeActor._LAMP_BEAM_MATERIAL_PARAMETERS);
+    }
+
+    private _generateLampBeam(): Mesh {
+        const lampBeam = new Mesh(this._lampBeamGeometry, this._lampBeamMaterial);
+        lampBeam.frustumCulled = false;
+        this._lampHead.add(lampBeam);
+        return lampBeam;
+    }
+
     private _generateMotionBehavior(): BoatMotionThreeBehavior {
         return this._addBehavior(new BoatMotionThreeBehavior(this));
+    }
+
+    private _generateFloatBehavior(): BoatFloatThreeBehavior {
+        return this._addBehavior(
+            new BoatFloatThreeBehavior(this._floatGroup, this._waves, BoatThreeActor._SIZE.z, BoatThreeActor._SIZE.x)
+        );
     }
 
     private _generateHullBlinkBehavior(): HullBlinkThreeBehavior {
@@ -131,12 +188,17 @@ export default class BoatThreeActor extends ThreeActorBase {
     }
 
     private _generateLampAimBehavior(): LampAimThreeBehavior {
-        return this._addBehavior(new LampAimThreeBehavior(this._lampHead, this._lampLight));
+        return this._addBehavior(new LampAimThreeBehavior(this._lampHead, this._lampLight, this._lampBeam));
     }
 
     private _generateLampPowerBehavior(): LampPowerThreeBehavior {
         return this._addBehavior(
-            new LampPowerThreeBehavior(this._lampLight, this._lampMaterial, BoatThreeActor._LAMP_LIGHT_MAX_INTENSITY)
+            new LampPowerThreeBehavior(
+                this._lampLight,
+                this._lampMaterial,
+                BoatThreeActor._LAMP_LIGHT_MAX_INTENSITY,
+                this._lampBeamMaterial
+            )
         );
     }
 
@@ -146,6 +208,8 @@ export default class BoatThreeActor extends ThreeActorBase {
         this._lampGeometry.dispose();
         this._lampMaterial.dispose();
         this._lampLight.dispose();
+        this._lampBeamGeometry.dispose();
+        this._lampBeamMaterial.dispose();
         super.dispose();
     }
 

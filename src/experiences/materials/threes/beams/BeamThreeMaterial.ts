@@ -1,4 +1,14 @@
-import { Color, DoubleSide, ShaderMaterial, Uniform, type IUniform } from 'three';
+import {
+    AdditiveBlending,
+    Color,
+    ConeGeometry,
+    DoubleSide,
+    ShaderMaterial,
+    Uniform,
+    UniformsLib,
+    UniformsUtils,
+    type IUniform,
+} from 'three';
 import BeamFragmentShader from './BeamFragmentShader.glsl';
 import BeamVertexShader from './BeamVertexShader.glsl';
 
@@ -10,23 +20,37 @@ interface BeamThreeMaterialUniforms {
     uEdgeFalloff: Uniform<number>;
 }
 
-export default class BeamThreeMaterial extends ShaderMaterial {
-    private static readonly _DEFAULT_INTENSITY: number = 0.6;
-    private static readonly _DEFAULT_LENGTH_FALLOFF: number = 0.6;
-    private static readonly _DEFAULT_EDGE_FALLOFF: number = 1.5;
+export interface BeamThreeMaterialParameters {
+    color: number;
+    intensity: number;
+    lengthFalloff: number;
+    edgeFalloff: number;
+    fog: boolean;
+}
 
+export default class BeamThreeMaterial extends ShaderMaterial {
     declare public uniforms: BeamThreeMaterialUniforms;
 
-    constructor(color: number) {
+    public static CreateGeometry(radialSegments: number): ConeGeometry {
+        const geometry = new ConeGeometry(1, 1, radialSegments, 1, true);
+        geometry.translate(0, -0.5, 0);
+        geometry.rotateX(-Math.PI / 2);
+        return geometry;
+    }
+
+    constructor(parameters: BeamThreeMaterialParameters) {
         super({
             transparent: true,
             depthWrite: false,
+            blending: AdditiveBlending,
             side: DoubleSide,
+            fog: parameters.fog,
             uniforms: {
-                uColor: new Uniform(new Color(color)),
-                uIntensity: new Uniform(BeamThreeMaterial._DEFAULT_INTENSITY),
-                uLengthFalloff: new Uniform(BeamThreeMaterial._DEFAULT_LENGTH_FALLOFF),
-                uEdgeFalloff: new Uniform(BeamThreeMaterial._DEFAULT_EDGE_FALLOFF),
+                ...UniformsUtils.clone(UniformsLib.fog),
+                uColor: new Uniform(new Color(parameters.color)),
+                uIntensity: new Uniform(parameters.intensity),
+                uLengthFalloff: new Uniform(parameters.lengthFalloff),
+                uEdgeFalloff: new Uniform(parameters.edgeFalloff),
             },
             vertexShader: BeamVertexShader,
             fragmentShader: BeamFragmentShader,
