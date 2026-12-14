@@ -1,11 +1,14 @@
 import { AssetId } from '@/constants/AssetId';
 import MainHTMLEngine from '@/engines/htmls/MainHTMLEngine';
 import MainThreeEngine from '@/engines/threes/MainThreeEngine';
+import AxisManager from '@/managers/AxisManager';
 import DebugManager from '@/managers/DebugManager';
 import DomKeyboardManager from '@/managers/doms/DomKeyboardManager';
 import DomPointerManager from '@/managers/doms/DomPointerManager';
 import DomResizeManager from '@/managers/doms/DomResizeManager';
+import GyroDynamoManager from '@/managers/GyroDynamoManager';
 import LoaderManager from '@/managers/LoaderManager';
+import SerialControllerManager from '@/managers/SerialControllerManager';
 import ThreeAssetManager from '@/managers/threes/ThreeAssetManager';
 import ThreeRaycasterManager from '@/managers/threes/ThreeRaycasterManager';
 import TickerManager from '@/managers/TickerManager';
@@ -49,6 +52,10 @@ class InitCommand {
         DomKeyboardManager.init();
         DomPointerManager.init();
         DomResizeManager.init();
+
+        AxisManager.init();
+        SerialControllerManager.init();
+        GyroDynamoManager.init();
 
         ThreeAssetManager.init();
         ThreeRaycasterManager.init();

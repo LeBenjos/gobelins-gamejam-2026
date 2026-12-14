@@ -3,7 +3,7 @@ import LoaderThreeApp from './apps/LoaderThreeApp';
 import MainThreeApp from './apps/MainThreeApp';
 
 class MainThreeEngine {
-    private static readonly _ENTRY_VIEW_ID: ThreeViewId = ViewId.THREE_WORLD_1;
+    private static readonly _ENTRY_VIEW_ID: ThreeViewId = ViewId.THREE_INPUTS;
 
     public async load(): Promise<void> {
         await MainThreeApp.load();

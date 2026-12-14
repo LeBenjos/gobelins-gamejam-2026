@@ -3,33 +3,34 @@ import MainHTMLEngine from '@/engines/htmls/MainHTMLEngine';
 import type ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import ThreeViewBase from '@/views/threes/bases/ThreeViewBase';
 import type { Scene } from 'three';
+import CubeThreeActor from './actors/CubeThreeActor';
 import EnvironmentThreeActor from './actors/EnvironmentThreeActor';
-import TemplateFontThreeActor from './actors/TemplateFontThreeActor';
-import TemplateMeshThreeActor from './actors/TemplateMeshThreeActor';
-import TemplateThreeGltfActor from './actors/TemplateThreeGltfActor';
+import FloorThreeActor from './actors/FloorThreeActor';
+import LampThreeActor from './actors/LampThreeActor';
 
-export default class World1ThreeView extends ThreeViewBase {
+export default class InputsThreeView extends ThreeViewBase {
     constructor(scene: Scene) {
-        super(ViewId.THREE_WORLD_1, scene);
+        super(ViewId.THREE_INPUTS, scene);
     }
 
     public override init(): void {
         this.reset();
         super.init();
-        void MainHTMLEngine.show(ViewId.HTML_WORLD_1);
+        void MainHTMLEngine.show(ViewId.HTML_INPUTS);
     }
 
     public override reset(): void {
         super.reset();
-        void MainHTMLEngine.hide(ViewId.HTML_WORLD_1);
+        void MainHTMLEngine.hide(ViewId.HTML_INPUTS);
     }
 
     protected override _generateActors(): ThreeActorBase[] {
+        const cube = new CubeThreeActor();
         const actors = [
             new EnvironmentThreeActor(this._scene),
-            new TemplateMeshThreeActor(),
-            new TemplateThreeGltfActor(),
-            new TemplateFontThreeActor(),
+            new FloorThreeActor(),
+            cube,
+            new LampThreeActor(cube.mesh),
         ];
         for (const actor of actors) this.add(actor);
         return actors;

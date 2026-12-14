@@ -87,11 +87,10 @@ src/experiences/
 
 Everything named `Template*` is an example to replace or delete:
 
-- actors in `views/threes/worlds/actors/` (`TemplateMeshThreeActor`, `TemplateMesh2ThreeActor`, `TemplateThreeGltfActor`, `TemplateFontThreeActor`) and `TemplateThreeBehavior`;
 - the pass `TemplateThreePass` and the `GlitchPass`, in `MainThreeEffectComposer`;
 - the loader's visual: `TemplateLoaderThreeActor` with `LoaderThreeMaterial`, and the HTML loading screen (`index.html`, `LoaderHTMLView.scss`);
 - the assets `public/assets/*/template.*` and their `AssetId.*_TEMPLATE`, declared in `InitCommand._initThreeSharedAssets()`;
-- the example worlds `World1ThreeView` and `World2ThreeView`, and their HTML views in `views/htmls/worlds/`;
+- the input test world `InputsThreeView` (cube, floor, `AxisInputThreeBehavior`) and its HTML view `InputsHTMLView`;
 - the favicon, in `public/assets/icons/`.
 
 #### Add a world
@@ -356,9 +355,9 @@ A view sits on one layer, `UI_1` to `UI_10`, in drawing order (`UI_10` on top). 
 
 #### A view tied to a world, or free
 
-- **Tied to a world**: the world's three view shows it in `init()` and hides it in `reset()`, as `World1ThreeView` does with its title. It then follows the world, switching behind the loader.
+- **Tied to a world**: the world's three view shows it in `init()` and hides it in `reset()`, as `InputsThreeView` does with `InputsHTMLView`. It then follows the world, switching behind the loader.
 - **Free**: shown and hidden from anywhere (a button, an actor, a model), at once, without the loader.
-- **At startup**: add it to `MainHTMLEngine._ENTRY_VIEW_IDS`, as the world menu is.
+- **At startup**: add it to `MainHTMLEngine._ENTRY_VIEW_IDS`.
 
 #### Clicks
 
@@ -423,6 +422,65 @@ gsap moves with `TickerManager`, set up in `InitCommand._initGsap()`. A per-fram
 #### Hide and show the experience
 
 The experience loads once and lives for the whole page. To hide it, hide `#app` in CSS and call `TickerManager.pause()`: no frame and no computation, gsap freezes too. To show it again, `TickerManager.play()` resumes without a time jump and without loading. In a single-page application, the 3D container belongs to the persistent layout, not to a page component.
+
+### Arcade machine
+
+#### Controls
+
+The game runs on the Axis arcade machine through [`axis-api`](https://github.com/gobelins-axis/axis-api). `AxisManager` is the input layer: read the controls from it, never from the keyboard, so the game behaves the same on the machine and on a computer.
+
+```ts
+AxisManager.onButtonDown.add(this._onButtonDown);
+
+private readonly _onButtonDown = (buttonKey: AxisButtonKey, gamepadId: AxisGamepadId): void => {
+    if (buttonKey === AxisButtonKey.A && gamepadId === AxisGamepadId.GAMEPAD_1) this._jump();
+};
+```
+
+The machine has two gamepads, `AxisGamepadId.GAMEPAD_1` on the left and `GAMEPAD_2` on the right, each with a joystick and five buttons (`axis-api` calls them groups).
+
+- `AxisManager.getJoystickPosition(gamepadId)`: `{ x, y }` from `-1` to `1`, `y` up, to read in `update()`.
+- `AxisManager.isButtonDown(buttonKey, gamepadId)`: for a button held down.
+- `AxisManager.onJoystickQuickMove`: a direction, repeated while the joystick is held at its limit, for menus.
+
+On a computer, by key position (AZERTY in brackets):
+
+| Gamepad | Joystick up / down | Joystick left / right | A     | X   | I   | S     | W     |
+| ------- | ------------------ | --------------------- | ----- | --- | --- | ----- | ----- |
+| 1       | W S (Z S)          | ← →                   | J     | K   | L   | ; (M) | Space |
+| 2       | ↑ ↓                | A D (Q D)             | Z (W) | X   | C   | V     | B     |
+
+Z Q S D drive the game's moves, split like on the machine: Z S on joystick 1 (forward, backward), Q D on joystick 2 (left, right). The arrows fill the two other axes.
+
+One USB or Bluetooth gamepad plugged into the development computer stands in for both of the machine's gamepads and for the gyro-dynamo controller, alongside the keyboard:
+
+- left stick: the moves, like Z Q S D (up and down on joystick 1, left and right on joystick 2);
+- d-pad: A X I S of gamepad 1 (down, right, left, up);
+- face buttons A B X Y: A X I S of gamepad 2, in the same positions as the d-pad;
+- LB and RB: W1 and W2;
+- right stick, RT and LT: the gyro-dynamo controller (orientation, crank clockwise and counter-clockwise).
+
+Press one of its buttons once so the browser detects it. `Escape` plays the machine's Home button.
+
+The exit overlay (Home) and the machine's sleep pause `TickerManager`; canceling and waking up resume it.
+
+#### External controller (gyro-dynamo)
+
+The gyro-dynamo is an alternative controller plugged into the machine: an Arduino announcing itself as `controller-gyro-dynamo`, with a 3-axis gyroscope, a dynamo crank and a recalibration button. `GyroDynamoManager` reads it:
+
+- `GyroDynamoManager.yaw`, `pitch` and `roll`: the gyroscope's angles in radians (`yaw` positive to the left, `pitch` positive upward, `roll` positive leaning left), relative to a reference taken after each connection or calibration once the orientation has stayed still for 1 s (the sensor's fusion takes a few seconds to settle after boot; `isCalibrating` stays true meanwhile), or with `resetOrientation()`. The controller calibrates in its socle pointing at the screen, its play pose, which then reads `0`.
+- `GyroDynamoManager.dynamoSpeed`: the crank's speed, positive clockwise and negative counter-clockwise, about `1` turning slowly and `7` quickly, `0` at rest; smoothed and with a deadzone (both tunable in `#debug`). The board sends the opposite sign: it is flipped on reading.
+- `isConnected`, `isCalibrating`, and the `onCalibrating` / `onCalibrated` Actions.
+
+On the development computer the controller is emulated: the mouse position and the USB gamepad's right stick orient it, each press on `R` (clockwise) or `F` (counter-clockwise), or on the gamepad's RT or LT, gives the crank a push that fades out, so tapping repeatedly cranks it: about 1 tapping slowly, about 7 tapping quickly, like the real crank. The board's sensor is mounted with its axes turned: its quaternion `(x, y, z)` becomes `(x, -z, y)` in three.js on reading (measured: pitch on x, roll on the sensor's y, yaw on the sensor's z), then the pitch and roll signs are flipped (measured pointing at the screen with the corrected firmware); the emulation sends the reverse.
+
+To use the real board on the development computer, plug it in, open the page with `#debug` in Chrome or Edge and click `connect` in the `Serial Controllers` folder: `SerialControllerManager` reads it through Web Serial like the machine's launcher does (115200 baud, `type:ready`, `type:alternative`), and the emulation stops while it is connected. The page reconnects it by itself on later loads. Close any other program using the port (Arduino IDE serial monitor) first.
+
+In the test scene, the cone just above the cube is a lamp that follows it (`FollowThreeBehavior`): `GyroOrientationThreeBehavior` orients it from the gyroscope's yaw, pitch and roll, within ±90° horizontally, ±45° vertically and ±90° of roll (tunable in `#debug`, where an axes helper on the lamp shows its roll), `LampChargeThreeBehavior` drains its charge (`LampModel`) while it shines and recharges it with the crank.
+
+#### Leaderboard, virtual keyboard, LEDs
+
+Use the library directly with `import { Axis } from 'axis-api'`: its default import resolves to the wrong object under Vite. Its types are in `types/axis-api.d.ts`; complete them when you use something they don't cover, with every type name starting with `Axis`.
 
 ### Data
 
