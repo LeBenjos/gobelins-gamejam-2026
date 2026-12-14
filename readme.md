@@ -496,6 +496,8 @@ Use the library directly with `import { Axis } from 'axis-api'`: its default imp
 
 Never cache `/assets/*` as immutable: models and textures would stay frozen after a redeploy.
 
+Each push to `main` deploys to GitHub Pages (`.github/workflows/deploy.yml`): `npm ci`, `npm run verify`, `npm run build`, then `dist/` goes online at https://lebenjos.github.io/gobelins-gamejam-2026/. Work happens on branches merged into `develop`, and `develop` is merged into `main` to release. GitHub Pages cannot set headers: every file is cached for 10 minutes, so a redeploy can take that long to show.
+
 ## 🐛 Debug mode
 
 Add `#debug` to the URL: `http://localhost:5173/#debug`.
