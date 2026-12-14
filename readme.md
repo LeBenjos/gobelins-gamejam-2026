@@ -60,10 +60,10 @@ src/experiences/
 ├── models/        models (logic and state)
 ├── registries/    registries (reference data)
 ├── cameras/       camera controllers
-├── renderers/     WebGL renderers
-├── composers/     post-processing composer and passes
+├── renderers/     WebGPU renderers (WebGL 2 fallback)
+├── pipelines/     post-processing render pipelines (TSL)
 ├── materials/     custom materials
-├── shaders/       shared shader chunks
+├── shaders/       shared TSL functions
 ├── managers/      singleton managers
 ├── tools/         small helpers with their own state (Rng: seeded random numbers)
 ├── utils/         stateless helpers (AngleUtils)
@@ -89,7 +89,6 @@ src/experiences/
 
 Everything named `Template*` is an example to replace or delete:
 
-- the pass `TemplateThreePass` and the `GlitchPass`, in `MainThreeEffectComposer`;
 - the loader's visual: `TemplateLoaderThreeActor` with `LoaderThreeMaterial`, and the HTML loading screen (`index.html`, `LoaderHTMLView.scss`);
 - the assets `public/assets/*/template.*` and their `AssetId.*_TEMPLATE`, declared in `InitCommand._initThreeSharedAssets()`;
 - the input test world `InputsThreeView` (cube, floor, `AxisInputThreeBehavior`) and its HTML view `InputsHTMLView`;
@@ -253,12 +252,12 @@ What depends on the mesh (`repeat`, `offset`, `center`) is set in the actor on a
 Not plugged in by default: it needs the renderer, adds 24 kB gzip and a 585 kB transcoder. To use GLBs with `KHR_texture_basisu`, add a method to `ThreeAssetManager`, which owns the glTF loader:
 
 ```ts
-public enableKTX2(renderer: WebGLRenderer): void {
+public enableKTX2(renderer: WebGPURenderer): void {
     this._gltfLoader.setKTX2Loader(new KTX2Loader().detectSupport(renderer));
 }
 ```
 
-Call it in `MainThreeApp.init()`, after `super.init()`: `ThreeAssetManager.enableKTX2(this._renderer);`. The renderer exists by then, and loading starts after. The transcoder is found and copied to the build by itself.
+`detectSupport()` needs an initialized WebGPU renderer, so call it before the entry view starts loading, at the start of `ThreeEngine.setEntryView()`: `await MainThreeApp.renderer.init(); ThreeAssetManager.enableKTX2(MainThreeApp.renderer);`. The transcoder is found and copied to the build by itself.
 
 #### Many objects
 
@@ -387,11 +386,11 @@ With controls such as OrbitControls, move the camera, not the controller's conta
 #### Post-processing
 
 - Turn it on with `MainThreeApp._DEFAULT_IS_POST_PROCESSING_ACTIVE`, or the `postProcessing` box of the debug panel ("Main App" folder).
-- Add your passes in `MainThreeEffectComposer` with `this._addPass()`, above the `SMAAPass` line, so it stays the last of your passes. The base adds the `OutputPass` after all of them. Never use three's `addPass()`: it would place the pass after the `OutputPass`.
-- Remove the `SMAAPass` if performance requires it.
-- If the project has no post-processing (−43 kB gzip):
-    - delete `composers/threes/MainThreeEffectComposer.ts` and `composers/threes/passes/`, but keep `composers/threes/bases/`: `ThreeAppBase` imports its type, which costs nothing in the build;
-    - in `MainThreeApp`, delete the two `composers/` imports, `_DEFAULT_IS_POST_PROCESSING_ACTIVE`, the `setIsPostProcessingActive()` line in `init()`, `_generateComposer()`, and the `postProcessing` box in `_generateDebugFolder()`.
+- Build the effects in `MainThreeRenderPipeline._generateOutputNode()` with TSL nodes (`three/tsl`, effects from `three/addons/tsl/display/`): the base hands it the scene pass, and the chain ends with `renderOutput()` (tone mapping and color space), then `smaa()`.
+- Remove the `smaa()` if performance requires it: it is the most expensive step of the chain.
+- If the project has no post-processing:
+    - delete `pipelines/threes/MainThreeRenderPipeline.ts`, but keep `pipelines/threes/bases/`: `ThreeAppBase` imports its type, which costs nothing in the build;
+    - in `MainThreeApp`, delete the two `pipelines/` imports, `_DEFAULT_IS_POST_PROCESSING_ACTIVE`, the `setIsPostProcessingActive()` line in `init()`, `_generateRenderPipeline()`, and the `postProcessing` box in `_generateDebugFolder()`.
 
 #### Layout
 
@@ -510,12 +509,12 @@ Each push to `main` deploys to GitHub Pages (`.github/workflows/deploy.yml`): `n
 
 Add `#debug` to the URL: `http://localhost:5173/#debug`.
 
-- `Left Shift + H`: toggle the debug panel and the perf boxes
+- `Left Shift + H`: toggle the debug panel and the stats-gl boxes (FPS, CPU and GPU time per frame)
 - `Left Shift + C`: toggle the debug camera (OrbitControls)
 - `Left Shift + W`: toggle wireframe
 - `Left Ctrl + Click`, with the debug camera on: center it on an object
 
-The panel's "Experience" folder shows the refresh rate, the frame budget, the JS time per frame and the dropped frames, and can pause the experience. Each world has its folder, filled by its actors.
+The panel's "Experience" folder shows the refresh rate, the frame budget, the JS time per frame and the dropped frames, and can pause the experience. The "Main App" folder shows the draw calls and triangles of the last frame. Each world has its folder, filled by its actors.
 
 ## 📦 Optional libraries
 
@@ -525,10 +524,7 @@ Installed but not imported anywhere: they cost nothing in the build until you im
     ```ts
     const RAPIER = await import('@dimforge/rapier3d');
     ```
-- **Custom shader materials**: `three-custom-shader-material`. Import the vanilla entry; the root entry is the React version and breaks the build.
-    ```ts
-    import CustomShaderMaterial from 'three-custom-shader-material/vanilla';
-    ```
+- **Custom shader materials**: `three-custom-shader-material` extends materials with GLSL for `WebGLRenderer`, so it does not run with `WebGPURenderer`. Write node materials in TSL instead.
 - **Audio**: `howler`. For sound positioned in the scene, three's `PositionalAudio` needs no extra library.
     ```ts
     import { Howl } from 'howler';
