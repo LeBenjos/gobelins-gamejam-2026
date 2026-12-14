@@ -1,6 +1,6 @@
 import { AssetId } from '@/constants/AssetId';
-import MainHTMLEngine from '@/engines/htmls/MainHTMLEngine';
-import MainThreeEngine from '@/engines/threes/MainThreeEngine';
+import HTMLEngine from '@/engines/htmls/HTMLEngine';
+import ThreeEngine from '@/engines/threes/ThreeEngine';
 import AxisManager from '@/managers/AxisManager';
 import DebugManager from '@/managers/DebugManager';
 import DomKeyboardManager from '@/managers/doms/DomKeyboardManager';
@@ -19,7 +19,7 @@ import { NoColorSpace } from 'three';
 
 class InitCommand {
     public async load(): Promise<void> {
-        await Promise.all([DebugManager.load(), MainThreeEngine.load()]);
+        await Promise.all([DebugManager.load(), ThreeEngine.load()]);
     }
 
     public init(): void {
@@ -94,8 +94,8 @@ class InitCommand {
     }
 
     private _initEngines(): void {
-        MainHTMLEngine.init();
-        MainThreeEngine.init();
+        HTMLEngine.init();
+        ThreeEngine.init();
     }
 }
 

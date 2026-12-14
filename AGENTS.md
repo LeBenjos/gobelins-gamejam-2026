@@ -9,7 +9,7 @@ Reuse what exists before writing a helper: `@benjos/cookware` (`Action`, `Ticker
 ## Architecture
 
 - `main.ts` → `Experience` → `InitCommand.load()` then `InitCommand.init()` (utils, registries, models, managers, libs, shared assets, three shared assets, engines) → entry views.
-- **Engines**, one per technology: `MainHTMLEngine` (HTML views on layers), `MainThreeEngine` (holds `LoaderThreeApp` and `MainThreeApp`).
+- **Engines**, one per technology: `HTMLEngine` (HTML views on layers), `ThreeEngine` (holds `LoaderThreeApp` and `MainThreeApp`).
 - **Apps** (`ThreeAppBase`): a scene, camera controllers, a renderer, an optional composer, and worlds switched behind the loader (`setCurrentView`).
 - **Worlds** (`ThreeViewBase`, `views/threes/worlds/`): generate their actors on first `init()`.
 - **Actors** (`ThreeActorBase`, `ThreeGltfActorBase`): what is in the scene; create, own and free their content, combine behaviors.

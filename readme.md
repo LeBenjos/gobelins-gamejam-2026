@@ -33,11 +33,11 @@ Open the printed URL, and add `#debug` to it for the debug panel.
 2. `main.ts` calls `Experience.init()`.
 3. `InitCommand.load()` loads what the init needs (the debug libraries when `#debug` is on).
 4. `InitCommand.init()` runs its steps in order: utils, registries, models, managers, libs, shared assets, three shared assets, engines.
-5. The entry views start together: the HTML ones (`MainHTMLEngine._ENTRY_VIEW_IDS`) and the first world (`MainThreeEngine._ENTRY_VIEW_ID`), behind the loader.
+5. The entry views start together: the HTML ones (`HTMLEngine._ENTRY_VIEW_IDS`) and the first world (`ThreeEngine._ENTRY_VIEW_ID`), behind the loader.
 
 ### The pieces
 
-- **Engines**: one per technology. `MainHTMLEngine` shows HTML views on layers; `MainThreeEngine` holds two three apps, `LoaderThreeApp` (the loader's canvas) and `MainThreeApp` (the experience).
+- **Engines**: one per technology. `HTMLEngine` shows HTML views on layers; `ThreeEngine` holds two three apps, `LoaderThreeApp` (the loader's canvas) and `MainThreeApp` (the experience).
 - **Apps** (`engines/threes/apps/`): an app owns a scene, its cameras, a renderer and its worlds, and switches worlds behind the loader.
 - **Worlds** (`views/threes/worlds/`): a three view, the content of one world. It generates its actors the first time it is shown.
 - **Actors** (`ThreeActorBase`): what is in the scene. An actor creates its content, combines behaviors, has its debug folder and frees what it created.
@@ -52,7 +52,7 @@ Open the printed URL, and add `#debug` to it for the debug panel.
 ```
 src/experiences/
 ├── commands/      InitCommand: the startup steps
-├── engines/       MainHTMLEngine, MainThreeEngine and the three apps
+├── engines/       HTMLEngine, ThreeEngine and the three apps
 ├── views/
 │   ├── htmls/     HTML views (loader, world examples)
 │   └── threes/    worlds, the loader view, and their actors
@@ -113,7 +113,7 @@ Everything named `Template*` is an example to replace or delete:
     ```
 
 3. Declare it in `MainThreeApp._declareViews()`: `this._viewBuilder.set(ViewId.THREE_FOREST, ForestThreeView);`.
-4. Switch to it with `MainThreeApp.setCurrentView(ViewId.THREE_FOREST)`. The loader shows, the world's assets load, then the loader hides. A call during a transition is ignored. To start on it, set `MainThreeEngine._ENTRY_VIEW_ID`.
+4. Switch to it with `MainThreeApp.setCurrentView(ViewId.THREE_FOREST)`. The loader shows, the world's assets load, then the loader hides. A call during a transition is ignored. To start on it, set `ThreeEngine._ENTRY_VIEW_ID`.
 
 #### Add an actor
 
@@ -344,8 +344,8 @@ A world calls its actors' `init()` when it is shown and their `reset()` when it 
 
     Style it in `ScoreHTMLView.scss`, under the same `body { > #app, > #root { … } }` nesting as the other views.
 
-3. Declare it in `MainHTMLEngine._declareViews()`: `this._viewBuilder.set(ViewId.HTML_SCORE, ScoreHTMLView);`.
-4. Show and hide it with `MainHTMLEngine.show(ViewId.HTML_SCORE)` and `MainHTMLEngine.hide(ViewId.HTML_SCORE)`. A view is in the DOM only while it is shown; its `init()` and `reset()` run on show and hide.
+3. Declare it in `HTMLEngine._declareViews()`: `this._viewBuilder.set(ViewId.HTML_SCORE, ScoreHTMLView);`.
+4. Show and hide it with `HTMLEngine.show(ViewId.HTML_SCORE)` and `HTMLEngine.hide(ViewId.HTML_SCORE)`. A view is in the DOM only while it is shown; its `init()` and `reset()` run on show and hide.
 
 Put data in the page with `textContent`, never `innerHTML`: text from a user, an API or a CMS could then run as code.
 
@@ -357,7 +357,7 @@ A view sits on one layer, `UI_1` to `UI_10`, in drawing order (`UI_10` on top). 
 
 - **Tied to a world**: the world's three view shows it in `init()` and hides it in `reset()`, as `InputsThreeView` does with `InputsHTMLView`. It then follows the world, switching behind the loader.
 - **Free**: shown and hidden from anywhere (a button, an actor, a model), at once, without the loader.
-- **At startup**: add it to `MainHTMLEngine._ENTRY_VIEW_IDS`.
+- **At startup**: add it to `HTMLEngine._ENTRY_VIEW_IDS`.
 
 #### Clicks
 
