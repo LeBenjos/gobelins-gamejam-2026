@@ -10,8 +10,10 @@ interface SerialConnection {
 
 class SerialControllerManager {
     private static readonly _BAUD_RATE: number = 115200;
+    private static readonly _RESET_PULSE_DURATION: number = 150;
     private static readonly _LINE_END: string = '\r\n';
     private static readonly _PING: string = '\r\ntype:ping\r\n';
+    private static readonly _MESSAGE_START: string = 'type:';
     private static readonly _FIELD_SEPARATOR: string = '__';
     private static readonly _VALUE_SEPARATOR: string = ':';
     private static readonly _READY_TYPE: string = 'ready';
@@ -73,12 +75,20 @@ class SerialControllerManager {
         this._connections.set(port, connection);
         try {
             await port.open({ baudRate: SerialControllerManager._BAUD_RATE });
+            const reading = this._readLines(connection);
+            await this._resetBoard(port);
             await this._ping(port);
-            await this._readLines(connection);
+            await reading;
             await port.close();
         } finally {
             this._disconnect(connection);
         }
+    }
+
+    private async _resetBoard(port: SerialPort): Promise<void> {
+        await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+        await new Promise((resolve) => setTimeout(resolve, SerialControllerManager._RESET_PULSE_DURATION));
+        await port.setSignals({ dataTerminalReady: true, requestToSend: true });
     }
 
     private async _ping(port: SerialPort): Promise<void> {
@@ -112,7 +122,9 @@ class SerialControllerManager {
     }
 
     private _readLine(connection: SerialConnection, line: string): void {
-        const { type, ...fields } = this._parseLine(line);
+        const messageStart = line.lastIndexOf(SerialControllerManager._MESSAGE_START);
+        if (messageStart < 0) return;
+        const { type, ...fields } = this._parseLine(line.slice(messageStart));
         if (type === SerialControllerManager._READY_TYPE) this._accept(connection, fields.controller);
         else if (type === SerialControllerManager._ALTERNATIVE_TYPE) connection.controller?.messageHandler(fields);
     }
