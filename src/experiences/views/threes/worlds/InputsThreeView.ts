@@ -1,5 +1,5 @@
 import { ViewId } from '@/constants/ViewId';
-import MainHTMLEngine from '@/engines/htmls/MainHTMLEngine';
+import HTMLEngine from '@/engines/htmls/HTMLEngine';
 import type ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import ThreeViewBase from '@/views/threes/bases/ThreeViewBase';
 import type { Scene } from 'three';
@@ -16,12 +16,12 @@ export default class InputsThreeView extends ThreeViewBase {
     public override init(): void {
         this.reset();
         super.init();
-        void MainHTMLEngine.show(ViewId.HTML_INPUTS);
+        void HTMLEngine.show(ViewId.HTML_INPUTS);
     }
 
     public override reset(): void {
         super.reset();
-        void MainHTMLEngine.hide(ViewId.HTML_INPUTS);
+        void HTMLEngine.hide(ViewId.HTML_INPUTS);
     }
 
     protected override _generateActors(): ThreeActorBase[] {

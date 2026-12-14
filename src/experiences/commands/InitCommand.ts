@@ -1,15 +1,17 @@
 import { AssetId } from '@/constants/AssetId';
-import MainHTMLEngine from '@/engines/htmls/MainHTMLEngine';
-import MainThreeEngine from '@/engines/threes/MainThreeEngine';
+import HTMLEngine from '@/engines/htmls/HTMLEngine';
+import ThreeEngine from '@/engines/threes/ThreeEngine';
 import AxisManager from '@/managers/AxisManager';
 import DebugManager from '@/managers/DebugManager';
 import DomKeyboardManager from '@/managers/doms/DomKeyboardManager';
 import DomPointerManager from '@/managers/doms/DomPointerManager';
 import DomResizeManager from '@/managers/doms/DomResizeManager';
+import GameManager from '@/managers/GameManager';
 import GyroDynamoManager from '@/managers/GyroDynamoManager';
 import LoaderManager from '@/managers/LoaderManager';
 import SerialControllerManager from '@/managers/SerialControllerManager';
 import ThreeAssetManager from '@/managers/threes/ThreeAssetManager';
+import GameModel from '@/models/GameModel';
 import ThreeRaycasterManager from '@/managers/threes/ThreeRaycasterManager';
 import TickerManager from '@/managers/TickerManager';
 import { AssetUtils } from '@benjos/cookware';
@@ -18,7 +20,7 @@ import { NoColorSpace } from 'three';
 
 class InitCommand {
     public async load(): Promise<void> {
-        await Promise.all([DebugManager.load(), MainThreeEngine.load()]);
+        await Promise.all([DebugManager.load(), ThreeEngine.load()]);
     }
 
     public init(): void {
@@ -41,7 +43,7 @@ class InitCommand {
     }
 
     private _initModels(): void {
-        //
+        GameModel.init();
     }
 
     private _initManagers(): void {
@@ -56,6 +58,8 @@ class InitCommand {
         AxisManager.init();
         SerialControllerManager.init();
         GyroDynamoManager.init();
+
+        GameManager.init();
 
         ThreeAssetManager.init();
         ThreeRaycasterManager.init();
@@ -91,8 +95,8 @@ class InitCommand {
     }
 
     private _initEngines(): void {
-        MainHTMLEngine.init();
-        MainThreeEngine.init();
+        HTMLEngine.init();
+        ThreeEngine.init();
     }
 }
 

@@ -5,7 +5,7 @@ import LoaderHTMLView from '@/views/htmls/loaders/LoaderHTMLView';
 import InputsHTMLView from '@/views/htmls/inputs/InputsHTMLView';
 import { DomUtils } from '@benjos/cookware';
 
-class MainHTMLEngine {
+class HTMLEngine {
     private static readonly _ENTRY_VIEW_IDS: HTMLViewId[] = [];
 
     declare private _domElementContainer: HTMLElement;
@@ -26,7 +26,7 @@ class MainHTMLEngine {
 
     private _generateView(viewId: HTMLViewId): HTMLViewBase {
         const ViewConstructor = this._viewBuilder.get(viewId);
-        if (!ViewConstructor) throw new Error(`[MainHTMLEngine]: view '${viewId}' is not declared`);
+        if (!ViewConstructor) throw new Error(`[HTMLEngine]: view '${viewId}' is not declared`);
         const view = new ViewConstructor();
         view.htmlElement.style.zIndex = String(Object.values(HTMLLayerId).indexOf(view.layerId) + 1);
         this._views.set(viewId, view);
@@ -34,7 +34,7 @@ class MainHTMLEngine {
     }
 
     public async setEntryViews(): Promise<void> {
-        await Promise.all(MainHTMLEngine._ENTRY_VIEW_IDS.map((viewId) => this.show(viewId)));
+        await Promise.all(HTMLEngine._ENTRY_VIEW_IDS.map((viewId) => this.show(viewId)));
     }
 
     public async show(viewId: HTMLViewId): Promise<void> {
@@ -76,4 +76,4 @@ class MainHTMLEngine {
     }
 }
 
-export default new MainHTMLEngine();
+export default new HTMLEngine();
