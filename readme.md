@@ -42,10 +42,10 @@ Open the printed URL, and add `#debug` to it for the debug panel.
 - **Worlds** (`views/threes/worlds/`): a three view, the content of one world. It generates its actors the first time it is shown.
 - **Actors** (`ThreeActorBase`): what is in the scene. An actor creates its content, combines behaviors, has its debug folder and frees what it created.
 - **Behaviors** (`ThreeBehaviorBase`): something an actor does, reusable by any actor, on a target given by its actor (rotate, animate, react to a click or a key…). It can be turned off (`isEnabled`), which stops its `update()`.
-- **Models** (`models/`): logic and state with no rendering. A model knows nobody and emits `Action`s; actors and HTML views listen.
+- **Models** (`models/`): logic and state with no rendering. A model knows no manager and no view: it reads the models it depends on, in one direction only, and emits `Action`s; actors and HTML views listen.
 - **Registries** (`registries/`): reference data looked up by id (products, places, texts from a JSON or a CMS).
 - **HTML views** (`views/htmls/`): a `.html`, a `.scss` and a `.ts` side by side, shown on a layer.
-- **Managers** (`managers/`): singletons for the ticker, the DOM (keyboard, pointer, resize), assets, raycasting, loading and debug.
+- **Managers** (`managers/`): singletons for the ticker, the DOM (keyboard, pointer, resize), assets, raycasting, loading and debug. `GameManager` runs the game: it reads the controls and updates the game models in order, each frame, before the worlds render.
 
 ### Folders
 
@@ -486,6 +486,12 @@ Use the library directly with `import { Axis } from 'axis-api'`: its default imp
 
 - **Registries**: reference data looked up by id, in `registries/`, set up in `InitCommand._initRegistries()`.
 - **Models**: logic and state, in `models/`, set up in `InitCommand._initModels()`, after the registries they may read.
+
+#### Add a game feature
+
+1. **Its model** in `models/`: its state, `reset()` for a new run, `update(dt, …)` taking the controls it needs as parameters, its tuned values in `_DEFAULT_PARAMS` and `setupDebug(folder)`. It reads the models it depends on (`BoatModel.x`), never the reverse, and signals what happens with `Action`s (`onHit`). A model that reacts to another one's `Action` adds its listener in its `init()`, called from `InitCommand._initModels()`.
+2. **In `GameManager`**: reset it in `_resetModels()`, update it at its place in the update of its phase (`_updateSailing()` for a `GameState.SAILING` feature), read its controls there, and set up its debug in `_setupDebug()`. Only the models of the current phase run.
+3. **Its display**: an actor of `GameThreeView`, or a behavior on an existing actor, that reads the model in `update()`; an HTML view that listens to its `Action`s.
 
 ### Deploying
 
