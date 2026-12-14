@@ -25,16 +25,21 @@ class GyroDynamoManager {
     private static readonly _MESSAGE_KEY: string = 'gyro';
     private static readonly _CALIBRATING_EVENT: string = 'calibrating';
     private static readonly _CALIBRATED_EVENT: string = 'calibrated';
-    private static readonly _CRANK_KEYBOARD_CODE: string = KeyboardCode.KEY_R;
+    private static readonly _BOARD_CLOCKWISE_SIGN: number = -1;
+    private static readonly _CLOCKWISE: number = 1;
+    private static readonly _COUNTER_CLOCKWISE: number = -1;
+    private static readonly _CRANK_CLOCKWISE_KEYBOARD_CODE: string = KeyboardCode.KEY_R;
+    private static readonly _CRANK_COUNTER_CLOCKWISE_KEYBOARD_CODE: string = KeyboardCode.KEY_F;
     private static readonly _GAMEPAD_INDEX: number = 0;
     private static readonly _GAMEPAD_RIGHT_STICK_X_INDEX: number = 2;
     private static readonly _GAMEPAD_RIGHT_STICK_Y_INDEX: number = 3;
-    private static readonly _GAMEPAD_CRANK_BUTTON_INDEX: number = 7;
+    private static readonly _GAMEPAD_CRANK_CLOCKWISE_BUTTON_INDEX: number = 7;
+    private static readonly _GAMEPAD_CRANK_COUNTER_CLOCKWISE_BUTTON_INDEX: number = 6;
     private static readonly _GAMEPAD_STICK_DEADZONE: number = 0.15;
     private static readonly _EMULATED_MAX_YAW: number = MathUtils.degToRad(60);
     private static readonly _EMULATED_MAX_PITCH: number = MathUtils.degToRad(45);
     private static readonly _EMULATED_EULER_ORDER: EulerOrder = 'YXZ';
-    private static readonly _EMULATED_CRANK_IMPULSE: number = 3;
+    private static readonly _EMULATED_CRANK_IMPULSE: number = 3.5;
     private static readonly _EMULATED_CRANK_DECAY: number = 4;
     private static readonly _DEFAULT_DYNAMO_PARAMS: DynamoParams = {
         deadzone: 1,
@@ -47,11 +52,11 @@ class GyroDynamoManager {
     private readonly _emulatedEuler = new Euler(0, 0, 0, GyroDynamoManager._EMULATED_EULER_ORDER);
     private readonly _emulatedOrientation = new Quaternion();
     private readonly _gamepadStick = new Vector2();
+    private readonly _downGamepadButtons = new Set<number>();
     private readonly _dynamoParams: DynamoParams = { ...GyroDynamoManager._DEFAULT_DYNAMO_PARAMS };
-    private _rawMoveAmount = 0;
+    private _moveAmount = 0;
     private _dynamoSpeed = 0;
     private _emulatedMoveAmount = 0;
-    private _isGamepadCrankButtonDown = false;
     private _isCalibrating = false;
     declare private _controller: AxisAlternativeController;
     public readonly onCalibrating = new Action();
@@ -88,7 +93,7 @@ class GyroDynamoManager {
     }
 
     private readonly _onDisconnect = (): void => {
-        this._rawMoveAmount = 0;
+        this._moveAmount = 0;
     };
 
     private readonly _onMessage = (e: AxisAlternativeControllerMessageEvent): void => {
@@ -99,8 +104,11 @@ class GyroDynamoManager {
     };
 
     private readonly _onKeyDown = (e: KeyboardEvent): void => {
-        if (e.repeat || e.code !== GyroDynamoManager._CRANK_KEYBOARD_CODE) return;
-        this._crank();
+        if (e.repeat) return;
+        if (e.code === GyroDynamoManager._CRANK_CLOCKWISE_KEYBOARD_CODE) this._crank(GyroDynamoManager._CLOCKWISE);
+        else if (e.code === GyroDynamoManager._CRANK_COUNTER_CLOCKWISE_KEYBOARD_CODE) {
+            this._crank(GyroDynamoManager._COUNTER_CLOCKWISE);
+        }
     };
 
     private _readOrientation(data: AxisAlternativeControllerData): void {
@@ -113,7 +121,7 @@ class GyroDynamoManager {
     private _readMoveAmount(value: string | undefined): void {
         const moveAmount = this._parseField(value);
         if (Number.isNaN(moveAmount)) return;
-        this._rawMoveAmount = moveAmount;
+        this._moveAmount = moveAmount * GyroDynamoManager._BOARD_CLOCKWISE_SIGN;
     }
 
     private _readCalibration(event: string | undefined): void {
@@ -137,8 +145,8 @@ class GyroDynamoManager {
     }
 
     private _smoothDynamoSpeed(dt: number): void {
-        const isInDeadzone = Math.abs(this._rawMoveAmount) < this._dynamoParams.deadzone;
-        const targetSpeed = isInDeadzone ? 0 : this._rawMoveAmount;
+        const isInDeadzone = Math.abs(this._moveAmount) < this._dynamoParams.deadzone;
+        const targetSpeed = isInDeadzone ? 0 : this._moveAmount;
         this._dynamoSpeed += (targetSpeed - this._dynamoSpeed) * (1 - Math.exp(-this._dynamoParams.smoothing * dt));
     }
 
@@ -153,7 +161,7 @@ class GyroDynamoManager {
             y: String(orientation.y),
             z: String(orientation.z),
             w: String(orientation.w),
-            moveAmount: String(this._emulatedMoveAmount),
+            moveAmount: String(this._emulatedMoveAmount * GyroDynamoManager._BOARD_CLOCKWISE_SIGN),
         });
     }
 
@@ -163,9 +171,20 @@ class GyroDynamoManager {
             this._getGamepadStickValue(gamepad, GyroDynamoManager._GAMEPAD_RIGHT_STICK_X_INDEX),
             this._getGamepadStickValue(gamepad, GyroDynamoManager._GAMEPAD_RIGHT_STICK_Y_INDEX)
         );
-        const isCrankButtonDown = gamepad?.buttons[GyroDynamoManager._GAMEPAD_CRANK_BUTTON_INDEX]?.pressed ?? false;
-        if (isCrankButtonDown && !this._isGamepadCrankButtonDown) this._crank();
-        this._isGamepadCrankButtonDown = isCrankButtonDown;
+        if (this._isGamepadButtonPressed(gamepad, GyroDynamoManager._GAMEPAD_CRANK_CLOCKWISE_BUTTON_INDEX)) {
+            this._crank(GyroDynamoManager._CLOCKWISE);
+        }
+        if (this._isGamepadButtonPressed(gamepad, GyroDynamoManager._GAMEPAD_CRANK_COUNTER_CLOCKWISE_BUTTON_INDEX)) {
+            this._crank(GyroDynamoManager._COUNTER_CLOCKWISE);
+        }
+    }
+
+    private _isGamepadButtonPressed(gamepad: Gamepad | null, index: number): boolean {
+        const isDown = gamepad?.buttons[index]?.pressed ?? false;
+        const wasDown = this._downGamepadButtons.has(index);
+        if (isDown) this._downGamepadButtons.add(index);
+        else this._downGamepadButtons.delete(index);
+        return isDown && !wasDown;
     }
 
     private _getGamepadStickValue(gamepad: Gamepad | null, index: number): number {
@@ -184,8 +203,8 @@ class GyroDynamoManager {
         return this._emulatedOrientation.setFromEuler(this._emulatedEuler);
     }
 
-    private _crank(): void {
-        this._emulatedMoveAmount += GyroDynamoManager._EMULATED_CRANK_IMPULSE;
+    private _crank(direction: number): void {
+        this._emulatedMoveAmount += direction * GyroDynamoManager._EMULATED_CRANK_IMPULSE;
     }
 
     private readonly _update = (dt: number): void => {
@@ -223,8 +242,12 @@ class GyroDynamoManager {
         return this._isCalibrating;
     }
 
-    public get crankKeyboardCode(): string {
-        return GyroDynamoManager._CRANK_KEYBOARD_CODE;
+    public get crankClockwiseKeyboardCode(): string {
+        return GyroDynamoManager._CRANK_CLOCKWISE_KEYBOARD_CODE;
+    }
+
+    public get crankCounterClockwiseKeyboardCode(): string {
+        return GyroDynamoManager._CRANK_COUNTER_CLOCKWISE_KEYBOARD_CODE;
     }
 }
 

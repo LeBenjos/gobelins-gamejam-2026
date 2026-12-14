@@ -458,7 +458,7 @@ One USB or Bluetooth gamepad plugged into the development computer stands in for
 - d-pad: A X I S of gamepad 1 (down, right, left, up);
 - face buttons A B X Y: A X I S of gamepad 2, in the same positions as the d-pad;
 - LB and RB: W1 and W2;
-- right stick and RT: the gyro-dynamo controller (orientation and crank).
+- right stick, RT and LT: the gyro-dynamo controller (orientation, crank clockwise and counter-clockwise).
 
 Press one of its buttons once so the browser detects it. `Escape` plays the machine's Home button.
 
@@ -469,10 +469,10 @@ The exit overlay (Home) and the machine's sleep pause `TickerManager`; canceling
 The gyro-dynamo is an alternative controller plugged into the machine: an Arduino announcing itself as `controller-gyro-dynamo`, with a 3-axis gyroscope, a dynamo crank and a recalibration button. `GyroDynamoManager` reads it:
 
 - `GyroDynamoManager.orientation`: the gyroscope's orientation as a three.js `Quaternion`, relative to a reference reset after each calibration or with `resetOrientation()`.
-- `GyroDynamoManager.dynamoSpeed`: the crank's speed and direction, smoothed and with a deadzone (both tunable in `#debug`), `0` at rest.
+- `GyroDynamoManager.dynamoSpeed`: the crank's speed, positive clockwise and negative counter-clockwise, about `1` turning slowly and `7` quickly, `0` at rest; smoothed and with a deadzone (both tunable in `#debug`). The board sends the opposite sign: it is flipped on reading.
 - `isConnected`, `isCalibrating`, and the `onCalibrating` / `onCalibrated` Actions.
 
-On the development computer the controller is emulated: the mouse position and the USB gamepad's right stick orient it, each press on `R` or on the gamepad's RT gives the crank a push that fades out, so tapping repeatedly cranks it; tapping at a steady pace gives about 3 to 5, what the real crank reads when turned quickly. The sensor's axes may not match three.js's: check the orientation on the real controller.
+On the development computer the controller is emulated: the mouse position and the USB gamepad's right stick orient it, each press on `R` (clockwise) or `F` (counter-clockwise), or on the gamepad's RT or LT, gives the crank a push that fades out, so tapping repeatedly cranks it: about 1 tapping slowly, about 7 tapping quickly, like the real crank. The sensor's axes may not match three.js's: check the orientation on the real controller.
 
 To use the real board on the development computer, plug it in, open the page with `#debug` in Chrome or Edge and click `connect` in the `Serial Controllers` folder: `SerialControllerManager` reads it through Web Serial like the machine's launcher does (115200 baud, `type:ready`, `type:alternative`), and the emulation stops while it is connected. The page reconnects it by itself on later loads. Close any other program using the port (Arduino IDE serial monitor) first.
 
