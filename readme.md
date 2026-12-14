@@ -468,15 +468,15 @@ The exit overlay (Home) and the machine's sleep pause `TickerManager`; canceling
 
 The gyro-dynamo is an alternative controller plugged into the machine: an Arduino announcing itself as `controller-gyro-dynamo`, with a 3-axis gyroscope, a dynamo crank and a recalibration button. `GyroDynamoManager` reads it:
 
-- `GyroDynamoManager.orientation`: the gyroscope's orientation as a three.js `Quaternion`, relative to a reference reset after each calibration or with `resetOrientation()`.
+- `GyroDynamoManager.yaw`, `pitch` and `roll`: the gyroscope's angles in radians (`yaw` positive to the left, `pitch` positive upward, `roll` positive leaning left), relative to a reference reset after each calibration or with `resetOrientation()`. The controller calibrates in its socle pointing at the screen, its play pose, which then reads `0`.
 - `GyroDynamoManager.dynamoSpeed`: the crank's speed, positive clockwise and negative counter-clockwise, about `1` turning slowly and `7` quickly, `0` at rest; smoothed and with a deadzone (both tunable in `#debug`). The board sends the opposite sign: it is flipped on reading.
 - `isConnected`, `isCalibrating`, and the `onCalibrating` / `onCalibrated` Actions.
 
-On the development computer the controller is emulated: the mouse position and the USB gamepad's right stick orient it, each press on `R` (clockwise) or `F` (counter-clockwise), or on the gamepad's RT or LT, gives the crank a push that fades out, so tapping repeatedly cranks it: about 1 tapping slowly, about 7 tapping quickly, like the real crank. The sensor's axes may not match three.js's: check the orientation on the real controller.
+On the development computer the controller is emulated: the mouse position and the USB gamepad's right stick orient it, each press on `R` (clockwise) or `F` (counter-clockwise), or on the gamepad's RT or LT, gives the crank a push that fades out, so tapping repeatedly cranks it: about 1 tapping slowly, about 7 tapping quickly, like the real crank. The board's sensor is mounted with its axes turned: its quaternion `(x, y, z)` becomes `(x, -z, y)` in three.js on reading (measured: pitch on x, roll on the sensor's y, yaw on the sensor's z), then the pitch and roll signs are flipped (measured pointing at the screen with the corrected firmware); the emulation sends the reverse.
 
 To use the real board on the development computer, plug it in, open the page with `#debug` in Chrome or Edge and click `connect` in the `Serial Controllers` folder: `SerialControllerManager` reads it through Web Serial like the machine's launcher does (115200 baud, `type:ready`, `type:alternative`), and the emulation stops while it is connected. The page reconnects it by itself on later loads. Close any other program using the port (Arduino IDE serial monitor) first.
 
-In the test scene, the cone just above the cube is a lamp that follows it (`FollowThreeBehavior`): `GyroOrientationThreeBehavior` points it, `LampChargeThreeBehavior` drains its charge (`LampModel`) while it shines and recharges it with the crank.
+In the test scene, the cone just above the cube is a lamp that follows it (`FollowThreeBehavior`): `GyroOrientationThreeBehavior` orients it from the gyroscope's yaw, pitch and roll, within ±90° horizontally, ±45° vertically and ±90° of roll (tunable in `#debug`, where an axes helper on the lamp shows its roll), `LampChargeThreeBehavior` drains its charge (`LampModel`) while it shines and recharges it with the crank.
 
 #### Leaderboard, virtual keyboard, LEDs
 

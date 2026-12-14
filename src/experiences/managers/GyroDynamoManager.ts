@@ -38,7 +38,9 @@ class GyroDynamoManager {
     private static readonly _GAMEPAD_STICK_DEADZONE: number = 0.15;
     private static readonly _EMULATED_MAX_YAW: number = MathUtils.degToRad(60);
     private static readonly _EMULATED_MAX_PITCH: number = MathUtils.degToRad(45);
-    private static readonly _EMULATED_EULER_ORDER: EulerOrder = 'YXZ';
+    private static readonly _EULER_ORDER: EulerOrder = 'YXZ';
+    private static readonly _PITCH_SIGN: number = -1;
+    private static readonly _ROLL_SIGN: number = -1;
     private static readonly _EMULATED_CRANK_IMPULSE: number = 3.5;
     private static readonly _EMULATED_CRANK_DECAY: number = 4;
     private static readonly _DEFAULT_DYNAMO_PARAMS: DynamoParams = {
@@ -49,8 +51,10 @@ class GyroDynamoManager {
     private readonly _rawOrientation = new Quaternion();
     private readonly _referenceInverse = new Quaternion();
     private readonly _orientation = new Quaternion();
-    private readonly _emulatedEuler = new Euler(0, 0, 0, GyroDynamoManager._EMULATED_EULER_ORDER);
+    private readonly _euler = new Euler(0, 0, 0, GyroDynamoManager._EULER_ORDER);
+    private readonly _emulatedEuler = new Euler(0, 0, 0, GyroDynamoManager._EULER_ORDER);
     private readonly _emulatedOrientation = new Quaternion();
+    private readonly _emulatedSensorOrientation = new Quaternion();
     private readonly _gamepadStick = new Vector2();
     private readonly _downGamepadButtons = new Set<number>();
     private readonly _dynamoParams: DynamoParams = { ...GyroDynamoManager._DEFAULT_DYNAMO_PARAMS };
@@ -112,9 +116,12 @@ class GyroDynamoManager {
     };
 
     private _readOrientation(data: AxisAlternativeControllerData): void {
-        const values = [data.x, data.y, data.z, data.w].map((value) => this._parseField(value));
-        if (values.some((value) => Number.isNaN(value))) return;
-        this._rawOrientation.fromArray(values);
+        const x = this._parseField(data.x);
+        const y = this._parseField(data.y);
+        const z = this._parseField(data.z);
+        const w = this._parseField(data.w);
+        if ([x, y, z, w].some((value) => Number.isNaN(value))) return;
+        this._setFromSensorFrame(this._rawOrientation, x, y, z, w);
         this._updateOrientation();
     }
 
@@ -135,6 +142,14 @@ class GyroDynamoManager {
         }
     }
 
+    private _setFromSensorFrame(target: Quaternion, x: number, y: number, z: number, w: number): void {
+        target.set(x, -z, y, w);
+    }
+
+    private _toSensorFrame(orientation: Quaternion): Quaternion {
+        return this._emulatedSensorOrientation.set(orientation.x, orientation.z, -orientation.y, orientation.w);
+    }
+
     private _parseField(value: string | undefined): number {
         if (value === undefined) return Number.NaN;
         return Number.parseFloat(value);
@@ -142,6 +157,7 @@ class GyroDynamoManager {
 
     private _updateOrientation(): void {
         this._orientation.copy(this._referenceInverse).multiply(this._rawOrientation);
+        this._euler.setFromQuaternion(this._orientation);
     }
 
     private _smoothDynamoSpeed(dt: number): void {
@@ -154,7 +170,7 @@ class GyroDynamoManager {
         if (!this._controller.isConnected) this._controller.connectHandler();
         this._readGamepad();
         this._emulatedMoveAmount *= Math.exp(-GyroDynamoManager._EMULATED_CRANK_DECAY * dt);
-        const orientation = this._getEmulatedOrientation();
+        const orientation = this._toSensorFrame(this._getEmulatedOrientation());
         this._controller.messageHandler({
             key: GyroDynamoManager._MESSAGE_KEY,
             x: String(orientation.x),
@@ -196,7 +212,7 @@ class GyroDynamoManager {
         const horizontal = MathUtils.clamp(DomPointerManager.ndcX + this._gamepadStick.x, -1, 1);
         const vertical = MathUtils.clamp(DomPointerManager.ndcY - this._gamepadStick.y, -1, 1);
         this._emulatedEuler.set(
-            vertical * GyroDynamoManager._EMULATED_MAX_PITCH,
+            vertical * GyroDynamoManager._EMULATED_MAX_PITCH * GyroDynamoManager._PITCH_SIGN,
             -horizontal * GyroDynamoManager._EMULATED_MAX_YAW,
             0
         );
@@ -219,8 +235,16 @@ class GyroDynamoManager {
         gyroDynamoFolder.addButton({ title: 'resetOrientation' }).on('click', () => this.resetOrientation());
     }
 
-    public get orientation(): Readonly<Quaternion> {
-        return this._orientation;
+    public get yaw(): number {
+        return this._euler.y;
+    }
+
+    public get pitch(): number {
+        return this._euler.x * GyroDynamoManager._PITCH_SIGN;
+    }
+
+    public get roll(): number {
+        return this._euler.z * GyroDynamoManager._ROLL_SIGN;
     }
 
     public get dynamoSpeed(): number {

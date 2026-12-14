@@ -3,6 +3,7 @@ import GyroOrientationThreeBehavior from '@/behaviors/threes/GyroOrientationThre
 import LampChargeThreeBehavior from '@/behaviors/threes/LampChargeThreeBehavior';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import {
+    AxesHelper,
     ConeGeometry,
     Group,
     Mesh,
@@ -27,6 +28,7 @@ export default class LampThreeActor extends ThreeActorBase {
     private static readonly _DEFAULT_LIGHT_COLOR: number = 0xffd27a;
     private static readonly _DEFAULT_LIGHT_ANGLE: number = Math.PI / 8;
     private static readonly _DEFAULT_LIGHT_PENUMBRA: number = 0.3;
+    private static readonly _DEBUG_AXES_SIZE: number = 0.4;
 
     private readonly _pivot: Group;
     private readonly _geometry: ConeGeometry;
@@ -36,6 +38,7 @@ export default class LampThreeActor extends ThreeActorBase {
     private readonly _followBehavior: FollowThreeBehavior;
     private readonly _gyroOrientationBehavior: GyroOrientationThreeBehavior;
     private readonly _lampChargeBehavior: LampChargeThreeBehavior;
+    private _debugAxes: AxesHelper | null = null;
 
     constructor(followed: Object3D) {
         super();
@@ -104,15 +107,23 @@ export default class LampThreeActor extends ThreeActorBase {
         return this._addBehavior(new LampChargeThreeBehavior(this._light, this._material));
     }
 
+    private _generateDebugAxes(): AxesHelper {
+        const axes = new AxesHelper(LampThreeActor._DEBUG_AXES_SIZE);
+        this._pivot.add(axes);
+        return axes;
+    }
+
     public override dispose(): void {
         this._geometry.dispose();
         this._material.dispose();
         this._light.dispose();
+        this._debugAxes?.dispose();
         super.dispose();
     }
 
     public override setupDebug(folder: FolderApi): void {
         const lampFolder = folder.addFolder({ title: 'Lamp', expanded: false });
         super.setupDebug(lampFolder);
+        this._debugAxes = this._generateDebugAxes();
     }
 }

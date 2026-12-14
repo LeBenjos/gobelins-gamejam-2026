@@ -10,7 +10,7 @@ import LampModel from '@/models/LampModel';
 import HTMLViewBase from '@/views/htmls/bases/HTMLViewBase';
 import { DomUtils } from '@benjos/cookware';
 import { KeyboardCode } from '@benjos/spices';
-import { Euler, MathUtils, type EulerOrder } from 'three';
+import { MathUtils } from 'three';
 import markup from './InputsHTMLView.html?raw';
 import './InputsHTMLView.scss';
 
@@ -51,7 +51,6 @@ export default class InputsHTMLView extends HTMLViewBase {
     private static readonly _STATUS_CALIBRATING: string = 'calibrage…';
     private static readonly _STATUS_CONNECTED: string = 'connecté';
     private static readonly _STATUS_EMULATED: string = 'émulé (souris, manette USB)';
-    private static readonly _ORIENTATION_EULER_ORDER: EulerOrder = 'YXZ';
     private static readonly _DYNAMO_DECIMALS: number = 1;
     private static readonly _JOYSTICK_X_PROPERTY: string = '--joystick-x';
     private static readonly _JOYSTICK_Y_PROPERTY: string = '--joystick-y';
@@ -75,7 +74,6 @@ export default class InputsHTMLView extends HTMLViewBase {
 
     private readonly _gamepads: Record<AxisGamepadId, GamepadElements>;
     private readonly _controller: ControllerElements;
-    private readonly _orientationEuler = new Euler(0, 0, 0, InputsHTMLView._ORIENTATION_EULER_ORDER);
 
     constructor() {
         super(ViewId.HTML_INPUTS, HTMLLayerId.UI_1, DomUtils.CreateElement(markup, HTMLDivElement));
@@ -222,11 +220,11 @@ export default class InputsHTMLView extends HTMLViewBase {
     }
 
     private _updateController(): void {
-        this._orientationEuler.setFromQuaternion(GyroDynamoManager.orientation);
-        const yaw = MathUtils.radToDeg(this._orientationEuler.y).toFixed(0);
-        const pitch = MathUtils.radToDeg(this._orientationEuler.x).toFixed(0);
+        const yaw = MathUtils.radToDeg(GyroDynamoManager.yaw).toFixed(0);
+        const pitch = MathUtils.radToDeg(GyroDynamoManager.pitch).toFixed(0);
         this._controller.status.textContent = this._getControllerStatus();
-        this._controller.orientation.textContent = `lacet ${yaw}° tangage ${pitch}°`;
+        const roll = MathUtils.radToDeg(GyroDynamoManager.roll).toFixed(0);
+        this._controller.orientation.textContent = `lacet ${yaw}° tangage ${pitch}° roulis ${roll}°`;
         this._controller.dynamo.textContent = `manivelle ${GyroDynamoManager.dynamoSpeed.toFixed(InputsHTMLView._DYNAMO_DECIMALS)}`;
         this._controller.chargeBar.style.setProperty(InputsHTMLView._LAMP_CHARGE_PROPERTY, String(LampModel.charge));
     }
