@@ -1,4 +1,5 @@
 import { GameState } from '@/constants/GameState';
+import HullModel from '@/models/HullModel';
 import { Action } from '@benjos/cookware';
 import type { FolderApi } from 'tweakpane';
 
@@ -6,12 +7,27 @@ class GameModel {
     private static readonly _SEQUENCE: readonly [GameState, ...GameState[]] = [GameState.SAILING];
 
     private _state: GameState = GameModel._SEQUENCE[0];
+    private _stateTime = 0;
     private _elapsedTime = 0;
     public readonly onStateChange = new Action<[GameState]>();
 
+    public init(): void {
+        this._addCallbacks();
+    }
+
     public reset(): void {
         this._elapsedTime = 0;
+        this._stateTime = 0;
         this._setState(GameModel._SEQUENCE[0]);
+    }
+
+    private _addCallbacks(): void {
+        this._removeCallbacks();
+        HullModel.onBreak.add(this._onHullBreak);
+    }
+
+    private _removeCallbacks(): void {
+        HullModel.onBreak.remove(this._onHullBreak);
     }
 
     public next(): void {
@@ -22,10 +38,16 @@ class GameModel {
     private _setState(state: GameState): void {
         if (state === this._state) return;
         this._state = state;
+        this._stateTime = 0;
         this.onStateChange.execute(state);
     }
 
+    private readonly _onHullBreak = (): void => {
+        this._setState(GameState.GAME_OVER);
+    };
+
     public update(dt: number): void {
+        this._stateTime += dt;
         if (this._state === GameState.SAILING) this._elapsedTime += dt;
     }
 
@@ -37,6 +59,10 @@ class GameModel {
 
     public get state(): GameState {
         return this._state;
+    }
+
+    public get stateTime(): number {
+        return this._stateTime;
     }
 
     public get elapsedTime(): number {

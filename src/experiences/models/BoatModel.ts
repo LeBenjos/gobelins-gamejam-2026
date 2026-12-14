@@ -13,9 +13,13 @@ interface BoatParams {
     turnResponse: number;
     driftGrip: number;
     maxHeadingAngle: number;
+    hitboxRadius: number;
+    hitboxSpacing: number;
 }
 
 class BoatModel {
+    private static readonly _HITBOX_CIRCLE_COUNT: number = 3;
+    private static readonly _HITBOX_CENTER_INDEX: number = (BoatModel._HITBOX_CIRCLE_COUNT - 1) / 2;
     private static readonly _DEFAULT_PARAMS: BoatParams = {
         cruiseSpeed: 5,
         maxSpeed: 9,
@@ -28,9 +32,13 @@ class BoatModel {
         turnResponse: 4,
         driftGrip: 2.5,
         maxHeadingAngle: 80,
+        hitboxRadius: 0.6,
+        hitboxSpacing: 0.9,
     };
 
     private readonly _params: BoatParams = { ...BoatModel._DEFAULT_PARAMS };
+    private readonly _hitboxCircleXs = new Float64Array(BoatModel._HITBOX_CIRCLE_COUNT);
+    private readonly _hitboxCircleZs = new Float64Array(BoatModel._HITBOX_CIRCLE_COUNT);
     private _x = 0;
     private _z = 0;
     private _heading = 0;
@@ -47,6 +55,24 @@ class BoatModel {
         this._velocityX = 0;
         this._velocityZ = 0;
         this._angularVelocity = 0;
+        this._updateHitbox();
+    }
+
+    public bounce(normalX: number, normalZ: number, depth: number, restitution: number): void {
+        this._x += normalX * depth;
+        this._z += normalZ * depth;
+        const normalVelocity = this._velocityX * normalX + this._velocityZ * normalZ;
+        if (normalVelocity < 0) {
+            this._velocityX -= (1 + restitution) * normalVelocity * normalX;
+            this._velocityZ -= (1 + restitution) * normalVelocity * normalZ;
+        }
+        this._updateHitbox();
+    }
+
+    public slowDown(keptRatio: number): void {
+        this._speed *= keptRatio;
+        this._velocityX *= keptRatio;
+        this._velocityZ *= keptRatio;
     }
 
     private _updateSpeed(dt: number, throttle: number): void {
@@ -94,12 +120,23 @@ class BoatModel {
         this._velocityZ = MathUtils.damp(this._velocityZ, targetVelocityZ, this._params.driftGrip, dt);
     }
 
+    private _updateHitbox(): void {
+        const spacingX = Math.sin(this._heading) * this._params.hitboxSpacing;
+        const spacingZ = Math.cos(this._heading) * this._params.hitboxSpacing;
+        for (let index = 0; index < BoatModel._HITBOX_CIRCLE_COUNT; index++) {
+            const offset = BoatModel._HITBOX_CENTER_INDEX - index;
+            this._hitboxCircleXs[index] = this._x + spacingX * offset;
+            this._hitboxCircleZs[index] = this._z + spacingZ * offset;
+        }
+    }
+
     public update(dt: number, throttle: number, steer: number): void {
         this._updateSpeed(dt, throttle);
         this._updateHeading(dt, steer);
         this._updateVelocity(dt);
         this._x += this._velocityX * dt;
         this._z += this._velocityZ * dt;
+        this._updateHitbox();
     }
 
     public setupDebug(folder: FolderApi): void {
@@ -116,6 +153,28 @@ class BoatModel {
         boatFolder.addBinding(this._params, 'turnResponse', { min: 0.1, max: 20, step: 0.1 });
         boatFolder.addBinding(this._params, 'driftGrip', { min: 0.1, max: 20, step: 0.1 });
         boatFolder.addBinding(this._params, 'maxHeadingAngle', { min: 0, max: 180, step: 1 });
+        boatFolder.addBinding(this._params, 'hitboxRadius', { min: 0.1, max: 2, step: 0.05 });
+        boatFolder.addBinding(this._params, 'hitboxSpacing', { min: 0, max: 2, step: 0.05 });
+    }
+
+    public getHitboxCircleX(index: number): number {
+        const x = this._hitboxCircleXs[index];
+        if (x === undefined) throw new Error(`[BoatModel]: no hitbox circle at index ${index}`);
+        return x;
+    }
+
+    public getHitboxCircleZ(index: number): number {
+        const z = this._hitboxCircleZs[index];
+        if (z === undefined) throw new Error(`[BoatModel]: no hitbox circle at index ${index}`);
+        return z;
+    }
+
+    public get hitboxCircleCount(): number {
+        return BoatModel._HITBOX_CIRCLE_COUNT;
+    }
+
+    public get hitboxRadius(): number {
+        return this._params.hitboxRadius;
     }
 
     public get x(): number {

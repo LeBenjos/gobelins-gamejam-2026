@@ -11,6 +11,7 @@ import GyroDynamoManager from '@/managers/GyroDynamoManager';
 import LoaderManager from '@/managers/LoaderManager';
 import SerialControllerManager from '@/managers/SerialControllerManager';
 import ThreeAssetManager from '@/managers/threes/ThreeAssetManager';
+import GameModel from '@/models/GameModel';
 import ThreeRaycasterManager from '@/managers/threes/ThreeRaycasterManager';
 import TickerManager from '@/managers/TickerManager';
 import { AssetUtils } from '@benjos/cookware';
@@ -42,7 +43,7 @@ class InitCommand {
     }
 
     private _initModels(): void {
-        //
+        GameModel.init();
     }
 
     private _initManagers(): void {

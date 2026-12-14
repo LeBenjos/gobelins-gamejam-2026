@@ -1,6 +1,9 @@
 import { CameraId } from '@/constants/CameraId';
+import { GameState } from '@/constants/GameState';
 import { ThreeCameraType } from '@/constants/ThreeCameraType';
 import BoatModel from '@/models/BoatModel';
+import GameModel from '@/models/GameModel';
+import HullModel from '@/models/HullModel';
 import { MathUtils, Vector3 } from 'three';
 import type { FolderApi } from 'tweakpane';
 import ThreeCameraControllerBase, { type ThreeCameraOptions } from './bases/ThreeCameraControllerBase';
@@ -11,6 +14,11 @@ interface GameCameraParams {
     lookAhead: number;
     positionResponse: number;
     headingResponse: number;
+    shakeFrequency: number;
+    hitShakeDuration: number;
+    hitShakeAmplitude: number;
+    gameOverShakeDuration: number;
+    gameOverShakeAmplitude: number;
 }
 
 export default class GameThreeCameraController extends ThreeCameraControllerBase {
@@ -26,6 +34,11 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
         lookAhead: 30,
         positionResponse: 6,
         headingResponse: 3,
+        shakeFrequency: 22,
+        hitShakeDuration: 0.25,
+        hitShakeAmplitude: 0.15,
+        gameOverShakeDuration: 0.4,
+        gameOverShakeAmplitude: 0.35,
     };
 
     private readonly _params: GameCameraParams = { ...GameThreeCameraController._DEFAULT_PARAMS };
@@ -33,6 +46,9 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
     private _followX = 0;
     private _followZ = 0;
     private _followHeading = 0;
+    private _shakeTime = 0;
+    private _shakeDuration = 0;
+    private _shakeAmplitude = 0;
 
     constructor() {
         super(CameraId.THREE_GAME, GameThreeCameraController._CAMERA_OPTIONS);
@@ -40,14 +56,50 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
 
     public override enable(): void {
         super.enable();
+        this._addCallbacks();
         this._snapToBoat();
     }
+
+    public override disable(): void {
+        super.disable();
+        this._removeCallbacks();
+    }
+
+    private _addCallbacks(): void {
+        this._removeCallbacks();
+        HullModel.onHit.add(this._onHullHit);
+        GameModel.onStateChange.add(this._onGameStateChange);
+    }
+
+    private _removeCallbacks(): void {
+        HullModel.onHit.remove(this._onHullHit);
+        GameModel.onStateChange.remove(this._onGameStateChange);
+    }
+
+    private readonly _onHullHit = (): void => {
+        this._shake(this._params.hitShakeDuration, this._params.hitShakeAmplitude);
+    };
+
+    private readonly _onGameStateChange = (state: GameState): void => {
+        if (state === GameState.GAME_OVER) {
+            this._shake(this._params.gameOverShakeDuration, this._params.gameOverShakeAmplitude);
+        } else if (state === GameState.SAILING) {
+            this._snapToBoat();
+        }
+    };
 
     private _snapToBoat(): void {
         this._followX = BoatModel.x;
         this._followZ = BoatModel.z;
         this._followHeading = BoatModel.heading;
+        this._shakeDuration = 0;
         this._place();
+    }
+
+    private _shake(duration: number, amplitude: number): void {
+        this._shakeTime = 0;
+        this._shakeDuration = duration;
+        this._shakeAmplitude = amplitude;
     }
 
     private _place(): void {
@@ -63,7 +115,21 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
             0,
             this._followZ + forwardZ * this._params.lookAhead
         );
+        this._camera.position.setScalar(0);
         this._camera.lookAt(this._lookAtPosition);
+    }
+
+    private _applyShake(dt: number): void {
+        if (this._shakeTime >= this._shakeDuration) return;
+        const fade = 1 - this._shakeTime / this._shakeDuration;
+        const amplitude = this._shakeAmplitude * fade * fade;
+        const angle = this._params.shakeFrequency * Math.PI * 2 * this._shakeTime;
+        this._camera.position.set(
+            amplitude * Math.sin(angle),
+            amplitude * 0.6 * Math.sin(angle * 1.7 + 1.3),
+            amplitude * 0.4 * Math.sin(angle * 1.3 + 2.1)
+        );
+        this._shakeTime += dt;
     }
 
     public override update(dt: number): void {
@@ -73,6 +139,7 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
         this._followZ = MathUtils.damp(this._followZ, BoatModel.z, positionResponse, dt);
         this._followHeading = MathUtils.damp(this._followHeading, BoatModel.heading, headingResponse, dt);
         this._place();
+        this._applyShake(dt);
     }
 
     public setupDebug(folder: FolderApi): void {
@@ -82,5 +149,10 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
         cameraFolder.addBinding(this._params, 'lookAhead', { min: 0, max: 60, step: 0.5 });
         cameraFolder.addBinding(this._params, 'positionResponse', { min: 0.5, max: 30, step: 0.5 });
         cameraFolder.addBinding(this._params, 'headingResponse', { min: 0.5, max: 30, step: 0.5 });
+        cameraFolder.addBinding(this._params, 'shakeFrequency', { min: 1, max: 60, step: 1 });
+        cameraFolder.addBinding(this._params, 'hitShakeDuration', { min: 0, max: 2, step: 0.05 });
+        cameraFolder.addBinding(this._params, 'hitShakeAmplitude', { min: 0, max: 2, step: 0.01 });
+        cameraFolder.addBinding(this._params, 'gameOverShakeDuration', { min: 0, max: 2, step: 0.05 });
+        cameraFolder.addBinding(this._params, 'gameOverShakeAmplitude', { min: 0, max: 2, step: 0.01 });
     }
 }

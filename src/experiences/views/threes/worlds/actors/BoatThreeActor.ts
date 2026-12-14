@@ -1,4 +1,5 @@
 import BoatMotionThreeBehavior from '@/behaviors/threes/BoatMotionThreeBehavior';
+import HullBlinkThreeBehavior from '@/behaviors/threes/HullBlinkThreeBehavior';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import { BoxGeometry, Mesh, MeshStandardMaterial, Vector3, type MeshStandardMaterialParameters } from 'three';
 import type { FolderApi } from 'tweakpane';
@@ -14,6 +15,7 @@ export default class BoatThreeActor extends ThreeActorBase {
     private readonly _material: MeshStandardMaterial;
     private readonly _mesh: Mesh;
     private readonly _motionBehavior: BoatMotionThreeBehavior;
+    private readonly _hullBlinkBehavior: HullBlinkThreeBehavior;
 
     constructor() {
         super();
@@ -21,6 +23,7 @@ export default class BoatThreeActor extends ThreeActorBase {
         this._material = this._generateMaterial();
         this._mesh = this._generateMesh();
         this._motionBehavior = this._generateMotionBehavior();
+        this._hullBlinkBehavior = this._generateHullBlinkBehavior();
     }
 
     private _generateGeometry(): BoxGeometry {
@@ -41,6 +44,10 @@ export default class BoatThreeActor extends ThreeActorBase {
 
     private _generateMotionBehavior(): BoatMotionThreeBehavior {
         return this._addBehavior(new BoatMotionThreeBehavior(this));
+    }
+
+    private _generateHullBlinkBehavior(): HullBlinkThreeBehavior {
+        return this._addBehavior(new HullBlinkThreeBehavior(this._mesh));
     }
 
     public override dispose(): void {

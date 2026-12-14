@@ -1,4 +1,5 @@
 import { ViewId } from '@/constants/ViewId';
+import DebugManager from '@/managers/DebugManager';
 import GameManager from '@/managers/GameManager';
 import type ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import ThreeViewBase from '@/views/threes/bases/ThreeViewBase';
@@ -6,6 +7,8 @@ import type { Scene } from 'three';
 import AtmosphereThreeActor from './actors/AtmosphereThreeActor';
 import BoatThreeActor from './actors/BoatThreeActor';
 import GridThreeActor from './actors/GridThreeActor';
+import HitboxesThreeActor from './actors/HitboxesThreeActor';
+import RocksThreeActor from './actors/RocksThreeActor';
 
 export default class GameThreeView extends ThreeViewBase {
     constructor(scene: Scene) {
@@ -24,7 +27,13 @@ export default class GameThreeView extends ThreeViewBase {
     }
 
     protected override _generateActors(): ThreeActorBase[] {
-        const actors = [new AtmosphereThreeActor(), new GridThreeActor(), new BoatThreeActor()];
+        const actors: ThreeActorBase[] = [
+            new AtmosphereThreeActor(),
+            new GridThreeActor(),
+            new RocksThreeActor(),
+            new BoatThreeActor(),
+        ];
+        if (DebugManager.isActive) actors.push(new HitboxesThreeActor());
         for (const actor of actors) this.add(actor);
         return actors;
     }
