@@ -1,14 +1,15 @@
 import ThreeBehaviorBase from '@/behaviors/threes/bases/ThreeBehaviorBase';
-import BoatModel from '@/models/BoatModel';
 import LampModel from '@/models/LampModel';
-import AngleUtils from '@/utils/AngleUtils';
-import type { Mesh, Object3D, SpotLight } from 'three';
+import { Quaternion, Vector3, type Mesh, type Object3D, type SpotLight } from 'three';
 
 export default class LampAimThreeBehavior extends ThreeBehaviorBase {
     private static readonly _LIGHT_CUTOFF_FACTOR: number = 1.25;
+    private static readonly _UP: Vector3 = new Vector3(0, 1, 0);
 
     private readonly _light: SpotLight;
     private readonly _beam: Mesh;
+    private readonly _parentQuaternion = new Quaternion();
+    private readonly _aimQuaternion = new Quaternion();
 
     constructor(target: Object3D, light: SpotLight, beam: Mesh) {
         super(target);
@@ -23,7 +24,15 @@ export default class LampAimThreeBehavior extends ThreeBehaviorBase {
 
     public override reset(): void {
         super.reset();
-        this._target.rotation.y = 0;
+        this._target.quaternion.identity();
+    }
+
+    private _aimLevel(): void {
+        const parent = this._target.parent;
+        if (!parent) throw new Error('[LampAimThreeBehavior]: the lamp head needs a parent to stay level against');
+        parent.getWorldQuaternion(this._parentQuaternion).invert();
+        this._aimQuaternion.setFromAxisAngle(LampAimThreeBehavior._UP, LampModel.angle);
+        this._target.quaternion.multiplyQuaternions(this._parentQuaternion, this._aimQuaternion);
     }
 
     private _updateBeam(): void {
@@ -33,7 +42,7 @@ export default class LampAimThreeBehavior extends ThreeBehaviorBase {
     }
 
     public override update(): void {
-        this._target.rotation.y = AngleUtils.Wrap(LampModel.angle - BoatModel.heading);
+        this._aimLevel();
         this._light.target.position.set(0, -this._target.position.y, LampModel.distance);
         this._light.angle = LampModel.coneAngle;
         this._light.distance = LampModel.reach * LampAimThreeBehavior._LIGHT_CUTOFF_FACTOR;

@@ -154,6 +154,7 @@ export default class BoatThreeActor extends ThreeActorBase {
             BoatThreeActor._LAMP_LIGHT_PENUMBRA,
             BoatThreeActor._LAMP_LIGHT_DECAY
         );
+        light.position.setScalar(0);
         this._lampHead.add(light, light.target);
         return light;
     }
