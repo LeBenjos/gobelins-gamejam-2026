@@ -1,4 +1,5 @@
 import BoatModel from '@/models/BoatModel';
+import LampModel from '@/models/LampModel';
 import LighthouseModel from '@/models/LighthouseModel';
 import RocksModel from '@/models/RocksModel';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
@@ -8,6 +9,9 @@ import type { FolderApi } from 'tweakpane';
 export default class HitboxesThreeActor extends ThreeActorBase {
     private static readonly _CIRCLE_SEGMENTS: number = 24;
     private static readonly _LIGHTHOUSE_CIRCLE_COUNT: number = 1;
+    private static readonly _LAMP_TARGET_CIRCLE_COUNT: number = 1;
+    private static readonly _LAMP_TARGET_RADIUS: number = 0.5;
+    private static readonly _LAMP_EDGE_COUNT: number = 2;
     private static readonly _HEIGHT: number = 0.05;
     private static readonly _COLOR: number = 0x00ff88;
     private static readonly _RENDER_ORDER: number = 1;
@@ -41,8 +45,12 @@ export default class HitboxesThreeActor extends ThreeActorBase {
 
     private _generatePositions(): BufferAttribute {
         const circleCount =
-            BoatModel.hitboxCircleCount + RocksModel.maxCount + HitboxesThreeActor._LIGHTHOUSE_CIRCLE_COUNT;
-        const vertexCount = circleCount * HitboxesThreeActor._CIRCLE_SEGMENTS * 2;
+            BoatModel.hitboxCircleCount +
+            RocksModel.maxCount +
+            HitboxesThreeActor._LIGHTHOUSE_CIRCLE_COUNT +
+            HitboxesThreeActor._LAMP_TARGET_CIRCLE_COUNT;
+        const vertexCount =
+            (circleCount * HitboxesThreeActor._CIRCLE_SEGMENTS + HitboxesThreeActor._LAMP_EDGE_COUNT) * 2;
         const positions = new BufferAttribute(new Float32Array(vertexCount * 3), 3);
         positions.setUsage(DynamicDrawUsage);
         return positions;
@@ -83,6 +91,24 @@ export default class HitboxesThreeActor extends ThreeActorBase {
         }
     }
 
+    private _writeLampEdge(angle: number): void {
+        this._writeVertex(LampModel.pivotX, LampModel.pivotZ);
+        this._writeVertex(
+            LampModel.pivotX + Math.sin(angle) * LampModel.range,
+            LampModel.pivotZ + Math.cos(angle) * LampModel.range
+        );
+    }
+
+    private _writeLamp(): void {
+        this._writeLampEdge(LampModel.angle - LampModel.coneAngle);
+        this._writeLampEdge(LampModel.angle + LampModel.coneAngle);
+        this._writeCircle(
+            LampModel.pivotX + Math.sin(LampModel.angle) * LampModel.distance,
+            LampModel.pivotZ + Math.cos(LampModel.angle) * LampModel.distance,
+            HitboxesThreeActor._LAMP_TARGET_RADIUS
+        );
+    }
+
     public override update(dt: number): void {
         super.update(dt);
         if (!this.visible) return;
@@ -98,6 +124,7 @@ export default class HitboxesThreeActor extends ThreeActorBase {
             this._writeCircle(RocksModel.getX(index), RocksModel.getZ(index), RocksModel.getRadius(index));
         }
         this._writeCircle(LighthouseModel.x, LighthouseModel.z, LighthouseModel.hitboxRadius);
+        this._writeLamp();
         this._geometry.setDrawRange(0, this._vertexCount);
         this._positions.needsUpdate = true;
     }

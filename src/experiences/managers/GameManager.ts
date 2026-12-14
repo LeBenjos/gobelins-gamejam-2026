@@ -2,10 +2,12 @@ import { AxisGamepadId } from '@/constants/AxisGamepadId';
 import { GameState } from '@/constants/GameState';
 import AxisManager from '@/managers/AxisManager';
 import DebugManager from '@/managers/DebugManager';
+import GyroDynamoManager from '@/managers/GyroDynamoManager';
 import TickerManager from '@/managers/TickerManager';
 import BoatModel from '@/models/BoatModel';
 import GameModel from '@/models/GameModel';
 import HullModel from '@/models/HullModel';
+import LampModel from '@/models/LampModel';
 import LevelModel from '@/models/LevelModel';
 import LighthouseModel from '@/models/LighthouseModel';
 import RocksModel from '@/models/RocksModel';
@@ -61,6 +63,7 @@ class GameManager {
         LevelModel.generate(this._getRunSeed());
         BoatModel.reset(LevelModel.startX, LevelModel.startZ, LevelModel.startHeading);
         HullModel.reset();
+        LampModel.reset();
         RocksModel.reset();
         LighthouseModel.reset();
         GameModel.reset();
@@ -89,6 +92,7 @@ class GameManager {
         LevelModel.update();
         RocksModel.update();
         LighthouseModel.update();
+        LampModel.update(dt, GyroDynamoManager.yaw, GyroDynamoManager.pitch, GyroDynamoManager.dynamoSpeed);
     }
 
     private _updateRepair(): void {
@@ -113,6 +117,7 @@ class GameManager {
         LevelModel.setupDebug(debugFolder);
         RocksModel.setupDebug(debugFolder);
         LighthouseModel.setupDebug(debugFolder);
+        LampModel.setupDebug(debugFolder);
     }
 }
 

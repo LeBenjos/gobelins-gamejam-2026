@@ -1,7 +1,19 @@
 import BoatMotionThreeBehavior from '@/behaviors/threes/BoatMotionThreeBehavior';
 import HullBlinkThreeBehavior from '@/behaviors/threes/HullBlinkThreeBehavior';
+import LampAimThreeBehavior from '@/behaviors/threes/LampAimThreeBehavior';
+import LampPowerThreeBehavior from '@/behaviors/threes/LampPowerThreeBehavior';
+import LampModel from '@/models/LampModel';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
-import { BoxGeometry, Mesh, MeshStandardMaterial, Vector3, type MeshStandardMaterialParameters } from 'three';
+import {
+    BoxGeometry,
+    CylinderGeometry,
+    Group,
+    Mesh,
+    MeshStandardMaterial,
+    SpotLight,
+    Vector3,
+    type MeshStandardMaterialParameters,
+} from 'three';
 import type { FolderApi } from 'tweakpane';
 
 export default class BoatThreeActor extends ThreeActorBase {
@@ -10,20 +22,47 @@ export default class BoatThreeActor extends ThreeActorBase {
         color: 0xd8d8d8,
         roughness: 0.6,
     };
+    private static readonly _LAMP_HEIGHT: number = 0.9;
+    private static readonly _LAMP_RADIUS: number = 0.15;
+    private static readonly _LAMP_LENGTH: number = 0.35;
+    private static readonly _LAMP_RADIAL_SEGMENTS: number = 12;
+    private static readonly _DEFAULT_LAMP_MATERIAL_OPTIONS: MeshStandardMaterialParameters = {
+        color: 0x222222,
+        emissive: 0xf4f4f4,
+        roughness: 0.5,
+    };
+    private static readonly _LAMP_LIGHT_COLOR: number = 0xf4f4f4;
+    private static readonly _LAMP_LIGHT_PENUMBRA: number = 0.4;
+    private static readonly _LAMP_LIGHT_DECAY: number = 1;
+    private static readonly _LAMP_LIGHT_MAX_INTENSITY: number = 500;
 
     private readonly _geometry: BoxGeometry;
     private readonly _material: MeshStandardMaterial;
     private readonly _mesh: Mesh;
+    private readonly _lampHead: Group;
+    private readonly _lampGeometry: CylinderGeometry;
+    private readonly _lampMaterial: MeshStandardMaterial;
+    private readonly _lampMesh: Mesh;
+    private readonly _lampLight: SpotLight;
     private readonly _motionBehavior: BoatMotionThreeBehavior;
     private readonly _hullBlinkBehavior: HullBlinkThreeBehavior;
+    private readonly _lampAimBehavior: LampAimThreeBehavior;
+    private readonly _lampPowerBehavior: LampPowerThreeBehavior;
 
     constructor() {
         super();
         this._geometry = this._generateGeometry();
         this._material = this._generateMaterial();
         this._mesh = this._generateMesh();
+        this._lampHead = this._generateLampHead();
+        this._lampGeometry = this._generateLampGeometry();
+        this._lampMaterial = this._generateLampMaterial();
+        this._lampMesh = this._generateLampMesh();
+        this._lampLight = this._generateLampLight();
         this._motionBehavior = this._generateMotionBehavior();
         this._hullBlinkBehavior = this._generateHullBlinkBehavior();
+        this._lampAimBehavior = this._generateLampAimBehavior();
+        this._lampPowerBehavior = this._generateLampPowerBehavior();
     }
 
     private _generateGeometry(): BoxGeometry {
@@ -42,6 +81,47 @@ export default class BoatThreeActor extends ThreeActorBase {
         return mesh;
     }
 
+    private _generateLampHead(): Group {
+        const lampHead = new Group();
+        lampHead.position.set(0, BoatThreeActor._LAMP_HEIGHT, LampModel.pivotForward);
+        this.add(lampHead);
+        return lampHead;
+    }
+
+    private _generateLampGeometry(): CylinderGeometry {
+        const geometry = new CylinderGeometry(
+            BoatThreeActor._LAMP_RADIUS,
+            BoatThreeActor._LAMP_RADIUS,
+            BoatThreeActor._LAMP_LENGTH,
+            BoatThreeActor._LAMP_RADIAL_SEGMENTS
+        );
+        geometry.rotateX(Math.PI / 2);
+        return geometry;
+    }
+
+    private _generateLampMaterial(): MeshStandardMaterial {
+        return new MeshStandardMaterial(BoatThreeActor._DEFAULT_LAMP_MATERIAL_OPTIONS);
+    }
+
+    private _generateLampMesh(): Mesh {
+        const lampMesh = new Mesh(this._lampGeometry, this._lampMaterial);
+        this._lampHead.add(lampMesh);
+        return lampMesh;
+    }
+
+    private _generateLampLight(): SpotLight {
+        const light = new SpotLight(
+            BoatThreeActor._LAMP_LIGHT_COLOR,
+            0,
+            LampModel.range,
+            LampModel.coneAngle,
+            BoatThreeActor._LAMP_LIGHT_PENUMBRA,
+            BoatThreeActor._LAMP_LIGHT_DECAY
+        );
+        this._lampHead.add(light, light.target);
+        return light;
+    }
+
     private _generateMotionBehavior(): BoatMotionThreeBehavior {
         return this._addBehavior(new BoatMotionThreeBehavior(this));
     }
@@ -50,9 +130,22 @@ export default class BoatThreeActor extends ThreeActorBase {
         return this._addBehavior(new HullBlinkThreeBehavior(this._mesh));
     }
 
+    private _generateLampAimBehavior(): LampAimThreeBehavior {
+        return this._addBehavior(new LampAimThreeBehavior(this._lampHead, this._lampLight));
+    }
+
+    private _generateLampPowerBehavior(): LampPowerThreeBehavior {
+        return this._addBehavior(
+            new LampPowerThreeBehavior(this._lampLight, this._lampMaterial, BoatThreeActor._LAMP_LIGHT_MAX_INTENSITY)
+        );
+    }
+
     public override dispose(): void {
         this._geometry.dispose();
         this._material.dispose();
+        this._lampGeometry.dispose();
+        this._lampMaterial.dispose();
+        this._lampLight.dispose();
         super.dispose();
     }
 

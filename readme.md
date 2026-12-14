@@ -477,7 +477,7 @@ On the development computer the controller is emulated: the mouse position and t
 
 To use the real board on the development computer, plug it in, open the page with `#debug` in Chrome or Edge and click `connect` in the `Serial Controllers` folder: `SerialControllerManager` reads it through Web Serial like the machine's launcher does (115200 baud, `type:ready`, `type:alternative`), and the emulation stops while it is connected. The page reconnects it by itself on later loads. Close any other program using the port (Arduino IDE serial monitor) first.
 
-In the test scene, the cone just above the cube is a lamp that follows it (`FollowThreeBehavior`): `GyroOrientationThreeBehavior` orients it from the gyroscope's yaw, pitch and roll, within ±90° horizontally, ±45° vertically and ±90° of roll (tunable in `#debug`, where an axes helper on the lamp shows its roll), `LampChargeThreeBehavior` drains its charge (`LampModel`) while it shines and recharges it with the crank.
+In the test scene, the cone just above the cube is a lamp that follows it (`FollowThreeBehavior`): `GyroOrientationThreeBehavior` orients it from the gyroscope's yaw, pitch and roll, within ±90° horizontally, ±45° vertically and ±90° of roll (tunable in `#debug`, where an axes helper on the lamp shows its roll), `LampCrankBehavior` feeds the crank to `LampModel`, which drains its charge while it shines and recharges it, and `LampPowerThreeBehavior` sets its light from that charge. The game's lamp on the boat uses the same model and power behavior.
 
 #### Leaderboard, virtual keyboard, LEDs
 
