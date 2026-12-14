@@ -237,9 +237,8 @@ export default class InputsHTMLView extends HTMLViewBase {
 
     private async _renderKeyboardLabels(): Promise<void> {
         const layoutMap = navigator.keyboard ? await navigator.keyboard.getLayoutMap() : null;
-        const clockwiseLabel = this._getKeyLabel(GyroDynamoManager.crankClockwiseKeyboardCode, layoutMap);
         const counterClockwiseLabel = this._getKeyLabel(GyroDynamoManager.crankCounterClockwiseKeyboardCode, layoutMap);
-        this._controller.keyboard.textContent = `souris : orienter · manivelle : ${clockwiseLabel} ↻ ${counterClockwiseLabel} ↺`;
+        this._controller.keyboard.textContent = `souris : orienter · manivelle : clic gauche ↻ ${counterClockwiseLabel} ↺`;
         for (const gamepadId of Object.values(AxisGamepadId)) {
             const gamepad = this._gamepads[gamepadId];
             gamepad.joystickKeyboard.textContent = this._getJoystickKeyboardText(gamepadId, layoutMap);

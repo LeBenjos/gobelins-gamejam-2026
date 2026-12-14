@@ -1,12 +1,14 @@
 import type DebugThreeCameraController from '@/cameras/threes/DebugThreeCameraController';
+import GameThreeCameraController from '@/cameras/threes/GameThreeCameraController';
 import MainThreeCameraController from '@/cameras/threes/MainThreeCameraController';
 import type ThreeEffectComposerBase from '@/composers/threes/bases/ThreeEffectComposerBase';
 import MainThreeEffectComposer from '@/composers/threes/MainThreeEffectComposer';
 import { CameraId } from '@/constants/CameraId';
-import { ViewId } from '@/constants/ViewId';
+import { ViewId, type ThreeViewId } from '@/constants/ViewId';
 import DebugManager from '@/managers/DebugManager';
 import DomKeyboardManager from '@/managers/doms/DomKeyboardManager';
 import MainThreeWebGLRenderer from '@/renderers/threes/MainThreeWebGLRenderer';
+import GameThreeView from '@/views/threes/worlds/GameThreeView';
 import InputsThreeView from '@/views/threes/worlds/InputsThreeView';
 import { DomUtils } from '@benjos/cookware';
 import { KeyboardCode } from '@benjos/spices';
@@ -20,7 +22,12 @@ class MainThreeApp extends ThreeAppBase {
     private static readonly _TOGGLE_DEBUG_CAMERA_KEYS: string[] = [KeyboardCode.SHIFT_LEFT, KeyboardCode.KEY_C];
     private static readonly _TOGGLE_WIREFRAME_KEYS: string[] = [KeyboardCode.SHIFT_LEFT, KeyboardCode.KEY_W];
     private static readonly _DEFAULT_IS_POST_PROCESSING_ACTIVE: boolean = false;
+    private static readonly _VIEW_CAMERA_IDS: ReadonlyMap<ThreeViewId, CameraId> = new Map<ThreeViewId, CameraId>([
+        [ViewId.THREE_GAME, CameraId.THREE_GAME],
+        [ViewId.THREE_INPUTS, CameraId.THREE_MAIN],
+    ]);
 
+    declare private _gameCameraController: GameThreeCameraController;
     declare private _debugWireframeMaterial: MeshStandardMaterial;
     declare private _debugPreviousCameraId: CameraId;
     private _debugCameraControllerClass: typeof DebugThreeCameraController | null = null;
@@ -35,6 +42,7 @@ class MainThreeApp extends ThreeAppBase {
 
     public override init(): void {
         super.init();
+        this._gameCameraController = this._generateGameCameraController();
         this.setIsPostProcessingActive(MainThreeApp._DEFAULT_IS_POST_PROCESSING_ACTIVE);
 
         if (DebugManager.isActive) this._setupDebug();
@@ -42,11 +50,13 @@ class MainThreeApp extends ThreeAppBase {
 
     protected override _addCallbacks(): void {
         super._addCallbacks();
+        this.onViewChange.add(this._onViewChange);
         if (DebugManager.isActive) DomKeyboardManager.onKeyDown.add(this._onKeyDown);
     }
 
     protected override _removeCallbacks(): void {
         super._removeCallbacks();
+        this.onViewChange.remove(this._onViewChange);
         DomKeyboardManager.onKeyDown.remove(this._onKeyDown);
     }
 
@@ -66,7 +76,14 @@ class MainThreeApp extends ThreeAppBase {
         return new MainThreeWebGLRenderer(this._scene, this._currentCameraController.camera, { antialias: true });
     }
 
+    private _generateGameCameraController(): GameThreeCameraController {
+        const gameCameraController = new GameThreeCameraController();
+        this._addCameraController(gameCameraController);
+        return gameCameraController;
+    }
+
     protected override _declareViews(): void {
+        this._viewBuilder.set(ViewId.THREE_GAME, GameThreeView);
         this._viewBuilder.set(ViewId.THREE_INPUTS, InputsThreeView);
     }
 
@@ -88,6 +105,7 @@ class MainThreeApp extends ThreeAppBase {
 
         const debugFolder = this._generateDebugFolder();
         this._renderer.setupDebug(debugFolder);
+        this._gameCameraController.setupDebug(debugFolder);
         this._viewsDebugFolder = this._generateViewsDebugFolder(debugFolder);
     }
 
@@ -124,6 +142,12 @@ class MainThreeApp extends ThreeAppBase {
         viewsFolder.addButton({ title: 'resetCurrentView' }).on('click', () => this._currentView?.init());
         return viewsFolder;
     }
+
+    private readonly _onViewChange = (viewId: ThreeViewId): void => {
+        const cameraId = MainThreeApp._VIEW_CAMERA_IDS.get(viewId);
+        if (!cameraId) throw new Error(`[MainThreeApp]: no camera declared for view '${viewId}'`);
+        this.setCurrentCameraController(cameraId);
+    };
 
     private readonly _onKeyDown = (e: KeyboardEvent): void => {
         if (e.repeat) return;

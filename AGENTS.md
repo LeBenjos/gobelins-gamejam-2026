@@ -9,12 +9,14 @@ Reuse what exists before writing a helper: `@benjos/cookware` (`Action`, `Ticker
 ## Architecture
 
 - `main.ts` → `Experience` → `InitCommand.load()` then `InitCommand.init()` (utils, registries, models, managers, libs, shared assets, three shared assets, engines) → entry views.
-- **Engines**, one per technology: `MainHTMLEngine` (HTML views on layers), `MainThreeEngine` (holds `LoaderThreeApp` and `MainThreeApp`).
+- **Engines**, one per technology: `HTMLEngine` (HTML views on layers), `ThreeEngine` (holds `LoaderThreeApp` and `MainThreeApp`).
 - **Apps** (`ThreeAppBase`): a scene, camera controllers, a renderer, an optional composer, and worlds switched behind the loader (`setCurrentView`).
 - **Worlds** (`ThreeViewBase`, `views/threes/worlds/`): generate their actors on first `init()`.
 - **Actors** (`ThreeActorBase`, `ThreeGltfActorBase`): what is in the scene; create, own and free their content, combine behaviors.
 - **Behaviors** (`ThreeBehaviorBase`): something an actor does, reusable by any actor (spin, play an animation, react to a click or a key…), on a target given by the actor; added in the actor's constructor with `_addBehavior()`.
-- **Models** (`models/`): logic and state, no rendering, emit `Action`s. **Registries** (`registries/`): reference data looked up by id.
+- **Models** (`models/`): logic and state, no rendering, emit `Action`s. Managers, views, actors and behaviors read models; a model never uses a manager or a view, only the models it depends on (reads their state, calls their methods: `RocksModel` bounces `BoatModel` and hits `HullModel`), in one direction (no cycle). Controls reach it as parameters, from `GameManager`.
+- **Registries** (`registries/`): reference data looked up by id.
+- **Game**: `GameManager` runs it while `GameThreeView` is shown (`start()`, `stop()`). Each frame, before the worlds render, it reads the controls from `AxisManager` and `GyroDynamoManager`, turns them into game intents and updates, in order, only the models of the current `GameState` (`reset()` starts a run, `update(dt, …)` advances it). It hands each model its debug folder. `GameModel` walks the phases in its `_SEQUENCE` with `next()`; a phase joins the sequence when it is integrated.
 - **HTML views** (`HTMLViewBase`): `.html`, `.scss` and `.ts` side by side, on a layer `UI_1`…`UI_10`, in the DOM only while shown.
 - Placement rule: exists without display → Model; something an actor does that may be reused, tuned or switched off (a movement, an animation, a reaction to a click or a key) → Behavior; otherwise → Actor.
 
@@ -29,6 +31,8 @@ These are not all enforced by ESLint; follow them.
 - **Guards**: an `if` goes with whoever owns its condition. At the call site when it says whether the caller needs the call (`if (DebugManager.isActive) this._setupDebug();`), inside the function when it protects what the function does.
 - **Ids** are `as const` objects with a derived union type (`constants/ViewId.ts`), never `enum`. Blender object names go in `Object3DId`, clip names in `AnimationId`.
 - **Naming**: one file per class, same name; folders plural (`threes`, `htmls`); classes are subject + technology + kind (`TreeThreeActor`, `ScoreHTMLView`, `ForestThreeView`), abstract ones end in `Base`. "Gltf" for 3D files, never "model" (a Model is logic). One word per concept.
+- **Performance**: the game must run on small configs. Nothing allocated each frame (reuse vectors and objects, preallocate pools), few draw calls (`InstancedMesh` for repeated objects), no shadow, environment map, light or pass that the result does not need, and no work for what is hidden.
+- **Values**: what is tuned goes in `_DEFAULT_PARAMS`, copied to `_params` and bound in `setupDebug(folder)`; fixed data in `static readonly` constants, or a registry when looked up by id.
 - **Members**: explicit visibility; private and protected `_camelCase`; constants `private static readonly _UPPER_CASE: Type`, values as `_DEFAULT_*`; fields set outside the constructor with `declare private _x: T`. Order: statics, fields, constructor, then the rest, with `reset` right after `init`, and `update`, `dispose`, `setupDebug` and the getters last. Empty hooks have a `//` body.
 - **No code comments**: names carry the meaning; reasons go in the commit message.
 - **No logical assignment** (`??=`, `||=`, `&&=`): write `if (!x) x = y;`.

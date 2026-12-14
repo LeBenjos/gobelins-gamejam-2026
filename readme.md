@@ -33,26 +33,26 @@ Open the printed URL, and add `#debug` to it for the debug panel.
 2. `main.ts` calls `Experience.init()`.
 3. `InitCommand.load()` loads what the init needs (the debug libraries when `#debug` is on).
 4. `InitCommand.init()` runs its steps in order: utils, registries, models, managers, libs, shared assets, three shared assets, engines.
-5. The entry views start together: the HTML ones (`MainHTMLEngine._ENTRY_VIEW_IDS`) and the first world (`MainThreeEngine._ENTRY_VIEW_ID`), behind the loader.
+5. The entry views start together: the HTML ones (`HTMLEngine._ENTRY_VIEW_IDS`) and the first world (`ThreeEngine._ENTRY_VIEW_ID`), behind the loader.
 
 ### The pieces
 
-- **Engines**: one per technology. `MainHTMLEngine` shows HTML views on layers; `MainThreeEngine` holds two three apps, `LoaderThreeApp` (the loader's canvas) and `MainThreeApp` (the experience).
+- **Engines**: one per technology. `HTMLEngine` shows HTML views on layers; `ThreeEngine` holds two three apps, `LoaderThreeApp` (the loader's canvas) and `MainThreeApp` (the experience).
 - **Apps** (`engines/threes/apps/`): an app owns a scene, its cameras, a renderer and its worlds, and switches worlds behind the loader.
 - **Worlds** (`views/threes/worlds/`): a three view, the content of one world. It generates its actors the first time it is shown.
 - **Actors** (`ThreeActorBase`): what is in the scene. An actor creates its content, combines behaviors, has its debug folder and frees what it created.
 - **Behaviors** (`ThreeBehaviorBase`): something an actor does, reusable by any actor, on a target given by its actor (rotate, animate, react to a click or a key…). It can be turned off (`isEnabled`), which stops its `update()`.
-- **Models** (`models/`): logic and state with no rendering. A model knows nobody and emits `Action`s; actors and HTML views listen.
+- **Models** (`models/`): logic and state with no rendering. A model knows no manager and no view: it reads the models it depends on, in one direction only, and emits `Action`s; actors and HTML views listen.
 - **Registries** (`registries/`): reference data looked up by id (products, places, texts from a JSON or a CMS).
 - **HTML views** (`views/htmls/`): a `.html`, a `.scss` and a `.ts` side by side, shown on a layer.
-- **Managers** (`managers/`): singletons for the ticker, the DOM (keyboard, pointer, resize), assets, raycasting, loading and debug.
+- **Managers** (`managers/`): singletons for the ticker, the DOM (keyboard, pointer, resize), assets, raycasting, loading and debug. `GameManager` runs the game: it reads the controls and updates the game models in order, each frame, before the worlds render.
 
 ### Folders
 
 ```
 src/experiences/
 ├── commands/      InitCommand: the startup steps
-├── engines/       MainHTMLEngine, MainThreeEngine and the three apps
+├── engines/       HTMLEngine, ThreeEngine and the three apps
 ├── views/
 │   ├── htmls/     HTML views (loader, world examples)
 │   └── threes/    worlds, the loader view, and their actors
@@ -65,6 +65,7 @@ src/experiences/
 ├── materials/     custom materials
 ├── shaders/       shared shader chunks
 ├── managers/      singleton managers
+├── tools/         small helpers with their own state (Rng: seeded random numbers)
 ├── constants/     ids (AssetId, ViewId, CameraId, Object3DId, AnimationId…)
 ├── types/         global declarations
 └── styles/        global styles
@@ -113,7 +114,7 @@ Everything named `Template*` is an example to replace or delete:
     ```
 
 3. Declare it in `MainThreeApp._declareViews()`: `this._viewBuilder.set(ViewId.THREE_FOREST, ForestThreeView);`.
-4. Switch to it with `MainThreeApp.setCurrentView(ViewId.THREE_FOREST)`. The loader shows, the world's assets load, then the loader hides. A call during a transition is ignored. To start on it, set `MainThreeEngine._ENTRY_VIEW_ID`.
+4. Switch to it with `MainThreeApp.setCurrentView(ViewId.THREE_FOREST)`. The loader shows, the world's assets load, then the loader hides. A call during a transition is ignored. To start on it, set `ThreeEngine._ENTRY_VIEW_ID`.
 
 #### Add an actor
 
@@ -344,8 +345,8 @@ A world calls its actors' `init()` when it is shown and their `reset()` when it 
 
     Style it in `ScoreHTMLView.scss`, under the same `body { > #app, > #root { … } }` nesting as the other views.
 
-3. Declare it in `MainHTMLEngine._declareViews()`: `this._viewBuilder.set(ViewId.HTML_SCORE, ScoreHTMLView);`.
-4. Show and hide it with `MainHTMLEngine.show(ViewId.HTML_SCORE)` and `MainHTMLEngine.hide(ViewId.HTML_SCORE)`. A view is in the DOM only while it is shown; its `init()` and `reset()` run on show and hide.
+3. Declare it in `HTMLEngine._declareViews()`: `this._viewBuilder.set(ViewId.HTML_SCORE, ScoreHTMLView);`.
+4. Show and hide it with `HTMLEngine.show(ViewId.HTML_SCORE)` and `HTMLEngine.hide(ViewId.HTML_SCORE)`. A view is in the DOM only while it is shown; its `init()` and `reset()` run on show and hide.
 
 Put data in the page with `textContent`, never `innerHTML`: text from a user, an API or a CMS could then run as code.
 
@@ -357,7 +358,7 @@ A view sits on one layer, `UI_1` to `UI_10`, in drawing order (`UI_10` on top). 
 
 - **Tied to a world**: the world's three view shows it in `init()` and hides it in `reset()`, as `InputsThreeView` does with `InputsHTMLView`. It then follows the world, switching behind the loader.
 - **Free**: shown and hidden from anywhere (a button, an actor, a model), at once, without the loader.
-- **At startup**: add it to `MainHTMLEngine._ENTRY_VIEW_IDS`.
+- **At startup**: add it to `HTMLEngine._ENTRY_VIEW_IDS`.
 
 #### Clicks
 
@@ -472,11 +473,11 @@ The gyro-dynamo is an alternative controller plugged into the machine: an Arduin
 - `GyroDynamoManager.dynamoSpeed`: the crank's speed, positive clockwise and negative counter-clockwise, about `1` turning slowly and `7` quickly, `0` at rest; smoothed and with a deadzone (both tunable in `#debug`). The board sends the opposite sign: it is flipped on reading.
 - `isConnected`, `isCalibrating`, and the `onCalibrating` / `onCalibrated` Actions.
 
-On the development computer the controller is emulated: the mouse position and the USB gamepad's right stick orient it, each press on `R` (clockwise) or `F` (counter-clockwise), or on the gamepad's RT or LT, gives the crank a push that fades out, so tapping repeatedly cranks it: about 1 tapping slowly, about 7 tapping quickly, like the real crank. The board's sensor is mounted with its axes turned: its quaternion `(x, y, z)` becomes `(x, -z, y)` in three.js on reading (measured: pitch on x, roll on the sensor's y, yaw on the sensor's z), then the pitch and roll signs are flipped (measured pointing at the screen with the corrected firmware); the emulation sends the reverse.
+On the development computer the controller is emulated: the mouse position and the USB gamepad's right stick orient it, each left click (clockwise) or press on `R` (counter-clockwise), or on the gamepad's RT or LT, gives the crank a push that fades out, so tapping repeatedly cranks it: about 1 tapping slowly, about 7 tapping quickly, like the real crank. The board's sensor is mounted with its axes turned: its quaternion `(x, y, z)` becomes `(x, -z, y)` in three.js on reading (measured: pitch on x, roll on the sensor's y, yaw on the sensor's z), then the pitch and roll signs are flipped (measured pointing at the screen with the corrected firmware); the emulation sends the reverse.
 
 To use the real board on the development computer, plug it in, open the page with `#debug` in Chrome or Edge and click `connect` in the `Serial Controllers` folder: `SerialControllerManager` reads it through Web Serial like the machine's launcher does (115200 baud, `type:ready`, `type:alternative`), and the emulation stops while it is connected. The page reconnects it by itself on later loads. Close any other program using the port (Arduino IDE serial monitor) first.
 
-In the test scene, the cone just above the cube is a lamp that follows it (`FollowThreeBehavior`): `GyroOrientationThreeBehavior` orients it from the gyroscope's yaw, pitch and roll, within ±90° horizontally, ±45° vertically and ±90° of roll (tunable in `#debug`, where an axes helper on the lamp shows its roll), `LampChargeThreeBehavior` drains its charge (`LampModel`) while it shines and recharges it with the crank.
+In the test scene, the cone just above the cube is a lamp that follows it (`FollowThreeBehavior`): `GyroOrientationThreeBehavior` orients it from the gyroscope's yaw, pitch and roll, within ±90° horizontally, ±45° vertically and ±90° of roll (tunable in `#debug`, where an axes helper on the lamp shows its roll), `LampCrankBehavior` feeds the crank to `LampModel`, which drains its charge while it shines and recharges it, and `LampPowerThreeBehavior` sets its light from that charge. The game's lamp on the boat uses the same model and power behavior.
 
 #### Leaderboard, virtual keyboard, LEDs
 
@@ -486,6 +487,12 @@ Use the library directly with `import { Axis } from 'axis-api'`: its default imp
 
 - **Registries**: reference data looked up by id, in `registries/`, set up in `InitCommand._initRegistries()`.
 - **Models**: logic and state, in `models/`, set up in `InitCommand._initModels()`, after the registries they may read.
+
+#### Add a game feature
+
+1. **Its model** in `models/`: its state, `reset()` for a new run, `update(dt, …)` taking the controls it needs as parameters, its tuned values in `_DEFAULT_PARAMS` and `setupDebug(folder)`. It reads the models it depends on (`BoatModel.x`), never the reverse, and signals what happens with `Action`s (`onHit`). A model that reacts to another one's `Action` adds its listener in its `init()`, called from `InitCommand._initModels()`.
+2. **In `GameManager`**: reset it in `_resetModels()`, update it at its place in the update of its phase (`_updateSailing()` for a `GameState.SAILING` feature), read its controls there, and set up its debug in `_setupDebug()`. Only the models of the current phase run.
+3. **Its display**: an actor of `GameThreeView`, or a behavior on an existing actor, that reads the model in `update()`; an HTML view that listens to its `Action`s.
 
 ### Deploying
 

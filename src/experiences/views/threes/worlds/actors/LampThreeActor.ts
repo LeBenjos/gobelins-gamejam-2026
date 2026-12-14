@@ -1,6 +1,7 @@
+import LampCrankBehavior from '@/behaviors/LampCrankBehavior';
 import FollowThreeBehavior from '@/behaviors/threes/FollowThreeBehavior';
 import GyroOrientationThreeBehavior from '@/behaviors/threes/GyroOrientationThreeBehavior';
-import LampChargeThreeBehavior from '@/behaviors/threes/LampChargeThreeBehavior';
+import LampPowerThreeBehavior from '@/behaviors/threes/LampPowerThreeBehavior';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import {
     AxesHelper,
@@ -28,6 +29,7 @@ export default class LampThreeActor extends ThreeActorBase {
     private static readonly _DEFAULT_LIGHT_COLOR: number = 0xffd27a;
     private static readonly _DEFAULT_LIGHT_ANGLE: number = Math.PI / 8;
     private static readonly _DEFAULT_LIGHT_PENUMBRA: number = 0.3;
+    private static readonly _DEFAULT_LIGHT_MAX_INTENSITY: number = 30;
     private static readonly _DEBUG_AXES_SIZE: number = 0.4;
 
     private readonly _pivot: Group;
@@ -37,7 +39,8 @@ export default class LampThreeActor extends ThreeActorBase {
     private readonly _light: SpotLight;
     private readonly _followBehavior: FollowThreeBehavior;
     private readonly _gyroOrientationBehavior: GyroOrientationThreeBehavior;
-    private readonly _lampChargeBehavior: LampChargeThreeBehavior;
+    private readonly _lampCrankBehavior: LampCrankBehavior;
+    private readonly _lampPowerBehavior: LampPowerThreeBehavior;
     private _debugAxes: AxesHelper | null = null;
 
     constructor(followed: Object3D) {
@@ -49,7 +52,8 @@ export default class LampThreeActor extends ThreeActorBase {
         this._light = this._generateLight();
         this._followBehavior = this._generateFollowBehavior(followed);
         this._gyroOrientationBehavior = this._generateGyroOrientationBehavior();
-        this._lampChargeBehavior = this._generateLampChargeBehavior();
+        this._lampCrankBehavior = this._generateLampCrankBehavior();
+        this._lampPowerBehavior = this._generateLampPowerBehavior();
     }
 
     private _generatePivot(): Group {
@@ -103,8 +107,14 @@ export default class LampThreeActor extends ThreeActorBase {
         return this._addBehavior(new GyroOrientationThreeBehavior(this._pivot));
     }
 
-    private _generateLampChargeBehavior(): LampChargeThreeBehavior {
-        return this._addBehavior(new LampChargeThreeBehavior(this._light, this._material));
+    private _generateLampCrankBehavior(): LampCrankBehavior {
+        return this._addBehavior(new LampCrankBehavior());
+    }
+
+    private _generateLampPowerBehavior(): LampPowerThreeBehavior {
+        return this._addBehavior(
+            new LampPowerThreeBehavior(this._light, this._material, LampThreeActor._DEFAULT_LIGHT_MAX_INTENSITY)
+        );
     }
 
     private _generateDebugAxes(): AxesHelper {

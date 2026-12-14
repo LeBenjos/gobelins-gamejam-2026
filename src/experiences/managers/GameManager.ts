@@ -1,0 +1,124 @@
+import { AxisGamepadId } from '@/constants/AxisGamepadId';
+import { GameState } from '@/constants/GameState';
+import AxisManager from '@/managers/AxisManager';
+import DebugManager from '@/managers/DebugManager';
+import GyroDynamoManager from '@/managers/GyroDynamoManager';
+import TickerManager from '@/managers/TickerManager';
+import BoatModel from '@/models/BoatModel';
+import GameModel from '@/models/GameModel';
+import HullModel from '@/models/HullModel';
+import LampModel from '@/models/LampModel';
+import LevelModel from '@/models/LevelModel';
+import LighthouseModel from '@/models/LighthouseModel';
+import RocksModel from '@/models/RocksModel';
+
+interface GameParams {
+    gameOverDuration: number;
+    repairDuration: number;
+}
+
+class GameManager {
+    private static readonly _DEBUG_TITLE: string = 'Game';
+    private static readonly _SEED_SEARCH_PARAM: string = 'seed';
+    private static readonly _SEED_RANGE: number = 2 ** 32;
+    private static readonly _THROTTLE_GAMEPAD_ID: AxisGamepadId = AxisGamepadId.GAMEPAD_1;
+    private static readonly _STEER_GAMEPAD_ID: AxisGamepadId = AxisGamepadId.GAMEPAD_2;
+    private static readonly _DEFAULT_PARAMS: GameParams = {
+        gameOverDuration: 3,
+        repairDuration: 3,
+    };
+
+    private readonly _params: GameParams = { ...GameManager._DEFAULT_PARAMS };
+    private _isRunning = false;
+    declare private _urlSeed: number | null;
+
+    public init(): void {
+        this._urlSeed = this._readUrlSeed();
+        TickerManager.add(this._update);
+        if (DebugManager.isActive) this._setupDebug();
+    }
+
+    public start(): void {
+        this._resetModels();
+        this._isRunning = true;
+    }
+
+    public stop(): void {
+        this._isRunning = false;
+    }
+
+    private _readUrlSeed(): number | null {
+        const value = new URLSearchParams(window.location.search).get(GameManager._SEED_SEARCH_PARAM);
+        if (value === null) return null;
+        const seed = Number(value);
+        if (!Number.isInteger(seed)) throw new Error(`[GameManager]: the seed '${value}' is not an integer`);
+        return seed;
+    }
+
+    private _getRunSeed(): number {
+        return this._urlSeed ?? Math.floor(Math.random() * GameManager._SEED_RANGE);
+    }
+
+    private _resetModels(): void {
+        LevelModel.generate(this._getRunSeed());
+        BoatModel.reset(LevelModel.startX, LevelModel.startZ, LevelModel.startHeading);
+        HullModel.reset();
+        LampModel.reset();
+        RocksModel.reset();
+        LighthouseModel.reset();
+        GameModel.reset();
+    }
+
+    private _updateModels(dt: number): void {
+        GameModel.update(dt);
+        switch (GameModel.state) {
+            case GameState.SAILING:
+                this._updateSailing(dt);
+                break;
+            case GameState.REPAIR:
+                this._updateRepair();
+                break;
+            case GameState.GAME_OVER:
+                this._updateGameOver();
+                break;
+        }
+    }
+
+    private _updateSailing(dt: number): void {
+        const throttle = AxisManager.getJoystickPosition(GameManager._THROTTLE_GAMEPAD_ID).y;
+        const steer = AxisManager.getJoystickPosition(GameManager._STEER_GAMEPAD_ID).x;
+        HullModel.update(dt);
+        BoatModel.update(dt, throttle, steer);
+        LevelModel.update();
+        RocksModel.update();
+        LighthouseModel.update();
+        LampModel.update(dt, GyroDynamoManager.yaw, GyroDynamoManager.pitch, GyroDynamoManager.dynamoSpeed);
+    }
+
+    private _updateRepair(): void {
+        if (GameModel.stateTime >= this._params.repairDuration) this._resetModels();
+    }
+
+    private _updateGameOver(): void {
+        if (GameModel.stateTime >= this._params.gameOverDuration) this._resetModels();
+    }
+
+    private readonly _update = (dt: number): void => {
+        if (this._isRunning) this._updateModels(dt);
+    };
+
+    private _setupDebug(): void {
+        const debugFolder = DebugManager.addFolder(GameManager._DEBUG_TITLE);
+        debugFolder.addBinding(this._params, 'gameOverDuration', { min: 0, max: 10, step: 0.1 });
+        debugFolder.addBinding(this._params, 'repairDuration', { min: 0, max: 10, step: 0.1 });
+        GameModel.setupDebug(debugFolder);
+        BoatModel.setupDebug(debugFolder);
+        HullModel.setupDebug(debugFolder);
+        LevelModel.setupDebug(debugFolder);
+        RocksModel.setupDebug(debugFolder);
+        LighthouseModel.setupDebug(debugFolder);
+        LampModel.setupDebug(debugFolder);
+    }
+}
+
+export default new GameManager();

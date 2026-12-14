@@ -1,8 +1,8 @@
 import './styles/style.scss';
 
 import InitCommand from './commands/InitCommand';
-import MainHTMLEngine from './engines/htmls/MainHTMLEngine';
-import MainThreeEngine from './engines/threes/MainThreeEngine';
+import HTMLEngine from './engines/htmls/HTMLEngine';
+import ThreeEngine from './engines/threes/ThreeEngine';
 
 class Experience {
     private _isInitialized = false;
@@ -12,7 +12,7 @@ class Experience {
         this._isInitialized = true;
         await InitCommand.load();
         InitCommand.init();
-        await Promise.all([MainHTMLEngine.setEntryViews(), MainThreeEngine.setEntryView()]);
+        await Promise.all([HTMLEngine.setEntryViews(), ThreeEngine.setEntryView()]);
     }
 }
 

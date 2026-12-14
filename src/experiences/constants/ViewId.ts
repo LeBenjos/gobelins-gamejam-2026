@@ -1,5 +1,6 @@
 const ThreeViewId = {
     THREE_LOADER: 'THREE_LOADER',
+    THREE_GAME: 'THREE_GAME',
     THREE_INPUTS: 'THREE_INPUTS',
 } as const;
 
