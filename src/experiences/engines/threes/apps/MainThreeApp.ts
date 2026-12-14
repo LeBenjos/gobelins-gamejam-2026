@@ -7,6 +7,7 @@ import { CameraId } from '@/constants/CameraId';
 import { ViewId, type ThreeViewId } from '@/constants/ViewId';
 import DebugManager from '@/managers/DebugManager';
 import DomKeyboardManager from '@/managers/doms/DomKeyboardManager';
+import ThreeCameraManager from '@/managers/threes/ThreeCameraManager';
 import MainThreeWebGLRenderer from '@/renderers/threes/MainThreeWebGLRenderer';
 import GameThreeView from '@/views/threes/worlds/GameThreeView';
 import InputsThreeView from '@/views/threes/worlds/InputsThreeView';
@@ -42,6 +43,7 @@ class MainThreeApp extends ThreeAppBase {
 
     public override init(): void {
         super.init();
+        ThreeCameraManager.setCamera(this._currentCameraController.camera);
         this._gameCameraController = this._generateGameCameraController();
         this.setIsPostProcessingActive(MainThreeApp._DEFAULT_IS_POST_PROCESSING_ACTIVE);
 
@@ -51,12 +53,14 @@ class MainThreeApp extends ThreeAppBase {
     protected override _addCallbacks(): void {
         super._addCallbacks();
         this.onViewChange.add(this._onViewChange);
+        this.onCameraControllerChange.add(this._onCameraControllerChange);
         if (DebugManager.isActive) DomKeyboardManager.onKeyDown.add(this._onKeyDown);
     }
 
     protected override _removeCallbacks(): void {
         super._removeCallbacks();
         this.onViewChange.remove(this._onViewChange);
+        this.onCameraControllerChange.remove(this._onCameraControllerChange);
         DomKeyboardManager.onKeyDown.remove(this._onKeyDown);
     }
 
@@ -142,6 +146,10 @@ class MainThreeApp extends ThreeAppBase {
         viewsFolder.addButton({ title: 'resetCurrentView' }).on('click', () => this._currentView?.init());
         return viewsFolder;
     }
+
+    private readonly _onCameraControllerChange = (): void => {
+        ThreeCameraManager.setCamera(this._currentCameraController.camera);
+    };
 
     private readonly _onViewChange = (viewId: ThreeViewId): void => {
         const cameraId = MainThreeApp._VIEW_CAMERA_IDS.get(viewId);

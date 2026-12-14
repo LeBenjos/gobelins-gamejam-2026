@@ -1,3 +1,4 @@
+import { Action } from '@benjos/cookware';
 import { MathUtils } from 'three';
 import type { FolderApi } from 'tweakpane';
 
@@ -44,6 +45,7 @@ class BoatModel {
     private _velocityX = 0;
     private _velocityZ = 0;
     private _angularVelocity = 0;
+    public readonly onReset = new Action();
 
     public reset(x: number, z: number, heading: number): void {
         this._x = x;
@@ -54,6 +56,7 @@ class BoatModel {
         this._velocityZ = 0;
         this._angularVelocity = 0;
         this._updateHitbox();
+        this.onReset.execute();
     }
 
     public bounce(normalX: number, normalZ: number, depth: number, restitution: number): void {

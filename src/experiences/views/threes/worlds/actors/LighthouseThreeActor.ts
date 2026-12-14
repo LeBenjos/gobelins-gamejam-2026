@@ -1,22 +1,52 @@
+import SpinThreeBehavior from '@/behaviors/threes/SpinThreeBehavior';
+import BeamThreeMaterial from '@/materials/threes/beams/BeamThreeMaterial';
 import LighthouseModel from '@/models/LighthouseModel';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import {
+    CanvasTexture,
+    ConeGeometry,
     CylinderGeometry,
+    Group,
+    MathUtils,
     Mesh,
     MeshBasicMaterial,
     MeshStandardMaterial,
+    SRGBColorSpace,
+    Sprite,
+    SpriteMaterial,
     type MeshStandardMaterialParameters,
 } from 'three';
+import type { FolderApi } from 'tweakpane';
+
+interface BeamParams {
+    length: number;
+    halfAngle: number;
+    tilt: number;
+}
 
 export default class LighthouseThreeActor extends ThreeActorBase {
     private static readonly _TOWER_RADIUS: number = 4;
     private static readonly _TOWER_TOP_RATIO: number = 0.7;
-    private static readonly _TOWER_HEIGHT: number = 25;
     private static readonly _TOWER_SINK: number = 1;
     private static readonly _LANTERN_RADIUS: number = 1.8;
     private static readonly _LANTERN_HEIGHT: number = 2.5;
     private static readonly _RADIAL_SEGMENTS: number = 24;
-    private static readonly _LANTERN_COLOR: number = 0xff3020;
+    private static readonly _LIGHT_COLOR: number = 0xff3020;
+    private static readonly _HALO_TEXTURE_SIZE: number = 64;
+    private static readonly _HALO_GRADIENT_STOPS: readonly [number, string][] = [
+        [0, 'rgba(255, 255, 255, 1)'],
+        [0.25, 'rgba(255, 255, 255, 0.6)'],
+        [1, 'rgba(255, 255, 255, 0)'],
+    ];
+    private static readonly _DEFAULT_HALO_SIZE: number = 0.08;
+    private static readonly _BEAM_COUNT: number = 2;
+    private static readonly _BEAM_RADIAL_SEGMENTS: number = 32;
+    private static readonly _BEAM_TURN_DURATION: number = 8;
+    private static readonly _DEFAULT_BEAM_PARAMS: BeamParams = {
+        length: 1600,
+        halfAngle: 2,
+        tilt: 0.8,
+    };
     private static readonly _DEFAULT_TOWER_MATERIAL_OPTIONS: MeshStandardMaterialParameters = {
         color: 0x8a8a8a,
         roughness: 0.9,
@@ -28,6 +58,15 @@ export default class LighthouseThreeActor extends ThreeActorBase {
     private readonly _lanternGeometry: CylinderGeometry;
     private readonly _lanternMaterial: MeshBasicMaterial;
     private readonly _lantern: Mesh;
+    private readonly _haloTexture: CanvasTexture;
+    private readonly _haloMaterial: SpriteMaterial;
+    private readonly _halo: Sprite;
+    private readonly _beamParams: BeamParams = { ...LighthouseThreeActor._DEFAULT_BEAM_PARAMS };
+    private readonly _beamGeometry: ConeGeometry;
+    private readonly _beamMaterial: BeamThreeMaterial;
+    private readonly _beamPivot: Group;
+    private readonly _beams: Mesh[];
+    private readonly _beamSpinBehavior: SpinThreeBehavior;
 
     constructor() {
         super();
@@ -37,17 +76,27 @@ export default class LighthouseThreeActor extends ThreeActorBase {
         this._lanternGeometry = this._generateLanternGeometry();
         this._lanternMaterial = this._generateLanternMaterial();
         this._lantern = this._generateLantern();
+        this._haloTexture = this._generateHaloTexture();
+        this._haloMaterial = this._generateHaloMaterial();
+        this._halo = this._generateHalo();
+        this._beamGeometry = this._generateBeamGeometry();
+        this._beamMaterial = this._generateBeamMaterial();
+        this._beamPivot = this._generateBeamPivot();
+        this._beams = this._generateBeams();
+        this._beamSpinBehavior = this._generateBeamSpinBehavior();
         this.position.set(LighthouseModel.x, 0, LighthouseModel.z);
     }
 
     private _generateTowerGeometry(): CylinderGeometry {
+        const height =
+            LighthouseModel.lightHeight - LighthouseThreeActor._LANTERN_HEIGHT / 2 + LighthouseThreeActor._TOWER_SINK;
         const geometry = new CylinderGeometry(
             LighthouseThreeActor._TOWER_RADIUS * LighthouseThreeActor._TOWER_TOP_RATIO,
             LighthouseThreeActor._TOWER_RADIUS,
-            LighthouseThreeActor._TOWER_HEIGHT,
+            height,
             LighthouseThreeActor._RADIAL_SEGMENTS
         );
-        geometry.translate(0, LighthouseThreeActor._TOWER_HEIGHT / 2 - LighthouseThreeActor._TOWER_SINK, 0);
+        geometry.translate(0, height / 2 - LighthouseThreeActor._TOWER_SINK, 0);
         return geometry;
     }
 
@@ -68,18 +117,12 @@ export default class LighthouseThreeActor extends ThreeActorBase {
             LighthouseThreeActor._LANTERN_HEIGHT,
             LighthouseThreeActor._RADIAL_SEGMENTS
         );
-        geometry.translate(
-            0,
-            LighthouseThreeActor._TOWER_HEIGHT -
-                LighthouseThreeActor._TOWER_SINK +
-                LighthouseThreeActor._LANTERN_HEIGHT / 2,
-            0
-        );
+        geometry.translate(0, LighthouseModel.lightHeight, 0);
         return geometry;
     }
 
     private _generateLanternMaterial(): MeshBasicMaterial {
-        return new MeshBasicMaterial({ color: LighthouseThreeActor._LANTERN_COLOR });
+        return new MeshBasicMaterial({ color: LighthouseThreeActor._LIGHT_COLOR });
     }
 
     private _generateLantern(): Mesh {
@@ -88,11 +131,124 @@ export default class LighthouseThreeActor extends ThreeActorBase {
         return lantern;
     }
 
+    private _generateHaloTexture(): CanvasTexture {
+        const size = LighthouseThreeActor._HALO_TEXTURE_SIZE;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('[LighthouseThreeActor]: no 2D context to draw the halo');
+        const gradient = context.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+        for (const [offset, color] of LighthouseThreeActor._HALO_GRADIENT_STOPS) gradient.addColorStop(offset, color);
+        context.fillStyle = gradient;
+        context.fillRect(0, 0, size, size);
+        const texture = new CanvasTexture(canvas);
+        texture.colorSpace = SRGBColorSpace;
+        return texture;
+    }
+
+    private _generateHaloMaterial(): SpriteMaterial {
+        return new SpriteMaterial({
+            map: this._haloTexture,
+            color: LighthouseThreeActor._LIGHT_COLOR,
+            depthWrite: false,
+            sizeAttenuation: false,
+            fog: false,
+        });
+    }
+
+    private _generateHalo(): Sprite {
+        const halo = new Sprite(this._haloMaterial);
+        halo.position.y = LighthouseModel.lightHeight;
+        halo.scale.setScalar(LighthouseThreeActor._DEFAULT_HALO_SIZE);
+        this.add(halo);
+        return halo;
+    }
+
+    private _generateBeamGeometry(): ConeGeometry {
+        const geometry = new ConeGeometry(1, 1, LighthouseThreeActor._BEAM_RADIAL_SEGMENTS, 1, true);
+        geometry.translate(0, -0.5, 0);
+        geometry.rotateX(-Math.PI / 2);
+        return geometry;
+    }
+
+    private _generateBeamMaterial(): BeamThreeMaterial {
+        return new BeamThreeMaterial(LighthouseThreeActor._LIGHT_COLOR);
+    }
+
+    private _generateBeamPivot(): Group {
+        const pivot = new Group();
+        pivot.position.y = LighthouseModel.lightHeight;
+        this.add(pivot);
+        return pivot;
+    }
+
+    private _generateBeams(): Mesh[] {
+        const beams: Mesh[] = [];
+        for (let index = 0; index < LighthouseThreeActor._BEAM_COUNT; index++) {
+            const beam = new Mesh(this._beamGeometry, this._beamMaterial);
+            beam.rotation.order = 'YXZ';
+            beam.rotation.y = (index / LighthouseThreeActor._BEAM_COUNT) * Math.PI * 2;
+            this._beamPivot.add(beam);
+            beams.push(beam);
+        }
+        this._applyBeamParams(beams);
+        return beams;
+    }
+
+    private _generateBeamSpinBehavior(): SpinThreeBehavior {
+        return this._addBehavior(new SpinThreeBehavior(this._beamPivot, LighthouseThreeActor._BEAM_TURN_DURATION));
+    }
+
+    private _applyBeamParams(beams: Mesh[]): void {
+        const { length, halfAngle, tilt } = this._beamParams;
+        const radius = Math.tan(halfAngle * MathUtils.DEG2RAD) * length;
+        for (const beam of beams) {
+            beam.rotation.x = tilt * MathUtils.DEG2RAD;
+            beam.scale.set(radius, radius, length);
+        }
+    }
+
     public override dispose(): void {
         this._towerGeometry.dispose();
         this._towerMaterial.dispose();
         this._lanternGeometry.dispose();
         this._lanternMaterial.dispose();
+        this._haloTexture.dispose();
+        this._haloMaterial.dispose();
+        this._beamGeometry.dispose();
+        this._beamMaterial.dispose();
         super.dispose();
+    }
+
+    public override setupDebug(folder: FolderApi): void {
+        const lighthouseFolder = folder.addFolder({ title: 'Lighthouse', expanded: false });
+        super.setupDebug(lighthouseFolder);
+        lighthouseFolder
+            .addBinding({ haloSize: this._halo.scale.x }, 'haloSize', { min: 0.01, max: 0.3, step: 0.005 })
+            .on('change', (event) => this._halo.scale.setScalar(event.value));
+        const beamFolder = lighthouseFolder.addFolder({ title: 'Beams', expanded: false });
+        beamFolder.addBinding(this._beamParams, 'length', { min: 100, max: 3000, step: 10 });
+        beamFolder.addBinding(this._beamParams, 'halfAngle', { min: 0.2, max: 10, step: 0.1 });
+        beamFolder.addBinding(this._beamParams, 'tilt', { min: -10, max: 10, step: 0.1 });
+        beamFolder.on('change', () => this._applyBeamParams(this._beams));
+        beamFolder.addBinding(this._beamMaterial.uniforms.uIntensity, 'value', {
+            label: 'intensity',
+            min: 0,
+            max: 2,
+            step: 0.01,
+        });
+        beamFolder.addBinding(this._beamMaterial.uniforms.uLengthFalloff, 'value', {
+            label: 'lengthFalloff',
+            min: 0.05,
+            max: 4,
+            step: 0.05,
+        });
+        beamFolder.addBinding(this._beamMaterial.uniforms.uEdgeFalloff, 'value', {
+            label: 'edgeFalloff',
+            min: 0.1,
+            max: 8,
+            step: 0.1,
+        });
     }
 }

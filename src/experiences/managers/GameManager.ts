@@ -13,6 +13,7 @@ import LighthouseModel from '@/models/LighthouseModel';
 import RocksModel from '@/models/RocksModel';
 
 interface GameParams {
+    menuInputDelay: number;
     gameOverDuration: number;
     repairDuration: number;
 }
@@ -24,6 +25,7 @@ class GameManager {
     private static readonly _THROTTLE_GAMEPAD_ID: AxisGamepadId = AxisGamepadId.GAMEPAD_1;
     private static readonly _STEER_GAMEPAD_ID: AxisGamepadId = AxisGamepadId.GAMEPAD_2;
     private static readonly _DEFAULT_PARAMS: GameParams = {
+        menuInputDelay: 0.5,
         gameOverDuration: 3,
         repairDuration: 3,
     };
@@ -35,6 +37,7 @@ class GameManager {
     public init(): void {
         this._urlSeed = this._readUrlSeed();
         TickerManager.add(this._update);
+        AxisManager.onButtonDown.add(this._onButtonDown);
         if (DebugManager.isActive) this._setupDebug();
     }
 
@@ -103,12 +106,19 @@ class GameManager {
         if (GameModel.stateTime >= this._params.gameOverDuration) this._resetModels();
     }
 
+    private readonly _onButtonDown = (): void => {
+        if (!this._isRunning || GameModel.state !== GameState.MENU) return;
+        if (GameModel.stateTime < this._params.menuInputDelay) return;
+        GameModel.next();
+    };
+
     private readonly _update = (dt: number): void => {
         if (this._isRunning) this._updateModels(dt);
     };
 
     private _setupDebug(): void {
         const debugFolder = DebugManager.addFolder(GameManager._DEBUG_TITLE);
+        debugFolder.addBinding(this._params, 'menuInputDelay', { min: 0, max: 3, step: 0.1 });
         debugFolder.addBinding(this._params, 'gameOverDuration', { min: 0, max: 10, step: 0.1 });
         debugFolder.addBinding(this._params, 'repairDuration', { min: 0, max: 10, step: 0.1 });
         GameModel.setupDebug(debugFolder);

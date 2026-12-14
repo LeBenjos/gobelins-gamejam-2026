@@ -47,6 +47,9 @@ class LampModel {
     public reset(): void {
         this._charge = LampModel._FULL_CHARGE;
         this._isAimed = false;
+        this._updatePivot();
+        this._angle = BoatModel.heading;
+        this._distance = MathUtils.lerp(this._params.minTargetDistance, this._params.range, 0.5);
     }
 
     public updateCharge(dt: number, crankSpeed: number): void {
@@ -125,6 +128,10 @@ class LampModel {
         if (lowCharge <= 0) return this._charge > 0 ? 1 : 0;
         const ratio = Math.min(1, this._charge / lowCharge);
         return ratio * ratio * (3 - 2 * ratio);
+    }
+
+    public get isLowCharge(): boolean {
+        return this._charge < this._params.lowCharge;
     }
 
     public get pivotX(): number {
