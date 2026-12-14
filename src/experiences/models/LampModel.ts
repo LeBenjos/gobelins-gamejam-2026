@@ -5,15 +5,16 @@ import type { FolderApi } from 'tweakpane';
 
 interface LampParams {
     pivotForward: number;
-    range: number;
     minTargetDistance: number;
+    maxTargetDistance: number;
     maxAngleFromHeading: number;
     minPitch: number;
     maxPitch: number;
     turnRate: number;
     distanceResponse: number;
-    wideConeAngle: number;
-    narrowConeAngle: number;
+    nearSpotRadius: number;
+    farSpotRadius: number;
+    falloff: number;
     drainRate: number;
     rechargeRate: number;
     lowCharge: number;
@@ -23,15 +24,16 @@ class LampModel {
     private static readonly _FULL_CHARGE: number = 1;
     private static readonly _DEFAULT_PARAMS: LampParams = {
         pivotForward: 0.52,
-        range: 50,
         minTargetDistance: 5,
+        maxTargetDistance: 50,
         maxAngleFromHeading: 100,
         minPitch: -30,
         maxPitch: 30,
         turnRate: 120,
         distanceResponse: 6,
-        wideConeAngle: 32,
-        narrowConeAngle: 14,
+        nearSpotRadius: 6,
+        farSpotRadius: 6,
+        falloff: 20,
         drainRate: 0.025,
         rechargeRate: 0.03,
         lowCharge: 0.3,
@@ -50,7 +52,7 @@ class LampModel {
         this._isAimed = false;
         this._updatePivot();
         this._angle = BoatModel.heading;
-        this._distance = MathUtils.lerp(this._params.minTargetDistance, this._params.range, 0.5);
+        this._distance = MathUtils.lerp(this._params.minTargetDistance, this._params.maxTargetDistance, 0.5);
     }
 
     public updateCharge(dt: number, crankSpeed: number): void {
@@ -64,13 +66,13 @@ class LampModel {
     }
 
     private _getAimDistance(pitch: number): number {
-        const { minPitch, maxPitch, minTargetDistance, range } = this._params;
+        const { minPitch, maxPitch, minTargetDistance, maxTargetDistance } = this._params;
         const pitchRatio = MathUtils.clamp(
             (pitch - minPitch * MathUtils.DEG2RAD) / ((maxPitch - minPitch) * MathUtils.DEG2RAD),
             0,
             1
         );
-        return MathUtils.lerp(minTargetDistance, range, pitchRatio);
+        return MathUtils.lerp(minTargetDistance, maxTargetDistance, pitchRatio);
     }
 
     private _getRelativeAngle(angle: number): number {
@@ -106,15 +108,16 @@ class LampModel {
         lampFolder.addBinding(this, 'charge', { readonly: true });
         lampFolder.addBinding(this, 'power', { readonly: true });
         lampFolder.addBinding(this, 'distance', { readonly: true });
-        lampFolder.addBinding(this._params, 'range', { min: 10, max: 150, step: 1 });
         lampFolder.addBinding(this._params, 'minTargetDistance', { min: 0, max: 20, step: 0.5 });
+        lampFolder.addBinding(this._params, 'maxTargetDistance', { min: 10, max: 150, step: 1 });
         lampFolder.addBinding(this._params, 'maxAngleFromHeading', { min: 10, max: 180, step: 1 });
         lampFolder.addBinding(this._params, 'minPitch', { min: -90, max: 0, step: 1 });
         lampFolder.addBinding(this._params, 'maxPitch', { min: 0, max: 90, step: 1 });
         lampFolder.addBinding(this._params, 'turnRate', { min: 10, max: 720, step: 5 });
         lampFolder.addBinding(this._params, 'distanceResponse', { min: 0.5, max: 30, step: 0.5 });
-        lampFolder.addBinding(this._params, 'wideConeAngle', { min: 2, max: 60, step: 0.5 });
-        lampFolder.addBinding(this._params, 'narrowConeAngle', { min: 2, max: 60, step: 0.5 });
+        lampFolder.addBinding(this._params, 'nearSpotRadius', { min: 0.5, max: 20, step: 0.5 });
+        lampFolder.addBinding(this._params, 'farSpotRadius', { min: 0.5, max: 20, step: 0.5 });
+        lampFolder.addBinding(this._params, 'falloff', { min: 1, max: 60, step: 1 });
         lampFolder.addBinding(this._params, 'drainRate', { min: 0, max: 0.2, step: 0.005 });
         lampFolder.addBinding(this._params, 'rechargeRate', { min: 0, max: 0.2, step: 0.005 });
         lampFolder.addBinding(this._params, 'lowCharge', { min: 0, max: 1, step: 0.01 });
@@ -155,15 +158,19 @@ class LampModel {
         return this._distance;
     }
 
-    public get range(): number {
-        return this._params.range;
+    public get spotRadius(): number {
+        const { minTargetDistance, maxTargetDistance, nearSpotRadius, farSpotRadius } = this._params;
+        const span = maxTargetDistance - minTargetDistance;
+        const focus = span > 0 ? MathUtils.clamp((this._distance - minTargetDistance) / span, 0, 1) : 1;
+        return MathUtils.lerp(nearSpotRadius, farSpotRadius, focus);
+    }
+
+    public get reach(): number {
+        return this._distance + this._params.falloff;
     }
 
     public get coneAngle(): number {
-        const { minTargetDistance, range, wideConeAngle, narrowConeAngle } = this._params;
-        const span = range - minTargetDistance;
-        const focus = span > 0 ? MathUtils.clamp((this._distance - minTargetDistance) / span, 0, 1) : 1;
-        return MathUtils.lerp(wideConeAngle, narrowConeAngle, focus) * MathUtils.DEG2RAD;
+        return Math.atan2(this.spotRadius, this._distance);
     }
 }
 

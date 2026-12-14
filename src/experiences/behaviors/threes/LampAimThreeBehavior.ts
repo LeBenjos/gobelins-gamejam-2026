@@ -5,6 +5,8 @@ import AngleUtils from '@/utils/AngleUtils';
 import type { Mesh, Object3D, SpotLight } from 'three';
 
 export default class LampAimThreeBehavior extends ThreeBehaviorBase {
+    private static readonly _LIGHT_CUTOFF_FACTOR: number = 1.25;
+
     private readonly _light: SpotLight;
     private readonly _beam: Mesh;
 
@@ -25,16 +27,16 @@ export default class LampAimThreeBehavior extends ThreeBehaviorBase {
     }
 
     private _updateBeam(): void {
-        const radius = Math.tan(LampModel.coneAngle) * LampModel.range;
+        const radius = Math.tan(LampModel.coneAngle) * LampModel.reach;
         this._beam.rotation.x = Math.atan2(this._target.position.y, LampModel.distance);
-        this._beam.scale.set(radius, radius, LampModel.range);
+        this._beam.scale.set(radius, radius, LampModel.reach);
     }
 
     public override update(): void {
         this._target.rotation.y = AngleUtils.Wrap(LampModel.angle - BoatModel.heading);
         this._light.target.position.set(0, -this._target.position.y, LampModel.distance);
         this._light.angle = LampModel.coneAngle;
-        this._light.distance = LampModel.range;
+        this._light.distance = LampModel.reach * LampAimThreeBehavior._LIGHT_CUTOFF_FACTOR;
         this._updateBeam();
     }
 }

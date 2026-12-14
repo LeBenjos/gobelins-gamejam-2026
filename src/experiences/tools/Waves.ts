@@ -96,4 +96,8 @@ export default class Waves {
         });
         wavesFolder.on('change', () => this._applyParams());
     }
+
+    public get timeNode(): UniformNode<'float', number> {
+        return this._time;
+    }
 }

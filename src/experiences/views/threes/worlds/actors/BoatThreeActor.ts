@@ -149,7 +149,7 @@ export default class BoatThreeActor extends ThreeActorBase {
         const light = new SpotLight(
             BoatThreeActor._LAMP_LIGHT_COLOR,
             0,
-            LampModel.range,
+            LampModel.reach,
             LampModel.coneAngle,
             BoatThreeActor._LAMP_LIGHT_PENUMBRA,
             BoatThreeActor._LAMP_LIGHT_DECAY
