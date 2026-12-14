@@ -1,40 +1,27 @@
 import type Waves from '@/tools/Waves';
-import {
-    MeshStandardMaterial,
-    type MeshStandardMaterialParameters,
-    type WebGLProgramParametersWithUniforms,
-} from 'three';
-import WaterWavesBeginVertex from './WaterWavesBeginVertex.glsl';
-import WaterWavesNormalVertex from './WaterWavesNormalVertex.glsl';
-import WaterWavesParsVertex from './WaterWavesParsVertex.glsl';
+import { modelWorldMatrix, positionGeometry, positionWorld, transformNormalToView, vec3, vec4 } from 'three/tsl';
+import { MeshStandardNodeMaterial, type MeshStandardNodeMaterialParameters, type Node } from 'three/webgpu';
 
-export default class WaterThreeMaterial extends MeshStandardMaterial {
-    private static readonly _COMMON_CHUNK: string = '#include <common>';
-    private static readonly _BEGIN_NORMAL_CHUNK: string = '#include <beginnormal_vertex>';
-    private static readonly _BEGIN_CHUNK: string = '#include <begin_vertex>';
-    private static readonly _DEFAULT_PARAMETERS: MeshStandardMaterialParameters = {
+export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
+    private static readonly _DEFAULT_PARAMETERS: MeshStandardNodeMaterialParameters = {
         color: 0x0a1420,
         roughness: 0.25,
         metalness: 0,
     };
 
-    private readonly _waves: Waves;
-
     constructor(waves: Waves) {
         super(WaterThreeMaterial._DEFAULT_PARAMETERS);
-        this._waves = waves;
-        this.defines = { WAVE_COUNT: waves.count };
-        this.onBeforeCompile = this._injectWaves;
+        this.positionNode = this._generatePositionNode(waves);
+        this.normalNode = this._generateNormalNode(waves);
     }
 
-    private readonly _injectWaves = (shader: WebGLProgramParametersWithUniforms): void => {
-        Object.assign(shader.uniforms, this._waves.uniforms);
-        shader.vertexShader = shader.vertexShader
-            .replace(WaterThreeMaterial._COMMON_CHUNK, `${WaterThreeMaterial._COMMON_CHUNK}\n${WaterWavesParsVertex}`)
-            .replace(
-                WaterThreeMaterial._BEGIN_NORMAL_CHUNK,
-                `${WaterThreeMaterial._BEGIN_NORMAL_CHUNK}\n${WaterWavesNormalVertex}`
-            )
-            .replace(WaterThreeMaterial._BEGIN_CHUNK, `${WaterThreeMaterial._BEGIN_CHUNK}\n${WaterWavesBeginVertex}`);
-    };
+    private _generatePositionNode(waves: Waves): Node<'vec3'> {
+        const worldPositionXZ = modelWorldMatrix.mul(vec4(positionGeometry, 1)).xz;
+        return positionGeometry.add(vec3(0, waves.getHeightNode(worldPositionXZ), 0));
+    }
+
+    private _generateNormalNode(waves: Waves): Node<'vec3'> {
+        const slope = waves.getSlopeNode(positionWorld.xz);
+        return transformNormalToView(vec3(slope.x.negate(), 1, slope.y.negate()).normalize());
+    }
 }

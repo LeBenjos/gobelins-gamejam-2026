@@ -1,14 +1,15 @@
 import DomResizeManager from '@/managers/doms/DomResizeManager';
-import { Vector2, WebGLRenderer, type Camera, type Scene, type WebGLRendererParameters } from 'three';
+import { Vector2, type Camera, type Scene } from 'three';
+import { WebGPURenderer, type WebGPURendererParameters } from 'three/webgpu';
 import type { FolderApi } from 'tweakpane';
 
-export default abstract class ThreeWebGLRendererBase extends WebGLRenderer {
+export default abstract class ThreeWebGPURendererBase extends WebGPURenderer {
     protected readonly _maxPixelRatio: number = 2;
     private readonly _scene: Scene;
     private _camera: Camera;
     private readonly _size = new Vector2();
 
-    constructor(scene: Scene, camera: Camera, parameters: WebGLRendererParameters = {}) {
+    constructor(scene: Scene, camera: Camera, parameters: WebGPURendererParameters = {}) {
         super(parameters);
 
         this._scene = scene;

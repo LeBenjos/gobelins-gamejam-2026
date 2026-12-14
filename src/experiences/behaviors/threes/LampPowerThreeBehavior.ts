@@ -33,7 +33,7 @@ export default class LampPowerThreeBehavior extends ThreeBehaviorBase<SpotLight>
         super(target);
         this._material = material;
         this._beamMaterial = beamMaterial;
-        this._beamMaxIntensity = beamMaterial?.uniforms.uIntensity.value ?? 0;
+        this._beamMaxIntensity = beamMaterial?.intensity.value ?? 0;
         this._params = { ...LampPowerThreeBehavior._DEFAULT_PARAMS, maxIntensity };
     }
 
@@ -51,7 +51,7 @@ export default class LampPowerThreeBehavior extends ThreeBehaviorBase<SpotLight>
     private _applyPower(power: number): void {
         this._target.intensity = power * this._params.maxIntensity;
         this._material.emissiveIntensity = power;
-        if (this._beamMaterial) this._beamMaterial.uniforms.uIntensity.value = power * this._beamMaxIntensity;
+        if (this._beamMaterial) this._beamMaterial.intensity.value = power * this._beamMaxIntensity;
     }
 
     private _getFlickeringPower(): number {

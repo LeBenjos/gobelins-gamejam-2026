@@ -36,7 +36,8 @@ export default class LighthouseThreeActor extends ThreeActorBase {
     private static readonly _HALO_TEXTURE_SIZE: number = 64;
     private static readonly _HALO_GRADIENT_STOPS: readonly [number, string][] = [
         [0, 'rgba(255, 255, 255, 1)'],
-        [0.25, 'rgba(255, 255, 255, 0.6)'],
+        [0.15, 'rgba(255, 255, 255, 0.5)'],
+        [0.4, 'rgba(255, 255, 255, 0.15)'],
         [1, 'rgba(255, 255, 255, 0)'],
     ];
     private static readonly _DEFAULT_HALO_SIZE: number = 0.08;
@@ -238,19 +239,19 @@ export default class LighthouseThreeActor extends ThreeActorBase {
         beamFolder.addBinding(this._beamParams, 'halfAngle', { min: 0.2, max: 10, step: 0.1 });
         beamFolder.addBinding(this._beamParams, 'tilt', { min: -10, max: 10, step: 0.1 });
         beamFolder.on('change', () => this._applyBeamParams(this._beams));
-        beamFolder.addBinding(this._beamMaterial.uniforms.uIntensity, 'value', {
+        beamFolder.addBinding(this._beamMaterial.intensity, 'value', {
             label: 'intensity',
             min: 0,
             max: 2,
             step: 0.01,
         });
-        beamFolder.addBinding(this._beamMaterial.uniforms.uLengthFalloff, 'value', {
+        beamFolder.addBinding(this._beamMaterial.lengthFalloff, 'value', {
             label: 'lengthFalloff',
             min: 0.05,
             max: 4,
             step: 0.05,
         });
-        beamFolder.addBinding(this._beamMaterial.uniforms.uEdgeFalloff, 'value', {
+        beamFolder.addBinding(this._beamMaterial.edgeFalloff, 'value', {
             label: 'edgeFalloff',
             min: 0.1,
             max: 8,

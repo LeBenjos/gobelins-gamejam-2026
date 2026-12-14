@@ -1,24 +1,6 @@
-import {
-    AdditiveBlending,
-    Color,
-    ConeGeometry,
-    DoubleSide,
-    ShaderMaterial,
-    Uniform,
-    UniformsLib,
-    UniformsUtils,
-    type IUniform,
-} from 'three';
-import BeamFragmentShader from './BeamFragmentShader.glsl';
-import BeamVertexShader from './BeamVertexShader.glsl';
-
-interface BeamThreeMaterialUniforms {
-    [name: string]: IUniform;
-    uColor: Uniform<Color>;
-    uIntensity: Uniform<number>;
-    uLengthFalloff: Uniform<number>;
-    uEdgeFalloff: Uniform<number>;
-}
+import { AdditiveBlending, Color, ConeGeometry, DoubleSide } from 'three';
+import { float, normalView, positionGeometry, positionView, uniform } from 'three/tsl';
+import { MeshBasicNodeMaterial, type Node, type UniformNode } from 'three/webgpu';
 
 export interface BeamThreeMaterialParameters {
     color: number;
@@ -28,15 +10,11 @@ export interface BeamThreeMaterialParameters {
     fog: boolean;
 }
 
-export default class BeamThreeMaterial extends ShaderMaterial {
-    declare public uniforms: BeamThreeMaterialUniforms;
-
-    public static CreateGeometry(radialSegments: number): ConeGeometry {
-        const geometry = new ConeGeometry(1, 1, radialSegments, 1, true);
-        geometry.translate(0, -0.5, 0);
-        geometry.rotateX(-Math.PI / 2);
-        return geometry;
-    }
+export default class BeamThreeMaterial extends MeshBasicNodeMaterial {
+    private readonly _beamColor: UniformNode<'color', Color>;
+    private readonly _intensity: UniformNode<'float', number>;
+    private readonly _lengthFalloff: UniformNode<'float', number>;
+    private readonly _edgeFalloff: UniformNode<'float', number>;
 
     constructor(parameters: BeamThreeMaterialParameters) {
         super({
@@ -45,15 +23,37 @@ export default class BeamThreeMaterial extends ShaderMaterial {
             blending: AdditiveBlending,
             side: DoubleSide,
             fog: parameters.fog,
-            uniforms: {
-                ...UniformsUtils.clone(UniformsLib.fog),
-                uColor: new Uniform(new Color(parameters.color)),
-                uIntensity: new Uniform(parameters.intensity),
-                uLengthFalloff: new Uniform(parameters.lengthFalloff),
-                uEdgeFalloff: new Uniform(parameters.edgeFalloff),
-            },
-            vertexShader: BeamVertexShader,
-            fragmentShader: BeamFragmentShader,
         });
+        this._beamColor = uniform(new Color(parameters.color));
+        this._intensity = uniform(parameters.intensity);
+        this._lengthFalloff = uniform(parameters.lengthFalloff);
+        this._edgeFalloff = uniform(parameters.edgeFalloff);
+        this.colorNode = this._beamColor;
+        this.opacityNode = this._generateOpacityNode();
+    }
+
+    public static CreateGeometry(radialSegments: number): ConeGeometry {
+        const geometry = new ConeGeometry(1, 1, radialSegments, 1, true);
+        geometry.translate(0, -0.5, 0);
+        geometry.rotateX(-Math.PI / 2);
+        return geometry;
+    }
+
+    private _generateOpacityNode(): Node<'float'> {
+        const along = float(1).sub(positionGeometry.z).clamp(0, 1).pow(this._lengthFalloff);
+        const facing = normalView.dot(positionView.normalize().negate()).abs();
+        return this._intensity.mul(along).mul(facing.pow(this._edgeFalloff));
+    }
+
+    public get intensity(): UniformNode<'float', number> {
+        return this._intensity;
+    }
+
+    public get lengthFalloff(): UniformNode<'float', number> {
+        return this._lengthFalloff;
+    }
+
+    public get edgeFalloff(): UniformNode<'float', number> {
+        return this._edgeFalloff;
     }
 }
