@@ -8,7 +8,9 @@ import AtmosphereThreeActor from './actors/AtmosphereThreeActor';
 import BoatThreeActor from './actors/BoatThreeActor';
 import GridThreeActor from './actors/GridThreeActor';
 import HitboxesThreeActor from './actors/HitboxesThreeActor';
+import LighthouseThreeActor from './actors/LighthouseThreeActor';
 import RocksThreeActor from './actors/RocksThreeActor';
+import RoutesThreeActor from './actors/RoutesThreeActor';
 
 export default class GameThreeView extends ThreeViewBase {
     constructor(scene: Scene) {
@@ -30,10 +32,11 @@ export default class GameThreeView extends ThreeViewBase {
         const actors: ThreeActorBase[] = [
             new AtmosphereThreeActor(),
             new GridThreeActor(),
+            new LighthouseThreeActor(),
             new RocksThreeActor(),
             new BoatThreeActor(),
         ];
-        if (DebugManager.isActive) actors.push(new HitboxesThreeActor());
+        if (DebugManager.isActive) actors.push(new HitboxesThreeActor(), new RoutesThreeActor());
         for (const actor of actors) this.add(actor);
         return actors;
     }

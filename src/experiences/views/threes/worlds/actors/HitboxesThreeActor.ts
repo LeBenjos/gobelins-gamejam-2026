@@ -1,5 +1,5 @@
 import BoatModel from '@/models/BoatModel';
-import LevelModel from '@/models/LevelModel';
+import LighthouseModel from '@/models/LighthouseModel';
 import RocksModel from '@/models/RocksModel';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, LineBasicMaterial, LineSegments } from 'three';
@@ -7,8 +7,7 @@ import type { FolderApi } from 'tweakpane';
 
 export default class HitboxesThreeActor extends ThreeActorBase {
     private static readonly _CIRCLE_SEGMENTS: number = 24;
-    private static readonly _WALL_COUNT: number = 2;
-    private static readonly _WALL_HALF_LENGTH: number = 200;
+    private static readonly _LIGHTHOUSE_CIRCLE_COUNT: number = 1;
     private static readonly _HEIGHT: number = 0.05;
     private static readonly _COLOR: number = 0x00ff88;
     private static readonly _RENDER_ORDER: number = 1;
@@ -41,8 +40,9 @@ export default class HitboxesThreeActor extends ThreeActorBase {
     }
 
     private _generatePositions(): BufferAttribute {
-        const circleCount = BoatModel.hitboxCircleCount + RocksModel.maxCount;
-        const vertexCount = (circleCount * HitboxesThreeActor._CIRCLE_SEGMENTS + HitboxesThreeActor._WALL_COUNT) * 2;
+        const circleCount =
+            BoatModel.hitboxCircleCount + RocksModel.maxCount + HitboxesThreeActor._LIGHTHOUSE_CIRCLE_COUNT;
+        const vertexCount = circleCount * HitboxesThreeActor._CIRCLE_SEGMENTS * 2;
         const positions = new BufferAttribute(new Float32Array(vertexCount * 3), 3);
         positions.setUsage(DynamicDrawUsage);
         return positions;
@@ -83,11 +83,6 @@ export default class HitboxesThreeActor extends ThreeActorBase {
         }
     }
 
-    private _writeWall(x: number): void {
-        this._writeVertex(x, BoatModel.z - HitboxesThreeActor._WALL_HALF_LENGTH);
-        this._writeVertex(x, BoatModel.z + HitboxesThreeActor._WALL_HALF_LENGTH);
-    }
-
     public override update(dt: number): void {
         super.update(dt);
         if (!this.visible) return;
@@ -102,8 +97,7 @@ export default class HitboxesThreeActor extends ThreeActorBase {
         for (let index = 0; index < RocksModel.count; index++) {
             this._writeCircle(RocksModel.getX(index), RocksModel.getZ(index), RocksModel.getRadius(index));
         }
-        this._writeWall(-LevelModel.width / 2);
-        this._writeWall(LevelModel.width / 2);
+        this._writeCircle(LighthouseModel.x, LighthouseModel.z, LighthouseModel.hitboxRadius);
         this._geometry.setDrawRange(0, this._vertexCount);
         this._positions.needsUpdate = true;
     }

@@ -12,7 +12,6 @@ interface BoatParams {
     turnSpeedReference: number;
     turnResponse: number;
     driftGrip: number;
-    maxHeadingAngle: number;
     hitboxRadius: number;
     hitboxSpacing: number;
 }
@@ -31,7 +30,6 @@ class BoatModel {
         turnSpeedReference: 3,
         turnResponse: 4,
         driftGrip: 2.5,
-        maxHeadingAngle: 80,
         hitboxRadius: 0.6,
         hitboxSpacing: 0.9,
     };
@@ -47,10 +45,10 @@ class BoatModel {
     private _velocityZ = 0;
     private _angularVelocity = 0;
 
-    public reset(): void {
-        this._x = 0;
-        this._z = 0;
-        this._heading = 0;
+    public reset(x: number, z: number, heading: number): void {
+        this._x = x;
+        this._z = z;
+        this._heading = heading;
         this._speed = 0;
         this._velocityX = 0;
         this._velocityZ = 0;
@@ -66,6 +64,16 @@ class BoatModel {
             this._velocityX -= (1 + restitution) * normalVelocity * normalX;
             this._velocityZ -= (1 + restitution) * normalVelocity * normalZ;
         }
+        this._updateHitbox();
+    }
+
+    public clampHeading(centerHeading: number, maxAngle: number): void {
+        const relativeHeading =
+            MathUtils.euclideanModulo(this._heading - centerHeading + Math.PI, Math.PI * 2) - Math.PI;
+        const clampedHeading = MathUtils.clamp(relativeHeading, -maxAngle, maxAngle);
+        if (clampedHeading === relativeHeading) return;
+        this._heading += clampedHeading - relativeHeading;
+        this._angularVelocity = 0;
         this._updateHitbox();
     }
 
@@ -103,14 +111,6 @@ class BoatModel {
             dt
         );
         this._heading += this._angularVelocity * dt;
-        this._clampHeading();
-    }
-
-    private _clampHeading(): void {
-        const maxHeading = this._params.maxHeadingAngle * MathUtils.DEG2RAD;
-        if (Math.abs(this._heading) <= maxHeading) return;
-        this._heading = MathUtils.clamp(this._heading, -maxHeading, maxHeading);
-        this._angularVelocity = 0;
     }
 
     private _updateVelocity(dt: number): void {
@@ -152,7 +152,6 @@ class BoatModel {
         boatFolder.addBinding(this._params, 'turnSpeedReference', { min: 0.1, max: 10, step: 0.1 });
         boatFolder.addBinding(this._params, 'turnResponse', { min: 0.1, max: 20, step: 0.1 });
         boatFolder.addBinding(this._params, 'driftGrip', { min: 0.1, max: 20, step: 0.1 });
-        boatFolder.addBinding(this._params, 'maxHeadingAngle', { min: 0, max: 180, step: 1 });
         boatFolder.addBinding(this._params, 'hitboxRadius', { min: 0.1, max: 2, step: 0.05 });
         boatFolder.addBinding(this._params, 'hitboxSpacing', { min: 0, max: 2, step: 0.05 });
     }

@@ -1,10 +1,11 @@
 import { GameState } from '@/constants/GameState';
 import HullModel from '@/models/HullModel';
+import LighthouseModel from '@/models/LighthouseModel';
 import { Action } from '@benjos/cookware';
 import type { FolderApi } from 'tweakpane';
 
 class GameModel {
-    private static readonly _SEQUENCE: readonly [GameState, ...GameState[]] = [GameState.SAILING];
+    private static readonly _SEQUENCE: readonly [GameState, ...GameState[]] = [GameState.SAILING, GameState.REPAIR];
 
     private _state: GameState = GameModel._SEQUENCE[0];
     private _stateTime = 0;
@@ -24,10 +25,12 @@ class GameModel {
     private _addCallbacks(): void {
         this._removeCallbacks();
         HullModel.onBreak.add(this._onHullBreak);
+        LighthouseModel.onReach.add(this._onLighthouseReach);
     }
 
     private _removeCallbacks(): void {
         HullModel.onBreak.remove(this._onHullBreak);
+        LighthouseModel.onReach.remove(this._onLighthouseReach);
     }
 
     public next(): void {
@@ -44,6 +47,10 @@ class GameModel {
 
     private readonly _onHullBreak = (): void => {
         this._setState(GameState.GAME_OVER);
+    };
+
+    private readonly _onLighthouseReach = (): void => {
+        this.next();
     };
 
     public update(dt: number): void {
