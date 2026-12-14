@@ -1,4 +1,5 @@
 import BoatModel from '@/models/BoatModel';
+import AngleUtils from '@/utils/AngleUtils';
 import { MathUtils } from 'three';
 import type { FolderApi } from 'tweakpane';
 
@@ -74,7 +75,7 @@ class LampModel {
 
     private _getRelativeAngle(angle: number): number {
         const maxRelativeAngle = this._params.maxAngleFromHeading * MathUtils.DEG2RAD;
-        const relativeAngle = MathUtils.euclideanModulo(angle - BoatModel.heading + Math.PI, Math.PI * 2) - Math.PI;
+        const relativeAngle = AngleUtils.Wrap(angle - BoatModel.heading);
         return MathUtils.clamp(relativeAngle, -maxRelativeAngle, maxRelativeAngle);
     }
 
@@ -83,7 +84,7 @@ class LampModel {
         const aimDistance = this._getAimDistance(pitch);
         if (this._isAimed) {
             const maxTurn = this._params.turnRate * MathUtils.DEG2RAD * dt;
-            const turn = MathUtils.euclideanModulo(aimAngle - this._angle + Math.PI, Math.PI * 2) - Math.PI;
+            const turn = AngleUtils.Wrap(aimAngle - this._angle);
             this._angle += MathUtils.clamp(turn, -maxTurn, maxTurn);
             this._distance = MathUtils.damp(this._distance, aimDistance, this._params.distanceResponse, dt);
         } else {

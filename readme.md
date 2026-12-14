@@ -66,6 +66,7 @@ src/experiences/
 ├── shaders/       shared shader chunks
 ├── managers/      singleton managers
 ├── tools/         small helpers with their own state (Rng: seeded random numbers)
+├── utils/         stateless helpers (AngleUtils)
 ├── constants/     ids (AssetId, ViewId, CameraId, Object3DId, AnimationId…)
 ├── types/         global declarations
 └── styles/        global styles

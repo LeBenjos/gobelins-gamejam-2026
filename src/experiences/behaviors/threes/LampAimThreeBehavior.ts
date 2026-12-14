@@ -1,7 +1,8 @@
 import ThreeBehaviorBase from '@/behaviors/threes/bases/ThreeBehaviorBase';
 import BoatModel from '@/models/BoatModel';
 import LampModel from '@/models/LampModel';
-import { MathUtils, type Object3D, type SpotLight } from 'three';
+import AngleUtils from '@/utils/AngleUtils';
+import type { Object3D, SpotLight } from 'three';
 
 export default class LampAimThreeBehavior extends ThreeBehaviorBase {
     private readonly _light: SpotLight;
@@ -22,8 +23,7 @@ export default class LampAimThreeBehavior extends ThreeBehaviorBase {
     }
 
     public override update(): void {
-        this._target.rotation.y =
-            MathUtils.euclideanModulo(LampModel.angle - BoatModel.heading + Math.PI, Math.PI * 2) - Math.PI;
+        this._target.rotation.y = AngleUtils.Wrap(LampModel.angle - BoatModel.heading);
         this._light.target.position.set(0, -this._target.position.y, LampModel.distance);
         this._light.angle = LampModel.coneAngle;
         this._light.distance = LampModel.range;

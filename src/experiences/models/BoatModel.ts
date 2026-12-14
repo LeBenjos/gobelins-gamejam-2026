@@ -1,3 +1,4 @@
+import AngleUtils from '@/utils/AngleUtils';
 import { Action } from '@benjos/cookware';
 import { MathUtils } from 'three';
 import type { FolderApi } from 'tweakpane';
@@ -71,8 +72,7 @@ class BoatModel {
     }
 
     public clampHeading(centerHeading: number, maxAngle: number): void {
-        const relativeHeading =
-            MathUtils.euclideanModulo(this._heading - centerHeading + Math.PI, Math.PI * 2) - Math.PI;
+        const relativeHeading = AngleUtils.Wrap(this._heading - centerHeading);
         const clampedHeading = MathUtils.clamp(relativeHeading, -maxAngle, maxAngle);
         if (clampedHeading === relativeHeading) return;
         this._heading += clampedHeading - relativeHeading;
