@@ -41,6 +41,8 @@ class GyroDynamoManager {
     private static readonly _EULER_ORDER: EulerOrder = 'YXZ';
     private static readonly _PITCH_SIGN: number = -1;
     private static readonly _ROLL_SIGN: number = -1;
+    private static readonly _REFERENCE_STABLE_ANGLE: number = MathUtils.degToRad(0.5);
+    private static readonly _REFERENCE_STABLE_DURATION: number = 1;
     private static readonly _EMULATED_CRANK_IMPULSE: number = 3.5;
     private static readonly _EMULATED_CRANK_DECAY: number = 4;
     private static readonly _DEFAULT_DYNAMO_PARAMS: DynamoParams = {
@@ -49,6 +51,7 @@ class GyroDynamoManager {
     };
 
     private readonly _rawOrientation = new Quaternion();
+    private readonly _stabilityAnchor = new Quaternion();
     private readonly _referenceInverse = new Quaternion();
     private readonly _orientation = new Quaternion();
     private readonly _euler = new Euler(0, 0, 0, GyroDynamoManager._EULER_ORDER);
@@ -62,6 +65,8 @@ class GyroDynamoManager {
     private _dynamoSpeed = 0;
     private _emulatedMoveAmount = 0;
     private _isCalibrating = false;
+    private _isWaitingForReference = false;
+    private _stableDuration = 0;
     declare private _controller: AxisAlternativeController;
     public readonly onCalibrating = new Action();
     public readonly onCalibrated = new Action();
@@ -76,6 +81,7 @@ class GyroDynamoManager {
         this._removeCallbacks();
         TickerManager.add(this._update);
         DomKeyboardManager.onKeyDown.add(this._onKeyDown);
+        this._controller.addEventListener(AxisAlternativeControllerEvent.CONNECTED, this._onConnect);
         this._controller.addEventListener(AxisAlternativeControllerEvent.DISCONNECTED, this._onDisconnect);
         this._controller.addEventListener(AxisAlternativeControllerEvent.MESSAGE, this._onMessage);
     }
@@ -83,6 +89,7 @@ class GyroDynamoManager {
     private _removeCallbacks(): void {
         TickerManager.remove(this._update);
         DomKeyboardManager.onKeyDown.remove(this._onKeyDown);
+        this._controller.removeEventListener(AxisAlternativeControllerEvent.CONNECTED, this._onConnect);
         this._controller.removeEventListener(AxisAlternativeControllerEvent.DISCONNECTED, this._onDisconnect);
         this._controller.removeEventListener(AxisAlternativeControllerEvent.MESSAGE, this._onMessage);
     }
@@ -95,6 +102,11 @@ class GyroDynamoManager {
         this._referenceInverse.copy(this._rawOrientation).invert();
         this._updateOrientation();
     }
+
+    private readonly _onConnect = (): void => {
+        this._referenceInverse.identity();
+        if (!this.isEmulated) this._waitForReference();
+    };
 
     private readonly _onDisconnect = (): void => {
         this._moveAmount = 0;
@@ -122,6 +134,7 @@ class GyroDynamoManager {
         const w = this._parseField(data.w);
         if ([x, y, z, w].some((value) => Number.isNaN(value))) return;
         this._setFromSensorFrame(this._rawOrientation, x, y, z, w);
+        if (this._isWaitingForReference) this._referenceInverse.copy(this._rawOrientation).invert();
         this._updateOrientation();
     }
 
@@ -137,7 +150,7 @@ class GyroDynamoManager {
             this.onCalibrating.execute();
         } else if (event === GyroDynamoManager._CALIBRATED_EVENT) {
             this._isCalibrating = false;
-            this.resetOrientation();
+            this._waitForReference();
             this.onCalibrated.execute();
         }
     }
@@ -148,6 +161,22 @@ class GyroDynamoManager {
 
     private _toSensorFrame(orientation: Quaternion): Quaternion {
         return this._emulatedSensorOrientation.set(orientation.x, orientation.z, -orientation.y, orientation.w);
+    }
+
+    private _waitForReference(): void {
+        this._isWaitingForReference = true;
+        this._stableDuration = 0;
+        this._stabilityAnchor.copy(this._rawOrientation);
+    }
+
+    private _settleReference(dt: number): void {
+        if (this._stabilityAnchor.angleTo(this._rawOrientation) > GyroDynamoManager._REFERENCE_STABLE_ANGLE) {
+            this._stabilityAnchor.copy(this._rawOrientation);
+            this._stableDuration = 0;
+            return;
+        }
+        this._stableDuration += dt;
+        if (this._stableDuration >= GyroDynamoManager._REFERENCE_STABLE_DURATION) this._isWaitingForReference = false;
     }
 
     private _parseField(value: string | undefined): number {
@@ -225,6 +254,7 @@ class GyroDynamoManager {
 
     private readonly _update = (dt: number): void => {
         if (this.isEmulated) this._emulate(dt);
+        if (this._isWaitingForReference) this._settleReference(dt);
         this._smoothDynamoSpeed(dt);
     };
 
@@ -263,7 +293,7 @@ class GyroDynamoManager {
     }
 
     public get isCalibrating(): boolean {
-        return this._isCalibrating;
+        return this._isCalibrating || this._isWaitingForReference;
     }
 
     public get crankClockwiseKeyboardCode(): string {

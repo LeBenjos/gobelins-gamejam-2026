@@ -468,7 +468,7 @@ The exit overlay (Home) and the machine's sleep pause `TickerManager`; canceling
 
 The gyro-dynamo is an alternative controller plugged into the machine: an Arduino announcing itself as `controller-gyro-dynamo`, with a 3-axis gyroscope, a dynamo crank and a recalibration button. `GyroDynamoManager` reads it:
 
-- `GyroDynamoManager.yaw`, `pitch` and `roll`: the gyroscope's angles in radians (`yaw` positive to the left, `pitch` positive upward, `roll` positive leaning left), relative to a reference reset after each calibration or with `resetOrientation()`. The controller calibrates in its socle pointing at the screen, its play pose, which then reads `0`.
+- `GyroDynamoManager.yaw`, `pitch` and `roll`: the gyroscope's angles in radians (`yaw` positive to the left, `pitch` positive upward, `roll` positive leaning left), relative to a reference taken after each connection or calibration once the orientation has stayed still for 1 s (the sensor's fusion takes a few seconds to settle after boot; `isCalibrating` stays true meanwhile), or with `resetOrientation()`. The controller calibrates in its socle pointing at the screen, its play pose, which then reads `0`.
 - `GyroDynamoManager.dynamoSpeed`: the crank's speed, positive clockwise and negative counter-clockwise, about `1` turning slowly and `7` quickly, `0` at rest; smoothed and with a deadzone (both tunable in `#debug`). The board sends the opposite sign: it is flipped on reading.
 - `isConnected`, `isCalibrating`, and the `onCalibrating` / `onCalibrated` Actions.
 
