@@ -28,8 +28,8 @@ class GyroDynamoManager {
     private static readonly _BOARD_CLOCKWISE_SIGN: number = -1;
     private static readonly _CLOCKWISE: number = 1;
     private static readonly _COUNTER_CLOCKWISE: number = -1;
-    private static readonly _CRANK_CLOCKWISE_KEYBOARD_CODE: string = KeyboardCode.KEY_R;
-    private static readonly _CRANK_COUNTER_CLOCKWISE_KEYBOARD_CODE: string = KeyboardCode.KEY_F;
+    private static readonly _CRANK_CLOCKWISE_POINTER_BUTTON: number = 0;
+    private static readonly _CRANK_COUNTER_CLOCKWISE_KEYBOARD_CODE: string = KeyboardCode.KEY_R;
     private static readonly _GAMEPAD_INDEX: number = 0;
     private static readonly _GAMEPAD_RIGHT_STICK_X_INDEX: number = 2;
     private static readonly _GAMEPAD_RIGHT_STICK_Y_INDEX: number = 3;
@@ -81,6 +81,7 @@ class GyroDynamoManager {
         this._removeCallbacks();
         TickerManager.add(this._update);
         DomKeyboardManager.onKeyDown.add(this._onKeyDown);
+        DomPointerManager.onPointerDown.add(this._onPointerDown);
         this._controller.addEventListener(AxisAlternativeControllerEvent.CONNECTED, this._onConnect);
         this._controller.addEventListener(AxisAlternativeControllerEvent.DISCONNECTED, this._onDisconnect);
         this._controller.addEventListener(AxisAlternativeControllerEvent.MESSAGE, this._onMessage);
@@ -89,6 +90,7 @@ class GyroDynamoManager {
     private _removeCallbacks(): void {
         TickerManager.remove(this._update);
         DomKeyboardManager.onKeyDown.remove(this._onKeyDown);
+        DomPointerManager.onPointerDown.remove(this._onPointerDown);
         this._controller.removeEventListener(AxisAlternativeControllerEvent.CONNECTED, this._onConnect);
         this._controller.removeEventListener(AxisAlternativeControllerEvent.DISCONNECTED, this._onDisconnect);
         this._controller.removeEventListener(AxisAlternativeControllerEvent.MESSAGE, this._onMessage);
@@ -120,11 +122,13 @@ class GyroDynamoManager {
     };
 
     private readonly _onKeyDown = (e: KeyboardEvent): void => {
-        if (e.repeat) return;
-        if (e.code === GyroDynamoManager._CRANK_CLOCKWISE_KEYBOARD_CODE) this._crank(GyroDynamoManager._CLOCKWISE);
-        else if (e.code === GyroDynamoManager._CRANK_COUNTER_CLOCKWISE_KEYBOARD_CODE) {
-            this._crank(GyroDynamoManager._COUNTER_CLOCKWISE);
-        }
+        if (e.repeat || e.code !== GyroDynamoManager._CRANK_COUNTER_CLOCKWISE_KEYBOARD_CODE) return;
+        this._crank(GyroDynamoManager._COUNTER_CLOCKWISE);
+    };
+
+    private readonly _onPointerDown = (e: PointerEvent): void => {
+        if (e.button !== GyroDynamoManager._CRANK_CLOCKWISE_POINTER_BUTTON) return;
+        this._crank(GyroDynamoManager._CLOCKWISE);
     };
 
     private _readOrientation(data: AxisAlternativeControllerData): void {
@@ -294,10 +298,6 @@ class GyroDynamoManager {
 
     public get isCalibrating(): boolean {
         return this._isCalibrating || this._isWaitingForReference;
-    }
-
-    public get crankClockwiseKeyboardCode(): string {
-        return GyroDynamoManager._CRANK_CLOCKWISE_KEYBOARD_CODE;
     }
 
     public get crankCounterClockwiseKeyboardCode(): string {
