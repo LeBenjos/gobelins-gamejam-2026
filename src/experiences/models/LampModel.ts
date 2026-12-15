@@ -318,6 +318,10 @@ class LampModel {
         return this._isOverloaded;
     }
 
+    public get isRecalibrating(): boolean {
+        return this._isOverloaded && this._hasRecalibrationStarted;
+    }
+
     public get isLowCharge(): boolean {
         return this._charge < this._params.lowCharge;
     }
