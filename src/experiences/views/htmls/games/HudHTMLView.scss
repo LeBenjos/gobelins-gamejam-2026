@@ -103,48 +103,6 @@ body {
                 transform-origin: left center;
             }
 
-            .hud-lighthouse {
-                position: absolute;
-                top: calc(var(--lighthouse-top, 38) * 1%);
-                display: flex;
-                align-items: center;
-                gap: 0.5rem;
-                margin: 0;
-                color: $hudRed;
-                font-size: 1rem;
-                letter-spacing: 0.2em;
-                text-shadow:
-                    0 0 0.5rem rgba(5, 5, 5, 0.8),
-                    0 0 0.75rem rgba($hudRed, 0.6);
-                opacity: 0;
-                transform: translateY(-50%);
-                transition: opacity 0.3s ease;
-
-                &.is-visible {
-                    opacity: 1;
-                }
-            }
-
-            .hud-lighthouse-arrow {
-                font-size: 1.4rem;
-            }
-
-            .hud-lighthouse-dot {
-                width: 0.7rem;
-                height: 0.7rem;
-                border-radius: 50%;
-                background: $hudRed;
-                box-shadow: 0 0 0.75rem 0.25rem rgba($hudRed, 0.7);
-            }
-
-            .hud-lighthouse-left {
-                left: $hudMargin;
-            }
-
-            .hud-lighthouse-right {
-                right: $hudMargin;
-            }
-
             .hud-alert {
                 position: absolute;
                 top: 30%;

@@ -2,7 +2,6 @@ import { HTMLLayerId } from '@/constants/HTMLLayerId';
 import type { InputDevice } from '@/constants/InputDevice';
 import { ViewId } from '@/constants/ViewId';
 import GyroDynamoManager from '@/managers/GyroDynamoManager';
-import ThreeCameraManager from '@/managers/threes/ThreeCameraManager';
 import TickerManager from '@/managers/TickerManager';
 import BoatModel from '@/models/BoatModel';
 import GameModel from '@/models/GameModel';
@@ -13,7 +12,6 @@ import LighthouseModel from '@/models/LighthouseModel';
 import HTMLViewBase from '@/views/htmls/bases/HTMLViewBase';
 import { DomUtils } from '@benjos/cookware';
 import gsap from 'gsap';
-import { MathUtils, Vector3 } from 'three';
 import markup from './HudHTMLView.html?raw';
 import './HudHTMLView.scss';
 
@@ -27,22 +25,15 @@ export default class HudHTMLView extends HTMLViewBase {
     private static readonly _ALERT_SELECTOR: string = '.hud-alert';
     private static readonly _DISTANCE_SELECTOR: string = '.hud-distance';
     private static readonly _TIMER_SELECTOR: string = '.hud-timer';
-    private static readonly _LIGHTHOUSE_LEFT_SELECTOR: string = '.hud-lighthouse-left';
-    private static readonly _LIGHTHOUSE_RIGHT_SELECTOR: string = '.hud-lighthouse-right';
     private static readonly _HULL_CELL_TAG_NAME: string = 'span';
     private static readonly _HULL_CELL_CLASS_NAME: string = 'hud-hull-cell';
     private static readonly _LOST_CLASS_NAME: string = 'is-lost';
     private static readonly _LOW_CLASS_NAME: string = 'is-low';
-    private static readonly _VISIBLE_CLASS_NAME: string = 'is-visible';
     private static readonly _READY_CLASS_NAME: string = 'is-ready';
     private static readonly _HEATING_CLASS_NAME: string = 'is-heating';
     private static readonly _OVERLOADED_CLASS_NAME: string = 'is-overloaded';
     private static readonly _CALIBRATING_CLASS_NAME: string = 'is-calibrating';
     private static readonly _HEATING_THRESHOLD: number = 0.05;
-    private static readonly _LIGHTHOUSE_TOP_PROPERTY: string = '--lighthouse-top';
-    private static readonly _LIGHTHOUSE_MIN_TOP: number = 12;
-    private static readonly _LIGHTHOUSE_MAX_TOP: number = 88;
-    private static readonly _LIGHTHOUSE_TOP_STEPS_PER_PERCENT: number = 2;
     private static readonly _CHARGE_PROPERTY: string = '--charge';
     private static readonly _CHARGE_STEPS: number = 100;
     private static readonly _HORN_PROPERTY: string = '--horn';
@@ -63,10 +54,7 @@ export default class HudHTMLView extends HTMLViewBase {
     private readonly _alert: HTMLParagraphElement;
     private readonly _distance: HTMLSpanElement;
     private readonly _timer: HTMLSpanElement;
-    private readonly _lighthouseLeft: HTMLParagraphElement;
-    private readonly _lighthouseRight: HTMLParagraphElement;
     private readonly _hullCells: HTMLSpanElement[] = [];
-    private readonly _lighthouseScreenPosition = new Vector3();
     private _shownDistance = -1;
     private _shownTenths = -1;
     private _shownChargeStep = -1;
@@ -77,8 +65,6 @@ export default class HudHTMLView extends HTMLViewBase {
     private _isAlertShownOverloaded = false;
     private _isAlertShownCalibrating = false;
     private _shownDevice: InputDevice | null = null;
-    private _shownLighthouseSide = 0;
-    private _shownLighthouseTop = -1;
 
     constructor() {
         super(ViewId.HTML_HUD, HTMLLayerId.UI_2, DomUtils.CreateElement(markup, HTMLDivElement));
@@ -91,16 +77,6 @@ export default class HudHTMLView extends HTMLViewBase {
         this._alert = DomUtils.GetElement(this._htmlElement, HudHTMLView._ALERT_SELECTOR, HTMLParagraphElement);
         this._distance = DomUtils.GetElement(this._htmlElement, HudHTMLView._DISTANCE_SELECTOR, HTMLSpanElement);
         this._timer = DomUtils.GetElement(this._htmlElement, HudHTMLView._TIMER_SELECTOR, HTMLSpanElement);
-        this._lighthouseLeft = DomUtils.GetElement(
-            this._htmlElement,
-            HudHTMLView._LIGHTHOUSE_LEFT_SELECTOR,
-            HTMLParagraphElement
-        );
-        this._lighthouseRight = DomUtils.GetElement(
-            this._htmlElement,
-            HudHTMLView._LIGHTHOUSE_RIGHT_SELECTOR,
-            HTMLParagraphElement
-        );
     }
 
     public override init(): void {
@@ -130,10 +106,6 @@ export default class HudHTMLView extends HTMLViewBase {
         this._isAlertShownCalibrating = false;
         this._shownDevice = null;
         this._alert.classList.remove(HudHTMLView._OVERLOADED_CLASS_NAME, HudHTMLView._CALIBRATING_CLASS_NAME);
-        this._shownLighthouseSide = 0;
-        this._shownLighthouseTop = -1;
-        this._lighthouseLeft.classList.remove(HudHTMLView._VISIBLE_CLASS_NAME);
-        this._lighthouseRight.classList.remove(HudHTMLView._VISIBLE_CLASS_NAME);
     }
 
     private _addCallbacks(): void {
@@ -241,34 +213,7 @@ export default class HudHTMLView extends HTMLViewBase {
         this._alert.dataset.device = device;
     }
 
-    private _updateLighthouse(): void {
-        const position = ThreeCameraManager.project(
-            this._lighthouseScreenPosition.set(LighthouseModel.x, LighthouseModel.lightHeight, LighthouseModel.z)
-        );
-        const isBehind = position.z > 1;
-        const screenX = isBehind ? -position.x : position.x;
-        const side = isBehind || Math.abs(screenX) > 1 ? Math.sign(screenX) : 0;
-        if (side !== 0) this._updateLighthouseTop(isBehind ? 0 : position.y);
-        if (side === this._shownLighthouseSide) return;
-        this._shownLighthouseSide = side;
-        this._lighthouseLeft.classList.toggle(HudHTMLView._VISIBLE_CLASS_NAME, side < 0);
-        this._lighthouseRight.classList.toggle(HudHTMLView._VISIBLE_CLASS_NAME, side > 0);
-    }
-
-    private _updateLighthouseTop(screenY: number): void {
-        const steps = HudHTMLView._LIGHTHOUSE_TOP_STEPS_PER_PERCENT;
-        const top = MathUtils.clamp(
-            Math.round(((1 - screenY) / 2) * 100 * steps) / steps,
-            HudHTMLView._LIGHTHOUSE_MIN_TOP,
-            HudHTMLView._LIGHTHOUSE_MAX_TOP
-        );
-        if (top === this._shownLighthouseTop) return;
-        this._shownLighthouseTop = top;
-        this._htmlElement.style.setProperty(HudHTMLView._LIGHTHOUSE_TOP_PROPERTY, String(top));
-    }
-
     private readonly _update = (): void => {
-        this._updateLighthouse();
         this._updateDistance();
         this._updateTimer();
         this._updateCharge();
