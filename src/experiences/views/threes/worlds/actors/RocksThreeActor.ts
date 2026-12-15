@@ -11,7 +11,7 @@ export default class RocksThreeActor extends ThreeActorBase {
         roughness: 0.85,
     };
 
-    private static readonly _SINK: number = 0.6;
+    private static readonly _SINK: number = 1.8;
     private static readonly _REVEAL_COLOR: number = 0xd8e4ff;
     private static readonly _REVEAL_INTENSITY: number = 0.6;
     private static readonly _REVEAL_EDGE_START: number = 0.9;
@@ -87,13 +87,13 @@ export default class RocksThreeActor extends ThreeActorBase {
     private _updateInstances(): void {
         for (let index = 0; index < RocksModel.count; index++) {
             const size = RocksModel.getSize(index);
-            this._instance.position.set(RocksModel.getX(index), -RocksThreeActor._SINK, RocksModel.getZ(index));
-            this._instance.rotation.set(
-                RocksModel.getTiltX(index),
-                RocksModel.getRotation(index),
-                RocksModel.getTiltZ(index)
-            );
-            this._instance.scale.set(size, RocksModel.getHeight(index) + RocksThreeActor._SINK, size);
+            const tiltX = RocksModel.getTiltX(index);
+            const tiltZ = RocksModel.getTiltZ(index);
+            const tiltLift = (size / 2) * (Math.abs(Math.sin(tiltX)) + Math.abs(Math.sin(tiltZ)));
+            const sink = RocksThreeActor._SINK + tiltLift;
+            this._instance.position.set(RocksModel.getX(index), -sink, RocksModel.getZ(index));
+            this._instance.rotation.set(tiltX, RocksModel.getRotation(index), tiltZ);
+            this._instance.scale.set(size, RocksModel.getHeight(index) + sink, size);
             this._instance.updateMatrix();
             this._mesh.setMatrixAt(index, this._instance.matrix);
         }

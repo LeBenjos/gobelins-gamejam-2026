@@ -94,7 +94,7 @@ class LevelModel {
             maxHeightRatio: 1.1,
             needleChance: 0.08,
             needleFactor: 2.4,
-            minHeight: 0.3,
+            minHeight: 1.2,
             maxTilt: 12,
         },
     };
