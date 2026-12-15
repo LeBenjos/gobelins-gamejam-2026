@@ -1,5 +1,6 @@
 import SpinThreeBehavior from '@/behaviors/threes/SpinThreeBehavior';
 import BeamThreeMaterial, { type BeamThreeMaterialParameters } from '@/materials/threes/beams/BeamThreeMaterial';
+import BoatModel from '@/models/BoatModel';
 import LighthouseModel from '@/models/LighthouseModel';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import {
@@ -214,6 +215,19 @@ export default class LighthouseThreeActor extends ThreeActorBase {
             beam.rotation.x = tilt * MathUtils.DEG2RAD;
             beam.scale.set(radius, radius, length);
         }
+    }
+
+    private _placeHaloTowardBoat(): void {
+        const deltaX = BoatModel.x - LighthouseModel.x;
+        const deltaZ = BoatModel.z - LighthouseModel.z;
+        const distance = Math.hypot(deltaX, deltaZ);
+        const offset = distance > 0 ? LighthouseThreeActor._TOWER_RADIUS / distance : 0;
+        this._halo.position.set(deltaX * offset, LighthouseModel.lightHeight, deltaZ * offset);
+    }
+
+    public override update(dt: number): void {
+        super.update(dt);
+        this._placeHaloTowardBoat();
     }
 
     public override dispose(): void {

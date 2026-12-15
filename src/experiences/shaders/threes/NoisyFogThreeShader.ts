@@ -1,7 +1,22 @@
-import NoiseTextureUtils from '@/utils/NoiseTextureUtils';
+import LighthouseModel from '@/models/LighthouseModel';
 import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
+import NoiseTextureUtils from '@/utils/NoiseTextureUtils';
 import { Color, Vector3, type Data3DTexture } from 'three';
-import { exp, float, fog, mix, positionView, positionWorld, renderGroup, texture3D, uniform } from 'three/tsl';
+import {
+    cameraPosition,
+    dot,
+    exp,
+    float,
+    fog,
+    mix,
+    positionView,
+    positionWorld,
+    renderGroup,
+    smoothstep,
+    texture3D,
+    uniform,
+    vec3,
+} from 'three/tsl';
 import type { Node, UniformNode } from 'three/webgpu';
 import type { FolderApi } from 'tweakpane';
 
@@ -17,10 +32,20 @@ interface NoisyFogParams {
     haze: number;
     hazeFalloff: number;
     beamClear: number;
+    glowStrength: number;
+    glowSharpness: number;
+    glowHeight: number;
 }
 
 export default class NoisyFogThreeShader {
     private static readonly _DEFAULT_COLOR: number = 0x050505;
+    private static readonly _DEFAULT_GLOW_COLOR: number = 0xff1408;
+    private static readonly _GLOW_NOISE_WEIGHT: number = 0.6;
+    private static readonly _SKY_NOISE_SPREAD: number = 3;
+    private static readonly _SKY_NOISE_HORIZON_FLATTENING: number = 0.25;
+    private static readonly _SKY_NOISE_DRIFT: number = 0.04;
+    private static readonly _HORIZON_EDGE_BELOW: number = -0.01;
+    private static readonly _HORIZON_EDGE_ABOVE: number = 0.04;
     private static readonly _NOISE_TEXTURE_SIZE: number = 32;
     private static readonly _NOISE_PERIOD: number = 4;
     private static readonly _NOISE_OCTAVES: number = 3;
@@ -37,6 +62,9 @@ export default class NoisyFogThreeShader {
         haze: 0.22,
         hazeFalloff: 0.2,
         beamClear: 0.88,
+        glowStrength: 0.3,
+        glowSharpness: 40,
+        glowHeight: 30,
     };
 
     private readonly _params: NoisyFogParams = { ...NoisyFogThreeShader._DEFAULT_PARAMS };
@@ -52,6 +80,12 @@ export default class NoisyFogThreeShader {
     private readonly _haze: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
     private readonly _hazeFalloff: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
     private readonly _beamClear: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _glowColor: UniformNode<'color', Color> = uniform(
+        new Color(NoisyFogThreeShader._DEFAULT_GLOW_COLOR)
+    ).setGroup(renderGroup);
+    private readonly _glowStrength: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _glowSharpness: UniformNode<'float', number> = uniform(1).setGroup(renderGroup);
+    private readonly _glowCenter: UniformNode<'vec3', Vector3> = uniform(new Vector3()).setGroup(renderGroup);
     private readonly _lampBeam: LampBeamThreeShader;
     private readonly _noiseTexture: Data3DTexture;
     private readonly _node: Node;
@@ -73,6 +107,9 @@ export default class NoisyFogThreeShader {
         this._haze.value = params.haze;
         this._hazeFalloff.value = params.hazeFalloff;
         this._beamClear.value = params.beamClear;
+        this._glowStrength.value = params.glowStrength;
+        this._glowSharpness.value = params.glowSharpness;
+        this._glowCenter.value.set(LighthouseModel.x, params.glowHeight, LighthouseModel.z);
     }
 
     private _generateNoiseTexture(): Data3DTexture {
@@ -88,6 +125,35 @@ export default class NoisyFogThreeShader {
         return texture3D(this._noiseTexture, position.div(NoisyFogThreeShader._NOISE_PERIOD)).r;
     }
 
+    public getViewDirectionNode(): Node<'vec3'> {
+        return positionWorld.sub(cameraPosition).normalize();
+    }
+
+    public getSkyNoiseNode(direction: Node<'vec3'>): Node<'float'> {
+        const flattening = direction.y.abs().add(NoisyFogThreeShader._SKY_NOISE_HORIZON_FLATTENING);
+        const spread = direction.xz.mul(NoisyFogThreeShader._SKY_NOISE_SPREAD).div(flattening);
+        const drift = vec3(this._time.mul(NoisyFogThreeShader._SKY_NOISE_DRIFT), 0, 0);
+        return this.getNoiseNode(vec3(spread, 0).add(drift));
+    }
+
+    public getAboveHorizonNode(direction: Node<'vec3'>): Node<'float'> {
+        return smoothstep(
+            NoisyFogThreeShader._HORIZON_EDGE_BELOW,
+            NoisyFogThreeShader._HORIZON_EDGE_ABOVE,
+            direction.y
+        );
+    }
+
+    public getGlowNode(direction: Node<'vec3'>, skyNoise: Node<'float'>): Node<'vec3'> {
+        const glowDirection = this._glowCenter.sub(cameraPosition).normalize();
+        const weight = NoisyFogThreeShader._GLOW_NOISE_WEIGHT;
+        return this._glowColor
+            .mul(this._glowStrength)
+            .mul(dot(direction, glowDirection).max(0).pow(this._glowSharpness))
+            .mul(skyNoise.mul(weight).add(1 - weight))
+            .mul(this.getAboveHorizonNode(direction));
+    }
+
     private _generateNode(): Node {
         const noisePosition = positionWorld.mul(this._noiseScale).add(this._drift.mul(this._time));
         const noise = this.getNoiseNode(noisePosition);
@@ -100,7 +166,9 @@ export default class NoisyFogThreeShader {
         const haze = exp(positionWorld.y.max(0).negate().mul(this._hazeFalloff));
         const factor = distanceFactor.add(haze.mul(noise).mul(this._haze)).clamp(0, 1);
         const tint = float(1).add(this._colorVariation.mul(noise.sub(0.5)).mul(float(1).sub(factor)));
-        return fog(this._color.mul(tint), factor);
+        const viewDirection = this.getViewDirectionNode();
+        const glow = this.getGlowNode(viewDirection, this.getSkyNoiseNode(viewDirection));
+        return fog(this._color.mul(tint).add(glow), factor);
     }
 
     private _getDistanceFactorNode(depth: Node<'float'>): Node<'float'> {
@@ -127,6 +195,10 @@ export default class NoisyFogThreeShader {
         fogFolder.addBinding(this._params, 'haze', { min: 0, max: 1, step: 0.01 });
         fogFolder.addBinding(this._params, 'hazeFalloff', { min: 0, max: 2, step: 0.01 });
         fogFolder.addBinding(this._params, 'beamClear', { min: 0, max: 1, step: 0.01 });
+        fogFolder.addBinding(this._glowColor, 'value', { label: 'glowColor', color: { type: 'float' } });
+        fogFolder.addBinding(this._params, 'glowStrength', { min: 0, max: 2, step: 0.01 });
+        fogFolder.addBinding(this._params, 'glowSharpness', { min: 1, max: 200, step: 1 });
+        fogFolder.addBinding(this._params, 'glowHeight', { min: 0, max: 200, step: 1 });
         fogFolder.on('change', () => this._applyParams());
     }
 
