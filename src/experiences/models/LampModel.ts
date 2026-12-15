@@ -31,6 +31,7 @@ interface LampParams {
     nearDrainFactor: number;
     farDrainFactor: number;
     rechargeRate: number;
+    minCrankSpeed: number;
     overloadRate: number;
     overloadCooling: number;
     lowCharge: number;
@@ -77,10 +78,11 @@ class LampModel {
         swaySpeed: 1.1,
         crankShake: 0.25,
         stormSway: 2,
-        drainRate: 0.025,
+        drainRate: 0.05,
         nearDrainFactor: 0.6,
         farDrainFactor: 1.8,
         rechargeRate: 0.03,
+        minCrankSpeed: 1,
         overloadRate: 0.07,
         overloadCooling: 0.15,
         lowCharge: 0.3,
@@ -135,8 +137,8 @@ class LampModel {
 
     public updateCharge(dt: number, crankSpeed: number): void {
         if (this._isOverloaded) return;
-        const { rechargeRate, drainRate, nearDrainFactor, farDrainFactor } = this._params;
-        const crank = Math.abs(crankSpeed);
+        const { rechargeRate, drainRate, nearDrainFactor, farDrainFactor, minCrankSpeed } = this._params;
+        const crank = Math.abs(crankSpeed) >= minCrankSpeed ? Math.abs(crankSpeed) : 0;
         const drain = drainRate * MathUtils.lerp(nearDrainFactor, farDrainFactor, this.focus);
         const change = rechargeRate * crank - drain;
         this._charge = MathUtils.clamp(this._charge + change * dt, 0, LampModel._FULL_CHARGE);
@@ -285,6 +287,7 @@ class LampModel {
         lampFolder.addBinding(this._params, 'nearDrainFactor', { min: 0, max: 3, step: 0.05 });
         lampFolder.addBinding(this._params, 'farDrainFactor', { min: 0, max: 3, step: 0.05 });
         lampFolder.addBinding(this._params, 'rechargeRate', { min: 0, max: 0.2, step: 0.005 });
+        lampFolder.addBinding(this._params, 'minCrankSpeed', { min: 0, max: 5, step: 0.1 });
         lampFolder.addBinding(this._params, 'lowCharge', { min: 0, max: 1, step: 0.01 });
         lampFolder.addBinding(this._params, 'flickerSpeed', { min: 1, max: 60, step: 1 });
         lampFolder.addBinding(this._params, 'flickerAmount', { min: 0, max: 1, step: 0.05 });
