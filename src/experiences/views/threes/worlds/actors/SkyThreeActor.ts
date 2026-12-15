@@ -10,7 +10,7 @@ export default class SkyThreeActor extends ThreeActorBase {
     private static readonly _RADIUS: number = 1000;
     private static readonly _WIDTH_SEGMENTS: number = 32;
     private static readonly _HEIGHT_SEGMENTS: number = 16;
-    private static readonly _RENDER_ORDER: number = -1;
+    private static readonly _RENDER_ORDER: number = 1;
     private static readonly _DEFAULT_TOP_COLOR: number = 0x040404;
     private static readonly _DEFAULT_HORIZON_COLOR: number = 0x060606;
     private static readonly _DEFAULT_HORIZON_HEIGHT: number = 0.38;
