@@ -4,7 +4,7 @@ import { AxisGamepadId } from '@/constants/AxisGamepadId';
 import type { AxisJoystickDirection } from '@/constants/AxisJoystickDirection';
 import DomKeyboardManager from '@/managers/doms/DomKeyboardManager';
 import TickerManager from '@/managers/TickerManager';
-import { Action } from '@benjos/cookware';
+import { Action, DomUtils } from '@benjos/cookware';
 import { KeyboardCode } from '@benjos/spices';
 import {
     Axis,
@@ -45,6 +45,7 @@ interface GamepadStickMapping {
 
 class AxisManager {
     private static readonly _GAMEPAD_INDEX: number = 0;
+    private static readonly _EXIT_OVERLAY_SELECTOR: string = 'axis-exit-overlay';
     private static readonly _GAMEPAD_LEFT_STICK_X_INDEX: number = 0;
     private static readonly _GAMEPAD_LEFT_STICK_Y_INDEX: number = 1;
     private static readonly _EMULATED_SIGNAL_FORMAT: AxisJoystickSignalFormat = { isGamepad: true };
@@ -113,7 +114,7 @@ class AxisManager {
         Axis.addEventListener(AxisEvent.BUTTON_DOWN, this._onButtonDown);
         Axis.addEventListener(AxisEvent.BUTTON_UP, this._onButtonUp);
         Axis.addEventListener(AxisEvent.JOYSTICK_QUICK_MOVE, this._onJoystickQuickMove);
-        Axis.addEventListener(AxisEvent.EXIT_ATTEMPTED, this._onPauseRequest);
+        Axis.addEventListener(AxisEvent.EXIT_ATTEMPTED, this._onExitAttempted);
         Axis.addEventListener(AxisEvent.EXIT_CANCELED, this._onResumeRequest);
         Axis.addEventListener(AxisEvent.SLEEP, this._onPauseRequest);
         Axis.addEventListener(AxisEvent.AWAKE, this._onResumeRequest);
@@ -126,7 +127,7 @@ class AxisManager {
         Axis.removeEventListener(AxisEvent.BUTTON_DOWN, this._onButtonDown);
         Axis.removeEventListener(AxisEvent.BUTTON_UP, this._onButtonUp);
         Axis.removeEventListener(AxisEvent.JOYSTICK_QUICK_MOVE, this._onJoystickQuickMove);
-        Axis.removeEventListener(AxisEvent.EXIT_ATTEMPTED, this._onPauseRequest);
+        Axis.removeEventListener(AxisEvent.EXIT_ATTEMPTED, this._onExitAttempted);
         Axis.removeEventListener(AxisEvent.EXIT_CANCELED, this._onResumeRequest);
         Axis.removeEventListener(AxisEvent.SLEEP, this._onPauseRequest);
         Axis.removeEventListener(AxisEvent.AWAKE, this._onResumeRequest);
@@ -172,6 +173,16 @@ class AxisManager {
 
     private readonly _onJoystickQuickMove = (e: AxisJoystickQuickMoveEvent): void => {
         this.onJoystickQuickMove.execute(e.direction, e.id);
+    };
+
+    private readonly _onExitAttempted = (): void => {
+        const exitOverlay = DomUtils.GetElement(
+            document.documentElement,
+            AxisManager._EXIT_OVERLAY_SELECTOR,
+            HTMLElement
+        );
+        exitOverlay.style.display = this.isOnMachine ? '' : 'none';
+        if (this.isOnMachine) this._onPauseRequest();
     };
 
     private readonly _onPauseRequest = (): void => {

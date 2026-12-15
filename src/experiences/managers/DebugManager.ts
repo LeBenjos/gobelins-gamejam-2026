@@ -1,12 +1,12 @@
 import { Action } from '@benjos/cookware';
 import { KeyboardCode } from '@benjos/spices';
-import type { WebGLRenderer } from 'three';
-import type { ThreePerf } from 'three-perf';
+import type Stats from 'stats-gl';
+import type { WebGPURenderer } from 'three/webgpu';
 import type { FolderApi, Pane } from 'tweakpane';
 import DebugFrameStats from './debugs/DebugFrameStats';
 import DebugPanel from './debugs/DebugPanel';
 import DebugPause from './debugs/DebugPause';
-import DebugThreePerfs from './debugs/DebugThreePerfs';
+import DebugStats from './debugs/DebugStats';
 import DomKeyboardManager from './doms/DomKeyboardManager';
 
 class DebugManager {
@@ -16,28 +16,28 @@ class DebugManager {
     private readonly _isActive = window.location.hash === DebugManager._IS_ACTIVE_STRING;
     private _isDebugVisible = true;
     private _paneClass: typeof Pane | null = null;
-    private _threePerfClass: typeof ThreePerf | null = null;
+    private _statsClass: typeof Stats | null = null;
     private _panel: DebugPanel | null = null;
-    private _threePerfs: DebugThreePerfs | null = null;
+    private _stats: DebugStats | null = null;
     private _frameStats: DebugFrameStats | null = null;
     private _pause: DebugPause | null = null;
     public readonly onToggleVisibility = new Action();
 
     public async load(): Promise<void> {
         if (!this.isActive) return;
-        const [{ Pane }, { ThreePerf }] = await Promise.all([import('tweakpane'), import('three-perf')]);
+        const [{ Pane }, { default: Stats }] = await Promise.all([import('tweakpane'), import('stats-gl')]);
         this._paneClass = Pane;
-        this._threePerfClass = ThreePerf;
+        this._statsClass = Stats;
     }
 
     public init(): void {
         if (!this.isActive) return;
         this._panel = this._generatePanel();
-        this._threePerfs = this._generateThreePerfs();
+        this._stats = this._generateStats();
         this._frameStats = this._generateFrameStats();
         this._pause = this._generatePause();
         this._setupExperienceFolder(this._frameStats, this._pause);
-        this._threePerfs.init();
+        this._stats.init();
         this._frameStats.init();
         this._addCallbacks();
     }
@@ -57,10 +57,10 @@ class DebugManager {
         return new DebugPanel(this._paneClass);
     }
 
-    private _generateThreePerfs(): DebugThreePerfs {
-        if (!this._threePerfClass)
-            throw new Error('[DebugManager]: three-perf needs #debug and DebugManager.load() to have run');
-        return new DebugThreePerfs(this._threePerfClass);
+    private _generateStats(): DebugStats {
+        if (!this._statsClass)
+            throw new Error('[DebugManager]: stats-gl needs #debug and DebugManager.load() to have run');
+        return new DebugStats(this._statsClass);
     }
 
     private _generateFrameStats(): DebugFrameStats {
@@ -83,28 +83,17 @@ class DebugManager {
         return this._panel;
     }
 
-    private _getThreePerfs(): DebugThreePerfs {
-        if (!this._threePerfs)
-            throw new Error('[DebugManager]: three-perf needs #debug and DebugManager.init() to have run');
-        return this._threePerfs;
+    private _getStats(): DebugStats {
+        if (!this._stats) throw new Error('[DebugManager]: stats-gl needs #debug and DebugManager.init() to have run');
+        return this._stats;
     }
 
     public addFolder(title: string): FolderApi {
         return this._getPanel().addFolder(title);
     }
 
-    public addThreePerf(renderer: WebGLRenderer, title: string): void {
-        this._getThreePerfs().add(renderer, title);
-    }
-
-    public beginPerf(renderer: WebGLRenderer): void {
-        if (!this._threePerfs) return;
-        this._threePerfs.begin(renderer);
-    }
-
-    public endPerf(renderer: WebGLRenderer): void {
-        if (!this._threePerfs) return;
-        this._threePerfs.end(renderer);
+    public addStats(renderer: WebGPURenderer, title: string): void {
+        this._getStats().add(renderer, title);
     }
 
     private readonly _onKeyDown = (e: KeyboardEvent): void => {
@@ -117,7 +106,7 @@ class DebugManager {
     private _toggleVisibility(): void {
         this._isDebugVisible = !this._isDebugVisible;
         this._getPanel().setIsHidden(!this._isDebugVisible);
-        this._getThreePerfs().setIsHidden(!this._isDebugVisible);
+        this._getStats().setIsHidden(!this._isDebugVisible);
         this.onToggleVisibility.execute();
     }
 

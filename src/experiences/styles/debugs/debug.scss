@@ -1,5 +1,9 @@
 @use '../abstracts/import.scss' as *;
 
+$statsPanelWidth: 90px;
+$statsPanelHeight: 48px;
+$statsPanelCount: 3;
+
 body {
     .debug-panel {
         position: fixed;
@@ -23,6 +27,11 @@ body {
 
     .debug-perf {
         border: 2px solid $blue;
+
+        > div {
+            width: $statsPanelWidth * $statsPanelCount;
+            height: $statsPanelHeight;
+        }
     }
 
     .debug-perf-title {

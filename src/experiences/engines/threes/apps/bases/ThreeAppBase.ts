@@ -1,12 +1,11 @@
 import type ThreeCameraControllerBase from '@/cameras/threes/bases/ThreeCameraControllerBase';
-import type ThreeEffectComposerBase from '@/composers/threes/bases/ThreeEffectComposerBase';
 import { CameraId } from '@/constants/CameraId';
 import type { ThreeViewId } from '@/constants/ViewId';
-import DebugManager from '@/managers/DebugManager';
 import DomResizeManager from '@/managers/doms/DomResizeManager';
 import LoaderManager from '@/managers/LoaderManager';
+import type ThreeRenderPipelineBase from '@/pipelines/threes/bases/ThreeRenderPipelineBase';
 import TickerManager from '@/managers/TickerManager';
-import type ThreeWebGLRendererBase from '@/renderers/threes/bases/ThreeWebGLRendererBase';
+import type ThreeWebGPURendererBase from '@/renderers/threes/bases/ThreeWebGPURendererBase';
 import type ThreeViewBase from '@/views/threes/bases/ThreeViewBase';
 import { Action } from '@benjos/cookware';
 import type { Scene } from 'three';
@@ -17,8 +16,8 @@ export default abstract class ThreeAppBase {
     declare protected _scene: Scene;
     protected readonly _cameraControllers = new Map<CameraId, ThreeCameraControllerBase>();
     declare protected _currentCameraController: ThreeCameraControllerBase;
-    declare protected _renderer: ThreeWebGLRendererBase;
-    protected _composer?: ThreeEffectComposerBase;
+    declare protected _renderer: ThreeWebGPURendererBase;
+    protected _renderPipeline?: ThreeRenderPipelineBase;
     protected _isPostProcessingActive = false;
     protected readonly _views = new Map<ThreeViewId, ThreeViewBase>();
     protected readonly _viewBuilder = new Map<ThreeViewId, new (scene: Scene) => ThreeViewBase>();
@@ -42,6 +41,7 @@ export default abstract class ThreeAppBase {
         this._currentCameraController.enable();
         this._renderer = this._generateRenderer();
         this._domElementContainer.appendChild(this._renderer.domElement);
+        void this._renderer.init();
         this._declareViews();
 
         this._onResize();
@@ -51,7 +51,7 @@ export default abstract class ThreeAppBase {
     protected abstract _getDomElementContainer(): HTMLElement;
     protected abstract _generateScene(): Scene;
     protected abstract _generateCameraController(): ThreeCameraControllerBase;
-    protected abstract _generateRenderer(): ThreeWebGLRendererBase;
+    protected abstract _generateRenderer(): ThreeWebGPURendererBase;
     protected abstract _declareViews(): void;
 
     protected _addCallbacks(): void {
@@ -67,8 +67,8 @@ export default abstract class ThreeAppBase {
         TickerManager.remove(this._update);
     }
 
-    protected _generateComposer(): ThreeEffectComposerBase {
-        throw new Error('[ThreeAppBase]: this app has no composer for post-processing');
+    protected _generateRenderPipeline(): ThreeRenderPipelineBase {
+        throw new Error('[ThreeAppBase]: this app has no render pipeline for post-processing');
     }
 
     protected _addCameraController(cameraController: ThreeCameraControllerBase): void {
@@ -127,7 +127,7 @@ export default abstract class ThreeAppBase {
     }
 
     public setIsPostProcessingActive(isActive: boolean): void {
-        if (isActive && !this._composer) this._composer = this._generateComposer();
+        if (isActive && !this._renderPipeline) this._renderPipeline = this._generateRenderPipeline();
         this._isPostProcessingActive = isActive;
     }
 
@@ -138,7 +138,7 @@ export default abstract class ThreeAppBase {
         this._currentCameraController = cameraController;
         this._currentCameraController.enable();
         this._renderer.setCamera(this._currentCameraController.camera);
-        if (this._composer) this._composer.setCamera(this._currentCameraController.camera);
+        if (this._renderPipeline) this._renderPipeline.setCamera(this._currentCameraController.camera);
         this._onResize();
         this.onCameraControllerChange.execute();
     }
@@ -154,7 +154,6 @@ export default abstract class ThreeAppBase {
         if (clientWidth === 0 || clientHeight === 0) return;
         this._currentCameraController.resize(clientWidth / clientHeight);
         this._renderer.resize(clientWidth, clientHeight);
-        if (this._composer) this._composer.resize();
         if (!this._isPaused) this._render(0);
     };
 
@@ -165,13 +164,12 @@ export default abstract class ThreeAppBase {
     };
 
     protected _render(dt: number): void {
-        DebugManager.beginPerf(this._renderer);
-        if (this._composer && this._isPostProcessingActive) {
-            this._composer.update(dt);
+        if (!this._renderer.initialized) return;
+        if (this._renderPipeline && this._isPostProcessingActive) {
+            this._renderPipeline.update(dt);
         } else {
             this._renderer.update(dt);
         }
-        DebugManager.endPerf(this._renderer);
     }
 
     public get domElementContainer(): HTMLElement {
@@ -182,12 +180,12 @@ export default abstract class ThreeAppBase {
         return this._scene;
     }
 
-    public get renderer(): ThreeWebGLRendererBase {
+    public get renderer(): ThreeWebGPURendererBase {
         return this._renderer;
     }
 
-    public get composer(): ThreeEffectComposerBase | undefined {
-        return this._composer;
+    public get renderPipeline(): ThreeRenderPipelineBase | undefined {
+        return this._renderPipeline;
     }
 
     public get isPostProcessingActive(): boolean {

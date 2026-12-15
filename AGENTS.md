@@ -1,6 +1,6 @@
 # Three.js experience project
 
-Generated from `@benjos/create-boilerplate` (template `three/experience/vanilla`). Three.js r187, TypeScript strict, Vite, SCSS, GSAP, Tweakpane and three-perf for debug.
+Generated from `@benjos/create-boilerplate` (template `three/experience/vanilla`). Three.js r187 with `WebGPURenderer` (it falls back to WebGL 2 by itself) and TSL, TypeScript strict, Vite, SCSS, GSAP, Tweakpane and stats-gl for debug.
 
 Before adding anything, read the recipes in `readme.md`: worlds, actors, behaviors, Blender objects, animations, assets, textures, clicking 3D objects, HTML views, layers, fonts, post-processing, layout, deploying. Follow them rather than inventing another way.
 
@@ -10,7 +10,7 @@ Reuse what exists before writing a helper: `@benjos/cookware` (`Action`, `Ticker
 
 - `main.ts` → `Experience` → `InitCommand.load()` then `InitCommand.init()` (utils, registries, models, managers, libs, shared assets, three shared assets, engines) → entry views.
 - **Engines**, one per technology: `HTMLEngine` (HTML views on layers), `ThreeEngine` (holds `LoaderThreeApp` and `MainThreeApp`).
-- **Apps** (`ThreeAppBase`): a scene, camera controllers, a renderer, an optional composer, and worlds switched behind the loader (`setCurrentView`).
+- **Apps** (`ThreeAppBase`): a scene, camera controllers, a renderer, an optional render pipeline for post-processing, and worlds switched behind the loader (`setCurrentView`).
 - **Worlds** (`ThreeViewBase`, `views/threes/worlds/`): generate their actors on first `init()`.
 - **Actors** (`ThreeActorBase`, `ThreeGltfActorBase`): what is in the scene; create, own and free their content, combine behaviors.
 - **Behaviors** (`ThreeBehaviorBase`): something an actor does, reusable by any actor (spin, play an animation, react to a click or a key…), on a target given by the actor; added in the actor's constructor with `_addBehavior()`.
@@ -38,7 +38,7 @@ These are not all enforced by ESLint; follow them.
 - **No logical assignment** (`??=`, `||=`, `&&=`): write `if (!x) x = y;`.
 - **Game controls** come from `AxisManager` (the Axis arcade machine) and `GyroDynamoManager` (the gyro-dynamo controller), never from `DomKeyboardManager` or `DomPointerManager`, which stay for debug shortcuts and emulation.
 - **DOM events** use spices (`DomEvent.CLICK`, `KeyboardCode.KEY_C`), never string literals. Debug-only code (Tweakpane titles, labels, ranges) may use literals.
-- **three**: never override a three.js method; use the template's helper instead (`_addPass()` in composers, never `addPass()`). Read an asset in the actors' generation, never in a view's constructor.
+- **three**: never override a three.js method; use the template's helper instead (`_generateOutputNode()` in render pipelines). Shaders are node materials written in TSL (`three/webgpu`, `three/tsl`), never GLSL, `ShaderMaterial` or `onBeforeCompile`: they must run on WebGPU and on its WebGL 2 fallback. Read an asset in the actors' generation, never in a view's constructor.
 - **HTML views**: markup in a `.html` file with a single `html-view` root, read with `?raw` and `DomUtils.CreateElement()`. Put data in the page with `textContent`, never `innerHTML`. A view lets clicks through; only interactive elements take them.
 - **SCSS** lives next to its view in `views/`, or in `styles/`, nowhere else. `@use` takes relative paths (the `@/` alias does not work in Sass).
 - **Failures** stop visibly with `throw new Error('[ClassName]: message')`; no retry or fallback.

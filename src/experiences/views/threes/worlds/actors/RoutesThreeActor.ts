@@ -95,44 +95,9 @@ export default class RoutesThreeActor extends ThreeActorBase {
         }
     }
 
-    private _writeBranch(section: number): void {
-        const start = LevelModel.getBranchStart(section);
-        const end = LevelModel.getBranchEnd(section);
-        LevelModel.getBranchAxisPoint(section, start, this._segmentStart);
-        for (let progress = start; progress < end; progress += RoutesThreeActor._SAMPLE_LENGTH) {
-            LevelModel.getBranchAxisPoint(
-                section,
-                Math.min(end, progress + RoutesThreeActor._SAMPLE_LENGTH),
-                this._segmentEnd
-            );
-            this._writeSegment(this._segmentStart, this._segmentEnd);
-        }
-    }
-
-    private _writeDeadEnd(section: number): void {
-        const start = LevelModel.getDeadEndStart(section);
-        const end = LevelModel.getDeadEndEnd(section);
-        LevelModel.getDeadEndAxisPoint(section, start, this._segmentStart);
-        for (let progress = start; progress < end; progress += RoutesThreeActor._SAMPLE_LENGTH) {
-            LevelModel.getDeadEndAxisPoint(
-                section,
-                Math.min(end, progress + RoutesThreeActor._SAMPLE_LENGTH),
-                this._segmentEnd
-            );
-            this._writeSegment(this._segmentStart, this._segmentEnd);
-        }
-        LevelModel.getExitStart(section, this._segmentStart);
-        LevelModel.getExitEnd(section, this._segmentEnd);
-        this._writeSegment(this._segmentStart, this._segmentEnd);
-    }
-
     private _updateRoutes(): void {
         this._vertexCount = 0;
         this._writePath();
-        for (let section = 0; section < LevelModel.sectionCount; section++) {
-            if (LevelModel.hasBranch(section)) this._writeBranch(section);
-            if (LevelModel.hasDeadEnd(section)) this._writeDeadEnd(section);
-        }
         this._geometry.setDrawRange(0, this._vertexCount);
         this._positions.needsUpdate = true;
         this._isDirty = false;

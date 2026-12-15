@@ -1,0 +1,77 @@
+# Game context: Le Dernier Passage
+
+What the game is, for anyone (human or Claude) working on it. How the code is built is in `AGENTS.md` and `readme.md`; this file is about the game. Status as of 15 December 2026.
+
+## Pitch
+
+A two-player cooperative horror navigation game for the Gobelins **Axis arcade machine**, made during the 2026 game jam.
+
+Rog and Axo, the two keepers of the Poiskaye lighthouse, get an emergency call from the coast guard: a violent storm is coming and the lighthouse's lights have failed. They must sail through the first waves of the storm in the dark, reach the lighthouse, repair its lights and keep ships from running aground.
+
+- **Win:** reach the lighthouse before the timer runs out, then repair it.
+- **Lose:** the hull takes too many hits (rocks, monsters), or the storm timer runs out.
+- **Audience:** people who like arcade games, demanding challenges and some story.
+- **Length:** about five minutes of sailing (a 1500 m route to the lighthouse). Each run draws its own map; an endless mode with scores may come later.
+
+## The two roles
+
+|          | Player 1: pilot                                                                                                             | Player 2: scout                                                                                       |
+| -------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Device   | Axis arcade machine (two joysticks and buttons)                                                                             | Gyro-dynamo controller made by the M1 students (gyroscope + crank)                                    |
+| Job      | Steer the boat between obstacles, use the horn and cut the light                                                            | Aim the boat's searchlight to reveal obstacles and drive monsters away, keep the lamp charged         |
+| Controls | Joystick 1 up / down: speed up, slow down. Joystick 2 left / right: steer. Button A: horn (sonar). Button X: cut the light. | Tilt the controller to aim the beam, near or far (gyroscope); turn the crank to recharge; recalibrate |
+
+The boat always moves forward at a gentle speed; there is no auto-scroll, the boat itself advances. Keyboard, mouse and USB gamepad play the same controls, so the game can be exported to the web.
+
+## Core mechanics
+
+- **Searchlight:** the sea is dark and misty; only what the beam lights is visible. The lamp sits low on the deck and casts a round spot: wide and short when aimed near, narrow and long when aimed far. It behaves like a horror-game flashlight: hot core, soft edges, hand-held sway (stronger while cranking and in the storm), flicker and short dropouts when the charge is low.
+- **Charge:** the lamp drains as it is used, faster when aimed far. When it is low it flickers, then goes out. Turning the crank recharges it.
+- **Overload:** cranking too hard fills an overload gauge; at the limit the lamp cuts out until the scout recalibrates the controller, about 3 s in the dark. The HUD names the control of the device in use (controller button, gamepad right-stick click, keyboard T).
+- **Horn (pilot, button A):** a sonar wave that outlines the rocks (and later the monsters) within 160 m for about 4 s, through the fog and the dark. Long cooldown (30 s), shown on the HUD.
+- **Light cut (pilot, button X):** empties the battery at once, to cross the kraken's waters in the dark; cranking brings the light back.
+- **Hull:** collisions and monster attacks wear the hull down. The boat model has 3 versions, more and more damaged.
+- **Storm:** it grows toward the lighthouse: bigger swell, gusts that drift the boat sideways, waves that turn its heading, a wilder lamp. The wind circles the lighthouse, like the typhoon to come.
+- **Storm timer:** time limit before the storm catches the boat and it sinks.
+- **Bonuses (secondary):** pick-ups that repair the boat or the lamp.
+- **Lightning:** thunder sometimes lights up the sea for a moment.
+- **Lighthouse:** its red emergency light stays on, with red beams sweeping the sky; the tower itself is lost in the mist and only shows near the end. There is no HUD marker: the light is the guide.
+- **Ending:** at the lighthouse both players repair it together in a quick-time event: the pilot mashes a button while the scout cranks fast. Then the light comes back over the sea.
+
+## Zones (decided 15 December)
+
+The sea is neutral (few rocks), scattered with round zone patches of various sizes that players cross or sail around. A run crosses about four of them on its route, drawn at random each run with repeats possible; more fill the rest of the map for players who stray. Intensity rises through the storm, which grows toward the lighthouse, and the final kraken ring. Any monster hit costs 1 hull point.
+
+| Zone        | What happens                                                                                                                                                                                                                                                                                   | Countered by light?                               |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Neutral     | Fewer rocks.                                                                                                                                                                                                                                                                                   | No                                                |
+| Rocks       | Dense reefs: clusters and ridges of rocks of all sizes, with a free channel along the route.                                                                                                                                                                                                   | No: light only reveals them, the pilot must dodge |
+| Fog         | Much thicker mist; the beam sees about 8 m and reaches 25 m at most, so rocks hide in it and running out of charge is deadly.                                                                                                                                                                  | Partly: the beam is the only way to see           |
+| Typhoon     | Whirlpools that pull toward their centre and sink the boat at once; tornadoes that roam and throw the boat aside (1 hull point). Escaped with heading and speed.                                                                                                                               | No                                                |
+| Ghost ships | Ships that charge at the boat; held in the beam, they dissolve. Their own zone, and rare roamers elsewhere.                                                                                                                                                                                    | Yes                                               |
+| Kraken      | The final ring around the lighthouse. One kraken surfaces a tentacle at various spots; tentacles are drawn to light, so the ring is crossed in the dark; a glowing lure shows where each one is. A grab costs 1 hull point, then the tentacle sinks. A small safe circle holds the lighthouse. | No: light draws it, the light cut is the answer   |
+
+## Jury feedback after week one
+
+- Work on level and pacing for horror: increase intensity progressively.
+- One very scary Kraken rather than many.
+- Use the light going off as a mechanic (obstacles or monsters attracted by light).
+- Use every feature of the controller and its gyroscope.
+- Turn the calibration bug into a feature.
+- Make the lamp flicker when overcharged.
+- Music and sound are very important.
+
+## Art and presentation
+
+- Third-person camera behind the boat.
+- Dark, foggy night at sea; grey palette, the lighthouse is the red accent. The image is black and white except for red, with film grain, a vignette and an exposure that adapts like an eye to the lamp.
+- The lamp lights the mist it crosses; mist drifts in the lighthouse's glow and veils tall rocks.
+- Intro and outro cutscenes (being drawn).
+- Sound bank and music in progress; sound is a priority.
+
+## Where things stand
+
+- The jam prototype (separate repo, `gamejam-prototype`) validated the duo; this repo is the real game, rebuilt in the boilerplate's architecture.
+- Built: sailing, rocks as reefs, the hull, the lamp (charge, overload and recalibration, flashlight look), the storm, the zone layout with the neutral, rocks and fog zones, the horn and the light cut, the HUD, the menu, the look (fog, mist, lighthouse, post-processing). In `#debug`, `forcedZone` (Zone Model) turns the whole sea into one zone for testing.
+- To do: the typhoon, ghost and kraken monsters, the storm timer, the final repair, lightning, bonuses, the damaged boat models, tutorial, intro and outro, sound and music.
+- Roadmap: GitHub project [specs-gamejam-gobelins-2026](https://github.com/users/ZeToMane/projects/3). Epics are issues labelled `epic` (E0 foundations → E7 climax); open team questions are issues labelled `decision`.

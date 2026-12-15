@@ -1,3 +1,5 @@
+import AngleUtils from '@/utils/AngleUtils';
+import { Action } from '@benjos/cookware';
 import { MathUtils } from 'three';
 import type { FolderApi } from 'tweakpane';
 
@@ -44,6 +46,7 @@ class BoatModel {
     private _velocityX = 0;
     private _velocityZ = 0;
     private _angularVelocity = 0;
+    public readonly onReset = new Action();
 
     public reset(x: number, z: number, heading: number): void {
         this._x = x;
@@ -54,6 +57,7 @@ class BoatModel {
         this._velocityZ = 0;
         this._angularVelocity = 0;
         this._updateHitbox();
+        this.onReset.execute();
     }
 
     public bounce(normalX: number, normalZ: number, depth: number, restitution: number): void {
@@ -68,12 +72,12 @@ class BoatModel {
     }
 
     public clampHeading(centerHeading: number, maxAngle: number): void {
-        const relativeHeading =
-            MathUtils.euclideanModulo(this._heading - centerHeading + Math.PI, Math.PI * 2) - Math.PI;
+        const relativeHeading = AngleUtils.Wrap(this._heading - centerHeading);
         const clampedHeading = MathUtils.clamp(relativeHeading, -maxAngle, maxAngle);
         if (clampedHeading === relativeHeading) return;
         this._heading += clampedHeading - relativeHeading;
-        this._angularVelocity = 0;
+        const isTurningOutward = this._angularVelocity * Math.sign(relativeHeading) > 0;
+        if (isTurningOutward) this._angularVelocity = 0;
         this._updateHitbox();
     }
 
@@ -81,6 +85,13 @@ class BoatModel {
         this._speed *= keptRatio;
         this._velocityX *= keptRatio;
         this._velocityZ *= keptRatio;
+    }
+
+    public drift(velocityX: number, velocityZ: number, angularVelocity: number, dt: number): void {
+        this._x += velocityX * dt;
+        this._z += velocityZ * dt;
+        this._heading += angularVelocity * dt;
+        this._updateHitbox();
     }
 
     private _updateSpeed(dt: number, throttle: number): void {

@@ -1,8 +1,12 @@
 import { HTMLLayerId } from '@/constants/HTMLLayerId';
 import { ViewId, type HTMLViewId } from '@/constants/ViewId';
 import type HTMLViewBase from '@/views/htmls/bases/HTMLViewBase';
-import LoaderHTMLView from '@/views/htmls/loaders/LoaderHTMLView';
+import GameOverHTMLView from '@/views/htmls/games/GameOverHTMLView';
+import HudHTMLView from '@/views/htmls/games/HudHTMLView';
+import MenuHTMLView from '@/views/htmls/games/MenuHTMLView';
+import RepairHTMLView from '@/views/htmls/games/RepairHTMLView';
 import InputsHTMLView from '@/views/htmls/inputs/InputsHTMLView';
+import LoaderHTMLView from '@/views/htmls/loaders/LoaderHTMLView';
 import { DomUtils } from '@benjos/cookware';
 
 class HTMLEngine {
@@ -22,6 +26,10 @@ class HTMLEngine {
     private _declareViews(): void {
         this._viewBuilder.set(ViewId.HTML_LOADER, LoaderHTMLView);
         this._viewBuilder.set(ViewId.HTML_INPUTS, InputsHTMLView);
+        this._viewBuilder.set(ViewId.HTML_MENU, MenuHTMLView);
+        this._viewBuilder.set(ViewId.HTML_HUD, HudHTMLView);
+        this._viewBuilder.set(ViewId.HTML_REPAIR, RepairHTMLView);
+        this._viewBuilder.set(ViewId.HTML_GAME_OVER, GameOverHTMLView);
     }
 
     private _generateView(viewId: HTMLViewId): HTMLViewBase {

@@ -1,0 +1,90 @@
+@use '../../../styles/abstracts/import.scss' as *;
+
+$menuBackdrop: radial-gradient(ellipse at center, rgba(5, 5, 5, 0.55) 0%, rgba(5, 5, 5, 0.9) 100%);
+
+body {
+    > #app,
+    > #root {
+        .menu {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1.5rem;
+            background: $menuBackdrop;
+            color: $hudInk;
+            font-family: $hudMonoFontFamily;
+            text-align: center;
+            user-select: none;
+
+            .menu-kicker {
+                margin: 0;
+                color: $hudDim;
+                font-family: $hudSerifFontFamily;
+                font-size: 1.25rem;
+                font-style: italic;
+                letter-spacing: 0.12em;
+            }
+
+            .menu-logo {
+                width: min(36rem, 70vw);
+                height: auto;
+            }
+
+            .menu-roles {
+                display: flex;
+                gap: 3rem;
+            }
+
+            .menu-role {
+                display: flex;
+                flex-direction: column;
+                gap: 0.5rem;
+            }
+
+            .menu-role-name {
+                margin: 0;
+                color: $hudDim;
+                font-size: 0.7rem;
+                font-weight: normal;
+                letter-spacing: 0.3em;
+                text-transform: uppercase;
+            }
+
+            .menu-key {
+                display: flex;
+                gap: 0.75rem;
+                margin: 0;
+                font-size: 0.85rem;
+            }
+
+            .menu-key-name {
+                color: $hudInk;
+            }
+
+            .menu-key-action {
+                color: $hudDim;
+            }
+
+            .menu-goal {
+                margin: 0;
+                font-family: $hudSerifFontFamily;
+                font-size: 1.15rem;
+                font-style: italic;
+            }
+
+            .menu-start {
+                margin: 0;
+                font-size: 0.9rem;
+                letter-spacing: 0.2em;
+                animation: menu-start-pulse 1.6s ease-in-out infinite alternate;
+            }
+        }
+    }
+}
+
+@keyframes menu-start-pulse {
+    to {
+        opacity: 0.35;
+    }
+}

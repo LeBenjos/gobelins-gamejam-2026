@@ -4,7 +4,7 @@
         "module": "ESNext",
         "moduleResolution": "bundler",
         "lib": ["DOM", "DOM.Iterable", "ES2022"],
-        "types": ["vite/client", "vite-plugin-glsl/ext", "w3c-web-serial"],
+        "types": ["vite/client", "w3c-web-serial"],
         "paths": {
             "@/*": ["./src/experiences/*"]
         },

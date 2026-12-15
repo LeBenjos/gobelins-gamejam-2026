@@ -2,7 +2,7 @@ import LoaderThreeCameraController from '@/cameras/threes/LoaderThreeCameraContr
 import { ViewId } from '@/constants/ViewId';
 import DebugManager from '@/managers/DebugManager';
 import LoaderManager from '@/managers/LoaderManager';
-import LoaderThreeWebGLRenderer from '@/renderers/threes/LoaderThreeWebGLRenderer';
+import LoaderThreeWebGPURenderer from '@/renderers/threes/LoaderThreeWebGPURenderer';
 import LoaderThreeView from '@/views/threes/loaders/LoaderThreeView';
 import { DomUtils } from '@benjos/cookware';
 import { Scene } from 'three';
@@ -46,8 +46,8 @@ class LoaderThreeApp extends ThreeAppBase {
         return new LoaderThreeCameraController();
     }
 
-    protected override _generateRenderer(): LoaderThreeWebGLRenderer {
-        return new LoaderThreeWebGLRenderer(this._scene, this._currentCameraController.camera, { depth: false });
+    protected override _generateRenderer(): LoaderThreeWebGPURenderer {
+        return new LoaderThreeWebGPURenderer(this._scene, this._currentCameraController.camera, { depth: false });
     }
 
     protected override _declareViews(): void {
@@ -55,7 +55,7 @@ class LoaderThreeApp extends ThreeAppBase {
     }
 
     private _setupDebug(): void {
-        DebugManager.addThreePerf(this._renderer, LoaderThreeApp._DEBUG_TITLE);
+        DebugManager.addStats(this._renderer, LoaderThreeApp._DEBUG_TITLE);
         const debugFolder = this._generateDebugFolder();
         this._renderer.setupDebug(debugFolder);
         this._viewsDebugFolder = debugFolder;
