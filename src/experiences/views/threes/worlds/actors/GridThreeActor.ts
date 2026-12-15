@@ -1,5 +1,6 @@
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import { GridHelper } from 'three';
+import type { FolderApi } from 'tweakpane';
 
 export default class GridThreeActor extends ThreeActorBase {
     private static readonly _SIZE: number = 2000;
@@ -12,6 +13,7 @@ export default class GridThreeActor extends ThreeActorBase {
     constructor() {
         super();
         this._grid = this._generateGrid();
+        this.visible = false;
     }
 
     private _generateGrid(): GridHelper {
@@ -28,5 +30,11 @@ export default class GridThreeActor extends ThreeActorBase {
     public override dispose(): void {
         this._grid.dispose();
         super.dispose();
+    }
+
+    public override setupDebug(folder: FolderApi): void {
+        const gridFolder = folder.addFolder({ title: 'Grid', expanded: false });
+        super.setupDebug(gridFolder);
+        gridFolder.addBinding(this, 'visible');
     }
 }

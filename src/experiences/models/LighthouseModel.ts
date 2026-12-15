@@ -9,6 +9,7 @@ interface LighthouseParams {
 class LighthouseModel {
     private static readonly _X: number = 0;
     private static readonly _Z: number = 0;
+    private static readonly _LIGHT_HEIGHT: number = 25;
     private static readonly _DEFAULT_PARAMS: LighthouseParams = {
         hitboxRadius: 4.6,
     };
@@ -48,6 +49,10 @@ class LighthouseModel {
 
     public get z(): number {
         return LighthouseModel._Z;
+    }
+
+    public get lightHeight(): number {
+        return LighthouseModel._LIGHT_HEIGHT;
     }
 
     public get hitboxRadius(): number {

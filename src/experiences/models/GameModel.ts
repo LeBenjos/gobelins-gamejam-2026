@@ -5,7 +5,11 @@ import { Action } from '@benjos/cookware';
 import type { FolderApi } from 'tweakpane';
 
 class GameModel {
-    private static readonly _SEQUENCE: readonly [GameState, ...GameState[]] = [GameState.SAILING, GameState.REPAIR];
+    private static readonly _SEQUENCE: readonly [GameState, ...GameState[]] = [
+        GameState.MENU,
+        GameState.SAILING,
+        GameState.REPAIR,
+    ];
 
     private _state: GameState = GameModel._SEQUENCE[0];
     private _stateTime = 0;

@@ -1,6 +1,10 @@
-import { ViewId } from '@/constants/ViewId';
+import { GameState } from '@/constants/GameState';
+import { ViewId, type HTMLViewId } from '@/constants/ViewId';
+import HTMLEngine from '@/engines/htmls/HTMLEngine';
 import DebugManager from '@/managers/DebugManager';
 import GameManager from '@/managers/GameManager';
+import GameModel from '@/models/GameModel';
+import Waves from '@/tools/Waves';
 import type ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import ThreeViewBase from '@/views/threes/bases/ThreeViewBase';
 import type { Scene } from 'three';
@@ -9,10 +13,23 @@ import BoatThreeActor from './actors/BoatThreeActor';
 import GridThreeActor from './actors/GridThreeActor';
 import HitboxesThreeActor from './actors/HitboxesThreeActor';
 import LighthouseThreeActor from './actors/LighthouseThreeActor';
+import MistVeilsThreeActor from './actors/MistVeilsThreeActor';
 import RocksThreeActor from './actors/RocksThreeActor';
 import RoutesThreeActor from './actors/RoutesThreeActor';
+import SkyThreeActor from './actors/SkyThreeActor';
+import WaterThreeActor from './actors/WaterThreeActor';
+import ZonesThreeActor from './actors/ZonesThreeActor';
 
 export default class GameThreeView extends ThreeViewBase {
+    private static readonly _STATE_HTML_VIEW_IDS: ReadonlyMap<GameState, HTMLViewId> = new Map<GameState, HTMLViewId>([
+        [GameState.MENU, ViewId.HTML_MENU],
+        [GameState.SAILING, ViewId.HTML_HUD],
+        [GameState.REPAIR, ViewId.HTML_REPAIR],
+        [GameState.GAME_OVER, ViewId.HTML_GAME_OVER],
+    ]);
+
+    private _shownHTMLViewId: HTMLViewId | null = null;
+
     constructor(scene: Scene) {
         super(ViewId.THREE_GAME, scene);
     }
@@ -21,22 +38,54 @@ export default class GameThreeView extends ThreeViewBase {
         this.reset();
         super.init();
         GameManager.start();
+        this._addCallbacks();
+        this._showStateHTMLView(GameModel.state);
     }
 
     public override reset(): void {
         super.reset();
         GameManager.stop();
+        this._removeCallbacks();
+        if (this._shownHTMLViewId) void HTMLEngine.hide(this._shownHTMLViewId);
+        this._shownHTMLViewId = null;
+    }
+
+    private _addCallbacks(): void {
+        this._removeCallbacks();
+        GameModel.onStateChange.add(this._onGameStateChange);
+    }
+
+    private _removeCallbacks(): void {
+        GameModel.onStateChange.remove(this._onGameStateChange);
+    }
+
+    private readonly _onGameStateChange = (state: GameState): void => {
+        this._showStateHTMLView(state);
+    };
+
+    private _showStateHTMLView(state: GameState): void {
+        const htmlViewId = GameThreeView._STATE_HTML_VIEW_IDS.get(state);
+        if (!htmlViewId) throw new Error(`[GameThreeView]: no HTML view for the state '${state}'`);
+        this._shownHTMLViewId = htmlViewId;
+        void HTMLEngine.show(htmlViewId);
     }
 
     protected override _generateActors(): ThreeActorBase[] {
+        const waves = new Waves();
+        const atmosphere = new AtmosphereThreeActor(this._scene);
+        const boat = new BoatThreeActor(waves, atmosphere.lampBeam);
         const actors: ThreeActorBase[] = [
-            new AtmosphereThreeActor(),
-            new GridThreeActor(),
-            new LighthouseThreeActor(),
-            new RocksThreeActor(),
-            new BoatThreeActor(),
+            atmosphere,
+            new SkyThreeActor(atmosphere.noisyFog),
+            new WaterThreeActor(waves),
+            new MistVeilsThreeActor(atmosphere.noisyFog, atmosphere.lampBeam, boat.lampShadow),
+            new LighthouseThreeActor(atmosphere.noisyFog),
+            new RocksThreeActor(atmosphere.horn, atmosphere.noisyFog),
+            boat,
         ];
-        if (DebugManager.isActive) actors.push(new HitboxesThreeActor(), new RoutesThreeActor());
+        if (DebugManager.isActive) {
+            actors.push(new GridThreeActor(), new HitboxesThreeActor(), new RoutesThreeActor(), new ZonesThreeActor());
+        }
         for (const actor of actors) this.add(actor);
         return actors;
     }

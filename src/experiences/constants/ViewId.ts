@@ -7,6 +7,10 @@ const ThreeViewId = {
 const HTMLViewId = {
     HTML_LOADER: 'HTML_LOADER',
     HTML_INPUTS: 'HTML_INPUTS',
+    HTML_MENU: 'HTML_MENU',
+    HTML_HUD: 'HTML_HUD',
+    HTML_REPAIR: 'HTML_REPAIR',
+    HTML_GAME_OVER: 'HTML_GAME_OVER',
 } as const;
 
 export const ViewId = {

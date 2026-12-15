@@ -94,8 +94,8 @@ export default class HitboxesThreeActor extends ThreeActorBase {
     private _writeLampEdge(angle: number): void {
         this._writeVertex(LampModel.pivotX, LampModel.pivotZ);
         this._writeVertex(
-            LampModel.pivotX + Math.sin(angle) * LampModel.range,
-            LampModel.pivotZ + Math.cos(angle) * LampModel.range
+            LampModel.pivotX + Math.sin(angle) * LampModel.reach,
+            LampModel.pivotZ + Math.cos(angle) * LampModel.reach
         );
     }
 
