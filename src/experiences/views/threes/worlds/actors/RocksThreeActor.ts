@@ -1,8 +1,21 @@
 import RocksModel from '@/models/RocksModel';
 import type HornThreeShader from '@/shaders/threes/HornThreeShader';
+import type NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import { BoxGeometry, InstancedMesh, Object3D, type MeshStandardMaterialParameters } from 'three';
-import { color, max, output, positionWorld, smoothstep, uv, vec4 } from 'three/tsl';
+import {
+    color,
+    float,
+    interleavedGradientNoise,
+    max,
+    output,
+    positionWorld,
+    screenCoordinate,
+    smoothstep,
+    step,
+    uv,
+    vec4,
+} from 'three/tsl';
 import { MeshStandardNodeMaterial } from 'three/webgpu';
 
 export default class RocksThreeActor extends ThreeActorBase {
@@ -16,17 +29,20 @@ export default class RocksThreeActor extends ThreeActorBase {
     private static readonly _REVEAL_INTENSITY: number = 0.6;
     private static readonly _REVEAL_EDGE_START: number = 0.9;
     private static readonly _UV_CENTER: number = 0.5;
+    private static readonly _REVEALED_THRESHOLD: number = 0.001;
 
     private readonly _horn: HornThreeShader;
+    private readonly _noisyFog: NoisyFogThreeShader;
     private readonly _geometry: BoxGeometry;
     private readonly _material: MeshStandardNodeMaterial;
     private readonly _mesh: InstancedMesh;
     private readonly _instance = new Object3D();
     private _isDirty = true;
 
-    constructor(horn: HornThreeShader) {
+    constructor(horn: HornThreeShader, noisyFog: NoisyFogThreeShader) {
         super();
         this._horn = horn;
+        this._noisyFog = noisyFog;
         this._geometry = this._generateGeometry();
         this._material = this._generateMaterial();
         this._mesh = this._generateMesh();
@@ -42,10 +58,14 @@ export default class RocksThreeActor extends ThreeActorBase {
         const material = new MeshStandardNodeMaterial(RocksThreeActor._DEFAULT_MATERIAL_OPTIONS);
         const faceUv = uv().sub(RocksThreeActor._UV_CENTER).abs().mul(2);
         const edge = smoothstep(RocksThreeActor._REVEAL_EDGE_START, 1, max(faceUv.x, faceUv.y));
+        const revealStrength = this._horn.getRevealNode(positionWorld).min(1);
         const reveal = color(RocksThreeActor._REVEAL_COLOR)
-            .mul(this._horn.getRevealNode(positionWorld).min(1))
+            .mul(revealStrength)
             .mul(edge)
             .mul(RocksThreeActor._REVEAL_INTENSITY);
+        const isRevealed = step(RocksThreeActor._REVEALED_THRESHOLD, revealStrength);
+        material.opacityNode = float(1).sub(this._noisyFog.getLostInFogNode().mul(float(1).sub(isRevealed)));
+        material.alphaTestNode = interleavedGradientNoise(screenCoordinate.xy);
         material.outputNode = output.add(vec4(reveal, 0));
         return material;
     }

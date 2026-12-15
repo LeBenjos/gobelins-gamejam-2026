@@ -30,6 +30,7 @@ interface RockShapeParams {
     needleChance: number;
     needleFactor: number;
     minHeight: number;
+    maxHeight: number;
     maxTilt: number;
 }
 
@@ -95,6 +96,7 @@ class LevelModel {
             needleChance: 0.08,
             needleFactor: 2.4,
             minHeight: 1.2,
+            maxHeight: 7,
             maxTilt: 12,
         },
     };
@@ -251,14 +253,15 @@ class LevelModel {
     }
 
     private _pushReefRock(count: number, x: number, z: number, size: number): number {
-        const { minHeightRatio, maxHeightRatio, needleChance, needleFactor, minHeight, maxTilt } = this._params.shape;
+        const { minHeightRatio, maxHeightRatio, needleChance, needleFactor, minHeight, maxHeight, maxTilt } =
+            this._params.shape;
         const isNeedle = this._reefRng.next() < needleChance;
         const heightRatio = this._reefRng.range(minHeightRatio, maxHeightRatio) * (isNeedle ? needleFactor : 1);
         const tilt = maxTilt * MathUtils.DEG2RAD;
         this._cellRockXs[count] = x;
         this._cellRockZs[count] = z;
         this._cellRockSizes[count] = size;
-        this._cellRockHeights[count] = Math.max(minHeight, size * heightRatio);
+        this._cellRockHeights[count] = MathUtils.clamp(size * heightRatio, minHeight, maxHeight);
         this._cellRockRotations[count] = this._reefRng.range(0, Math.PI / 2);
         this._cellRockTiltXs[count] = this._reefRng.range(-tilt, tilt);
         this._cellRockTiltZs[count] = this._reefRng.range(-tilt, tilt);
@@ -429,6 +432,7 @@ class LevelModel {
         shapeFolder.addBinding(shape, 'needleChance', { min: 0, max: 1, step: 0.01 });
         shapeFolder.addBinding(shape, 'needleFactor', { min: 1, max: 5, step: 0.1 });
         shapeFolder.addBinding(shape, 'minHeight', { min: 0, max: 2, step: 0.05 });
+        shapeFolder.addBinding(shape, 'maxHeight', { min: 1, max: 30, step: 0.5 });
         shapeFolder.addBinding(shape, 'maxTilt', { min: 0, max: 45, step: 1 });
     }
 
