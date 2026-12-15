@@ -31,7 +31,7 @@ The boat always moves forward at a gentle speed; there is no auto-scroll, the bo
 - **Horn (pilot, button A):** a sonar wave that outlines the rocks (and later the monsters) within 160 m for about 4 s, through the fog and the dark. Long cooldown (30 s), shown on the HUD.
 - **Light cut (pilot, button X):** empties the battery at once, to cross the kraken's waters in the dark; cranking brings the light back.
 - **Hull:** collisions and monster attacks wear the hull down. The boat model has 3 versions, more and more damaged.
-- **Storm:** it grows toward the lighthouse: bigger swell, gusts that drift the boat sideways, waves that turn its heading, a wilder lamp. The wind circles the lighthouse, like the typhoon to come.
+- **Storm:** it grows toward the lighthouse: bigger swell, gusts that drift the boat sideways, waves that turn its heading, a wilder lamp. The wind circles the lighthouse, like the typhoon to come. In the safe circle around the lighthouse (the rock-free 50 m) it dies down to the calm of the start.
 - **Storm timer:** time limit before the storm catches the boat and it sinks.
 - **Bonuses (secondary):** pick-ups that repair the boat or the lamp.
 - **Lightning:** thunder sometimes lights up the sea for a moment.
