@@ -463,7 +463,7 @@ One USB or Bluetooth gamepad plugged into the development computer stands in for
 
 Press one of its buttons once so the browser detects it.
 
-On the machine, the exit overlay (Home) and the machine's sleep pause `TickerManager`; canceling and waking up resume it. Off the machine the exit overlay is disabled: `Escape` (which `axis-api` treats as Home) neither shows it nor pauses the game. The check runs when Home is pressed, since the launcher may hand over its IPC after the page has started.
+On the machine, the exit overlay (Home) and the machine's sleep pause `TickerManager`; canceling and waking up resume it. While `AxisManager` holds that pause, the buttons are not passed on to the game, nor is the X press that cancels the overlay. Off the machine the exit overlay is disabled: `Escape` (which `axis-api` treats as Home) neither shows it nor pauses the game. The check runs when Home is pressed, since the launcher may hand over its IPC after the page has started.
 
 #### External controller (gyro-dynamo)
 

@@ -96,6 +96,7 @@ class AxisManager {
 
     private readonly _downButtons = new Set<AxisButton>();
     private _hasPausedTicker = false;
+    private _isIgnoringNextButtonDown = false;
     declare private _gamepadEmulator: AxisGamepadEmulator;
     public readonly onButtonDown = new Action<[AxisButtonKey, AxisGamepadId]>();
     public readonly onButtonUp = new Action<[AxisButtonKey, AxisGamepadId]>();
@@ -115,7 +116,7 @@ class AxisManager {
         Axis.addEventListener(AxisEvent.BUTTON_UP, this._onButtonUp);
         Axis.addEventListener(AxisEvent.JOYSTICK_QUICK_MOVE, this._onJoystickQuickMove);
         Axis.addEventListener(AxisEvent.EXIT_ATTEMPTED, this._onExitAttempted);
-        Axis.addEventListener(AxisEvent.EXIT_CANCELED, this._onResumeRequest);
+        Axis.addEventListener(AxisEvent.EXIT_CANCELED, this._onExitCanceled);
         Axis.addEventListener(AxisEvent.SLEEP, this._onPauseRequest);
         Axis.addEventListener(AxisEvent.AWAKE, this._onResumeRequest);
     }
@@ -128,7 +129,7 @@ class AxisManager {
         Axis.removeEventListener(AxisEvent.BUTTON_UP, this._onButtonUp);
         Axis.removeEventListener(AxisEvent.JOYSTICK_QUICK_MOVE, this._onJoystickQuickMove);
         Axis.removeEventListener(AxisEvent.EXIT_ATTEMPTED, this._onExitAttempted);
-        Axis.removeEventListener(AxisEvent.EXIT_CANCELED, this._onResumeRequest);
+        Axis.removeEventListener(AxisEvent.EXIT_CANCELED, this._onExitCanceled);
         Axis.removeEventListener(AxisEvent.SLEEP, this._onPauseRequest);
         Axis.removeEventListener(AxisEvent.AWAKE, this._onResumeRequest);
     }
@@ -162,12 +163,16 @@ class AxisManager {
     }
 
     private readonly _onButtonDown = (e: AxisButtonEvent): void => {
+        if (this._hasPausedTicker || this._isIgnoringNextButtonDown) {
+            this._isIgnoringNextButtonDown = false;
+            return;
+        }
         this._downButtons.add(e.instance);
         this.onButtonDown.execute(e.key, e.id);
     };
 
     private readonly _onButtonUp = (e: AxisButtonEvent): void => {
-        this._downButtons.delete(e.instance);
+        if (!this._downButtons.delete(e.instance)) return;
         this.onButtonUp.execute(e.key, e.id);
     };
 
@@ -183,6 +188,11 @@ class AxisManager {
         );
         exitOverlay.style.display = this.isOnMachine ? '' : 'none';
         if (this.isOnMachine) this._onPauseRequest();
+    };
+
+    private readonly _onExitCanceled = (): void => {
+        this._isIgnoringNextButtonDown = this._hasPausedTicker;
+        this._onResumeRequest();
     };
 
     private readonly _onPauseRequest = (): void => {
