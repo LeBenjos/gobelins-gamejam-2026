@@ -14,6 +14,7 @@ import GridThreeActor from './actors/GridThreeActor';
 import HitboxesThreeActor from './actors/HitboxesThreeActor';
 import LighthouseThreeActor from './actors/LighthouseThreeActor';
 import MistVeilsThreeActor from './actors/MistVeilsThreeActor';
+import RockFoamThreeActor from './actors/RockFoamThreeActor';
 import RocksThreeActor from './actors/RocksThreeActor';
 import RoutesThreeActor from './actors/RoutesThreeActor';
 import SkyThreeActor from './actors/SkyThreeActor';
@@ -73,6 +74,7 @@ export default class GameThreeView extends ThreeViewBase {
     protected override _generateActors(): ThreeActorBase[] {
         const waves = new Waves();
         const atmosphere = new AtmosphereThreeActor(this._scene);
+        const rocks = new RocksThreeActor(atmosphere.horn, atmosphere.noisyFog, atmosphere.lantern);
         const boat = new BoatThreeActor(waves, atmosphere.lampBeam, atmosphere.lantern);
         const actors: ThreeActorBase[] = [
             atmosphere,
@@ -80,7 +82,8 @@ export default class GameThreeView extends ThreeViewBase {
             new WaterThreeActor(waves, atmosphere.lantern, atmosphere.lampBeam),
             new MistVeilsThreeActor(atmosphere.noisyFog, atmosphere.lampBeam, boat.lampShadow),
             new LighthouseThreeActor(atmosphere.noisyFog),
-            new RocksThreeActor(atmosphere.horn, atmosphere.noisyFog, atmosphere.lantern),
+            rocks,
+            new RockFoamThreeActor(waves, atmosphere.noisyFog, atmosphere.lampBeam, atmosphere.lantern, rocks),
             boat,
         ];
         if (DebugManager.isActive) {

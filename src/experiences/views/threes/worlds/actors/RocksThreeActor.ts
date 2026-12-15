@@ -3,7 +3,7 @@ import type HornThreeShader from '@/shaders/threes/HornThreeShader';
 import type LanternThreeShader from '@/shaders/threes/LanternThreeShader';
 import type NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
-import { BoxGeometry, InstancedMesh, Object3D, type MeshStandardMaterialParameters } from 'three';
+import { BoxGeometry, InstancedMesh, Object3D, type Matrix4, type MeshStandardMaterialParameters } from 'three';
 import {
     color,
     diffuseColor,
@@ -132,6 +132,10 @@ export default class RocksThreeActor extends ThreeActorBase {
     public override update(dt: number): void {
         super.update(dt);
         if (this._isDirty) this._updateInstances();
+    }
+
+    public getRockMatrix(index: number, target: Matrix4): void {
+        this._mesh.getMatrixAt(index, target);
     }
 
     public override dispose(): void {

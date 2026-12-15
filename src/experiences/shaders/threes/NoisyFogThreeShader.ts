@@ -202,6 +202,13 @@ export default class NoisyFogThreeShader {
             .mul(this.getAboveHorizonNode(direction));
     }
 
+    public getVisibilityNode(): Node<'float'> {
+        const noise = this.getDriftingNoiseNode(positionWorld.mul(this._noiseScale));
+        const light = this._lampBeam.getLightNode(positionWorld);
+        const lantern = this._lantern.getFalloffNode(positionWorld);
+        return float(1).sub(this._getFactorNode(noise, light, lantern));
+    }
+
     public getLostInFogNode(): Node<'float'> {
         const fadeStart = this._glowFar.mul(NoisyFogThreeShader._LOST_FADE_START);
         return smoothstep(fadeStart, this._glowFar, positionView.z.negate());
@@ -213,19 +220,9 @@ export default class NoisyFogThreeShader {
 
     private _generateNode(): Node {
         const noise = this.getDriftingNoiseNode(positionWorld.mul(this._noiseScale));
-        const depth = positionView.z.negate().mul(float(1).add(this._noiseStrength.mul(noise.sub(0.5))));
         const light = this._lampBeam.getLightNode(positionWorld);
         const lantern = this._lantern.getFalloffNode(positionWorld);
-        const distanceFactor = mix(
-            this._getDistanceFactorNode(depth),
-            this._getDistanceFactorNode(depth.mul(float(1).sub(this._beamClear))),
-            light
-        );
-        const haze = exp(positionWorld.y.max(0).negate().mul(this._hazeFalloff));
-        const factor = distanceFactor
-            .add(haze.mul(noise).mul(this._haze))
-            .clamp(0, 1)
-            .mul(float(1).sub(lantern.mul(this._lanternClear)));
+        const factor = this._getFactorNode(noise, light, lantern);
         const tint = float(1).add(this._colorVariation.mul(noise.sub(0.5)).mul(float(1).sub(factor)));
         const viewDirection = this.getViewDirectionNode();
         const glowBuildUp = smoothstep(this._glowNear, this._glowFar, positionView.z.negate());
@@ -245,6 +242,20 @@ export default class NoisyFogThreeShader {
             );
         const scatter = light.max(lanternGlow).mul(this._scatter).mul(noise.mul(2));
         return fog(this._color.mul(tint).add(glow).add(scatter), factor);
+    }
+
+    private _getFactorNode(noise: Node<'float'>, light: Node<'float'>, lantern: Node<'float'>): Node<'float'> {
+        const depth = positionView.z.negate().mul(float(1).add(this._noiseStrength.mul(noise.sub(0.5))));
+        const distanceFactor = mix(
+            this._getDistanceFactorNode(depth),
+            this._getDistanceFactorNode(depth.mul(float(1).sub(this._beamClear))),
+            light
+        );
+        const haze = exp(positionWorld.y.max(0).negate().mul(this._hazeFalloff));
+        return distanceFactor
+            .add(haze.mul(noise).mul(this._haze))
+            .clamp(0, 1)
+            .mul(float(1).sub(lantern.mul(this._lanternClear)));
     }
 
     private _getDistanceFactorNode(depth: Node<'float'>): Node<'float'> {
