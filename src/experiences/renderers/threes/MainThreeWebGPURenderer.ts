@@ -26,9 +26,9 @@ interface MainRendererParams {
 
 export default class MainThreeWebGPURenderer extends ThreeWebGPURendererBase {
     private static readonly _DEFAULT_TONE_MAPPING: ToneMapping = AgXToneMapping;
-    private static readonly _DEFAULT_OUTPUT_COLOR_SPACE: ColorSpace = SRGBColorSpace;
+    private static readonly _DEFAULT_OUTPUT_COLOR_SPACE: ColorSpace = LinearSRGBColorSpace;
     private static readonly _DEFAULT_SHADOW_MAP_TYPE: ShadowMapType = PCFShadowMap;
-    private static readonly _DEFAULT_TONE_MAPPING_EXPOSURE: number = 1;
+    private static readonly _DEFAULT_TONE_MAPPING_EXPOSURE: number = 5;
     private static readonly _DEFAULT_CLEAR_ALPHA: number = 0;
     private static readonly _DEFAULT_PARAMS: MainRendererParams = {
         renderScale: 0.75,
