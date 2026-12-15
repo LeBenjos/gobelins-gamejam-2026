@@ -1,0 +1,569 @@
+# The audio system, explained
+
+How sound works in _Le Dernier Passage_: what each piece does, how to add your own sounds and music, and how to tune everything without touching code.
+
+The first half is for everyone: sound designers, composers, game designers. The parts marked **🛠 For devs** go into the code.
+
+---
+
+## 1. The big picture: a sound engineer at a concert
+
+Picture a live concert. On stage there are musicians, singers, and a crowd making noise. At the back of the room sits the **sound engineer** with a big **mixing desk**: a row of faders, one per group (drums, vocals, crowd mics), and one master fader for the whole room.
+
+The engineer decides:
+
+- what plays and when (start the next song, fade out the old one);
+- how loud each group is (the faders);
+- the overall colour of the sound (muffle everything for a dramatic moment);
+- where each sound seems to come from (left speaker, right speaker).
+
+Our game has exactly that, in code:
+
+| At the concert                                        | In the game                        | Where it lives                    |
+| ----------------------------------------------------- | ---------------------------------- | --------------------------------- |
+| The sound engineer                                    | `AudioManager`                     | `src/experiences/managers/`       |
+| The mixing desk (faders, master, effects)             | the **mixer** (`AudioMixer`)       | `managers/audios/`                |
+| The band, playing songs                               | the **music** (`AudioMusic`)       | `managers/audios/`                |
+| The room's background noise (crowd, air conditioning) | the **ambience** (`AudioAmbience`) | `managers/audios/`                |
+| The singers' microphones (one per singer)             | the **voices** (`AudioVoices`)     | `managers/audios/`                |
+| The audience's ears                                   | the **listener** (the camera)      | `managers/audios/AudioSpatial.ts` |
+| The set list, with notes on each song                 | the **registries**                 | `src/experiences/registries/`     |
+
+**There is only one sound engineer.** The rest of the game never touches the speakers directly. It just asks `AudioManager`: "play the crash sound", "make it scarier". The engineer and their helpers handle the rest.
+
+---
+
+## 2. Words you'll meet
+
+Read this once, then come back to it whenever a word in this guide or the debug panel trips you up.
+
+| Word                       | Plain meaning                                                                                                                                         |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Sound** / **SFX**        | A short sound that plays once: a crash, a creak, a roar.                                                                                              |
+| **Loop**                   | A sound that repeats forever without a gap: the sea, a hum, a music track.                                                                            |
+| **Bus**                    | A fader on the mixing desk. Every sound goes into one: **music**, **ambience**, **sfx** or **ui**. Turn a bus down and everything on it gets quieter. |
+| **Voice**                  | One "microphone" that can play one sound at a time. We have 24, so at most 24 short sounds at once.                                                   |
+| **Priority**               | When all 24 voices are busy, a more important sound can take over a less important one.                                                               |
+| **Crossfade**              | One track fades out while the next fades in, overlapping.                                                                                             |
+| **Bar** (or measure)       | A musical unit: with 4 beats per bar, "1-2-3-4" is one bar. We switch music on a bar so the change lands on the beat.                                 |
+| **BPM**                    | Beats per minute: the tempo of a track.                                                                                                               |
+| **Layer** (or stem)        | One part of a music track (drums, strings, drone) that can be turned up or down on its own.                                                           |
+| **Intensity**              | A number from 0 (calm) to 1 (panic) the game computes all the time. It decides which music layers are heard.                                          |
+| **Bed**                    | A continuous ambience loop (sea, wind, water rushing under the hull).                                                                                 |
+| **Scatter**                | Ambience sounds dropped at random moments (a creak here, a bell there).                                                                               |
+| **Pan**                    | Left/right position in the speakers: -1 is full left, 0 is centre, 1 is full right.                                                                   |
+| **Spatial** / **3D sound** | A sound placed somewhere in the 3D world. Its volume and side depend on where the camera is and where it looks.                                       |
+| **Listener**               | The "ears" of the game: the camera.                                                                                                                   |
+| **Emitter**                | A looping 3D sound attached to something that moves (the Kraken's breathing, the lighthouse's hum).                                                   |
+| **Low-pass filter**        | Cuts the high frequencies, so the sound becomes dull and muffled, as if heard through a wall or under water.                                          |
+| **Snapshot**               | A saved "look" of the mixing desk (filter + fader levels) we can switch to, like a scene on a lighting desk.                                          |
+| **Ducking**                | Briefly lowering the music when a big sound plays, so the big sound cuts through. Like a DJ lowering the track to speak into the mic.                 |
+
+---
+
+## 3. How it all connects
+
+Every sound travels the same road, from its source to the speakers:
+
+```
+ sound sources                        the mixing desk                                    out
+┌──────────────────┐
+│ music + layers   │──► MUSIC bus ────┐
+├──────────────────┤                  │
+│ ambience beds    │──► AMBIENCE bus ─┤   each bus:                      ┌──────────────┐
+│ + scatters       │                  ├─► volume ► snapshot ► duck ─────►│ master       │──► 🔊
+├──────────────────┤                  │                                  │ low-pass     │
+│ voices (sfx, 3D) │──► SFX bus ──────┤                                  │ + master vol │
+│ emitters (3D)    │                  │                                  └──────────────┘
+├──────────────────┤                  │
+│ menus, UI        │──► UI bus ───────┘
+└──────────────────┘
+```
+
+Each bus passes through three faders in a row:
+
+1. **volume**: your mix ("music at 60 %"). Set it once in the debug panel and leave it.
+2. **snapshot**: the mood of the moment ("lamp is off: music at 70 %").
+3. **duck**: the brief dip when a big sound plays.
+
+Then everything goes through one **master low-pass filter** (used by the snapshots to muffle the whole world) and the master volume.
+
+**Why three faders instead of one?** They answer different questions and never fight each other. A snapshot can lower the music without forgetting the volume you picked, and a duck can dip on top of a snapshot.
+
+---
+
+## 4. Everyday recipes
+
+Every recipe follows the same three moves:
+
+1. **Drop the file** in `public/assets/sounds/`.
+2. **Give it a name and describe it** in a registry, a file that lists every sound with its settings.
+3. **Use it**, from the game or from the debug panel.
+
+### 4.1 Add a sound effect
+
+_Example: a crash when the hull hits a rock._
+
+**Step 1.** Put `hull-hit.wav` in `public/assets/sounds/`.
+
+**Step 2.** Give it a name in `src/experiences/constants/SoundId.ts`:
+
+```ts
+export const SoundId = {
+    // ...the sounds already there
+    HULL_HIT: 'HULL_HIT',
+} as const;
+```
+
+**Step 3.** Describe it in `src/experiences/registries/SoundRegistry.ts`, inside `init()`:
+
+```ts
+this._add(SoundId.HULL_HIT, {
+    path: AssetUtils.GetPath('sounds/hull-hit.wav'),
+    busId: AudioBusId.SFX,
+    volume: 0.9,
+    pitchVariation: 0.08,
+    priority: 2,
+    refDistance: 6,
+    duckAmount: 0.4,
+});
+```
+
+What each setting means:
+
+| Setting          | What it does                                                                                                   | Typical values                                                    |
+| ---------------- | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `path`           | Where the file is, from `public/assets/`.                                                                      | `'sounds/hull-hit.wav'`                                           |
+| `busId`          | Which fader it goes through.                                                                                   | `SFX` for game sounds, `AMBIENCE` for background, `UI` for menus  |
+| `volume`         | Its own loudness, from 0 to 1.                                                                                 | 0.3 to 1                                                          |
+| `pitchVariation` | Each time it plays, the pitch shifts a little at random so it never sounds copy-pasted. 0.1 means up to ±10 %. | 0 for music-like sounds, 0.05 to 0.15 for impacts and footsteps   |
+| `priority`       | Who wins when all 24 voices are busy. Higher wins.                                                             | 0 for small stuff, 1 to 2 for important, 3+ for "must be heard"   |
+| `refDistance`    | Only for 3D sounds: within this distance (in metres) it plays at full volume, farther it fades.                | 5 for small things, 20 to 80 for huge things (Kraken, lighthouse) |
+| `duckAmount`     | How much it pushes the music and ambience down while it plays. 0 = not at all, 0.6 = music drops to 40 %.      | 0 for most sounds, 0.3 to 0.7 for big moments                     |
+
+That's it: the sound now loads with the game and appears in the debug panel's sound list.
+
+**Step 4 (🛠 devs).** Play it from the game. Sounds are triggered by **actors and behaviors**, never by models: a model says "a hit happened" with an `Action`, and the display side reacts. A small behavior on the boat could look like this:
+
+```ts
+export default class HullHitSoundThreeBehavior extends ThreeBehaviorBase {
+    public override init(): void {
+        this.reset();
+        super.init();
+        this._addCallbacks();
+    }
+
+    public override reset(): void {
+        super.reset();
+        this._removeCallbacks();
+    }
+
+    private _addCallbacks(): void {
+        this._removeCallbacks();
+        HullModel.onHit.add(this._onHit);
+    }
+
+    private _removeCallbacks(): void {
+        HullModel.onHit.remove(this._onHit);
+    }
+
+    private readonly _onHit = (): void => {
+        AudioManager.playAt(SoundId.HULL_HIT, BoatModel.x, 0, BoatModel.z);
+    };
+}
+```
+
+Two ways to play a sound:
+
+- `AudioManager.play(SoundId.X)`: plain, centred. Good for UI clicks and for anything "in your head".
+- `AudioManager.playAt(SoundId.X, x, y, z)`: placed in the world. Its volume and side depend on the camera.
+
+### 4.2 Add a music track
+
+_Example: a track for the fog zone._
+
+**Step 1.** Prepare the file (see [section 7](#7-preparing-audio-files) for the rules) and put it in `public/assets/sounds/`.
+
+**Step 2.** Give it a name in `src/experiences/constants/MusicId.ts`:
+
+```ts
+MUSIC_FOG: 'MUSIC_FOG',
+```
+
+**Step 3.** Describe it in `src/experiences/registries/MusicRegistry.ts`:
+
+```ts
+this._add(MusicId.MUSIC_FOG, {
+    path: AssetUtils.GetPath('sounds/music-fog.ogg'),
+    volume: 1,
+    bpm: 72,
+    beatsPerBar: 4,
+    fadeDuration: 3,
+    isBarSynced: true,
+    layers: [],
+});
+```
+
+| Setting        | What it does                                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `bpm`          | The tempo of the file. **Ask the composer**: it must be exact, or the changes won't land on the beat.                          |
+| `beatsPerBar`  | Usually 4 (or 3 for a waltz, 6 for a 6/8).                                                                                     |
+| `fadeDuration` | How long the crossfade with the previous track lasts, in seconds. Short (1 s) feels like a cut; long (4 s) feels like a drift. |
+| `isBarSynced`  | `true`: wait for the next bar of the current track before switching. `false`: switch right away.                               |
+| `layers`       | Optional extra parts that come in with intensity ([section 4.3](#43-make-the-music-react-intensity-and-layers)).               |
+
+**Step 4 (🛠 devs).** Tell the game when to play it. Each frame, `AudioManager._getMusicId()` answers one question: **"which music should be playing right now?"** Today it looks the answer up from the game phase:
+
+```ts
+private static readonly _GAME_STATE_MUSIC: Readonly<Record<GameState, MusicId | null>> = {
+    [GameState.SAILING]: MusicId.MUSIC_TEMPLATE_SAILING,
+    [GameState.REPAIR]: MusicId.MUSIC_TEMPLATE_REPAIR,
+    [GameState.GAME_OVER]: null, // null = silence
+    // ...
+};
+```
+
+When zones exist, the answer can depend on the zone too. For example (with a future zone model):
+
+```ts
+if (GameModel.state === GameState.SAILING) return ZoneModel.musicId;
+```
+
+You never "start" or "stop" music yourself. You only say what _should_ be playing, and the music player takes care of getting there smoothly. It's like telling a DJ "next, play the fog track": you don't touch the turntables.
+
+#### How the switch happens
+
+Say the sailing music is playing, and the boat enters the fog:
+
+```
+time ──────────────────────────────────────────────────────────►
+sailing  ████████████████████▓▓▓▓▒▒▒▒░░░░
+fog                          ░░░░▒▒▒▒▓▓▓▓████████████████████
+                    ▲        ▲               ▲
+              fog requested  next bar:       crossfade done
+                             crossfade starts
+```
+
+1. The game asks for the fog music.
+2. The player **waits for the next bar** of the sailing music, so the change lands on the beat.
+3. Both tracks **crossfade** over `fadeDuration`. The fade follows an "equal-power" curve: a plain straight fade sounds like it dips in the middle; this one keeps the overall loudness steady.
+4. If the game changes its mind during a crossfade, the new request **waits** for the crossfade to finish. Fades never pile up into a mess.
+
+### 4.3 Make the music react: intensity and layers
+
+This is how we get "intensity rises gradually" from the jury feedback.
+
+**The analogy:** think of a song as a band. In the calm parts only the pianist plays. As tension rises, the drummer joins, then the strings, then the brass. The musicians were all there from the start, playing along silently. We just raise their faders.
+
+**The layers** are those musicians. Each is an audio file of **exactly the same length and tempo** as the main track, playing in perfect sync. Each has a range of intensity where it fades in:
+
+```ts
+layers: [
+    {
+        id: MusicLayerId.MUSIC_LAYER_FOG_DRUMS,
+        path: AssetUtils.GetPath('sounds/music-fog-drums.ogg'),
+        volume: 0.6,
+        minIntensity: 0.25,   // silent below 0.25
+        maxIntensity: 0.5,    // full volume from 0.5
+    },
+    {
+        id: MusicLayerId.MUSIC_LAYER_FOG_STRINGS,
+        path: AssetUtils.GetPath('sounds/music-fog-strings.ogg'),
+        volume: 0.4,
+        minIntensity: 0.6,
+        maxIntensity: 0.9,
+    },
+],
+```
+
+(Each layer also needs its name in `src/experiences/constants/MusicLayerId.ts`.)
+
+```
+intensity:   0 ─────── 0.25 ──── 0.5 ─────── 0.6 ──── 0.9 ── 1
+main track:  ████████████████████████████████████████████████
+drums:       ·········· ░░▒▒▓▓██ ████████████████████████████
+strings:     ································ ░░▒▒▓▓██ ███████
+```
+
+**Intensity** is a number between 0 and 1 the game computes every frame. It's the **strongest** of three things:
+
+| Ingredient | What it measures                                                   | Weight (tunable) |
+| ---------- | ------------------------------------------------------------------ | ---------------- |
+| progress   | how close the boat is to the lighthouse (0 at start, 1 on arrival) | 0.7              |
+| damage     | how broken the hull is (0 = intact, 1 = one hit from sinking)      | 1                |
+| darkness   | how weak the lamp is (0 = full, 1 = off)                           | 0.6              |
+
+So with a damaged hull, the music gets tense even at the start of the run. And arriving near the lighthouse makes it build anyway. Changes are smoothed over about a second, so layers swell in rather than pop.
+
+🛠 **Devs:** the formula is in `AudioManager._getIntensity()`. When the storm timer or the Kraken exist, add them as new ingredients there (for example, Kraken proximity).
+
+### 4.4 Ambience: the world's background noise
+
+Two kinds, like in a film's sound design:
+
+**Beds** are the constant "room tone": sea, wind, water rushing under the hull. They loop forever, each starting at a random point so they never line up. Their **pan drifts slowly** left and right, so the sea feels alive instead of a static hiss coming from the middle.
+
+**Scatters** are the little events that make a place feel real: a hull creak every few seconds, a distant buoy bell now and then. Each time:
+
+- a random sound is picked from its list (**never the same one twice in a row**);
+- it gets a random volume and a random left/right position;
+- the next one is scheduled after a random wait.
+
+Both are described in `src/experiences/registries/AmbienceRegistry.ts`. Their sounds go in `SoundRegistry` first, on the `AMBIENCE` bus.
+
+```ts
+// A bed: the sea, drifting gently between left and right
+this._addBed(AmbienceBedId.SEA, {
+    soundId: SoundId.AMBIENCE_SEA,
+    panDrift: 0.3, // how far it drifts (0 = stays centred, 1 = goes fully left/right)
+    panDriftSpeed: 0.07, // drift cycles per second (0.07 ≈ one slow sway every 14 s)
+});
+
+// A scatter: creaks, every 4 to 10 seconds
+this._addScatter(AmbienceScatterId.HULL_CREAKS, {
+    soundIds: [SoundId.CREAK_1, SoundId.CREAK_2, SoundId.CREAK_3],
+    minInterval: 4,
+    maxInterval: 10,
+    minVolume: 0.4,
+    maxVolume: 1,
+    panRange: 0.7, // anywhere from 70 % left to 70 % right
+});
+```
+
+**Tip for sound designers:** give a scatter 3 to 5 variations. With only one, players notice the repetition within a minute.
+
+**🛠 Devs: making beds react.** Each frame, `AudioManager._updateAmbience()` sets every bed's level from 0 to 1. Today the water rush follows the boat's speed:
+
+```ts
+this._ambience.setBedLevel(AmbienceBedId.WATER_RUSH, BoatModel.speed / BoatModel.maxSpeed);
+```
+
+When the storm exists, the wind becomes one line (with a future storm model):
+
+```ts
+this._ambience.setBedLevel(AmbienceBedId.WIND, StormModel.intensity);
+```
+
+Ambience plays only while the game is running, and fades out otherwise.
+
+### 4.5 3D sounds: sounds that live in the world
+
+This matters most for the Kraken, which is "heard, not seen": its position in sound tells the scout where to aim.
+
+**How it works.** The camera is the player's head. Every frame, we tell the audio engine where the camera is and which way it looks. Then for each 3D sound:
+
+- **Which side**: a sound to the camera's left comes out of the left speaker. Turn the camera, and it moves across.
+- **How loud**: within `refDistance` it plays at full volume; farther away it fades. Twice that distance is roughly half as loud.
+- **How clear**: the farther away, the duller it gets (a low-pass filter). Real sounds lose their high frequencies over distance, so a distant Kraken growl rumbles while a close one has a sharp, wet edge.
+
+```
+                 near: loud, clear
+                      ▲
+   📢 ─ ─ ─ ─ ─ ─ ─ ─ 🎥 ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ 📢
+   left speaker      camera                   far: quiet, muffled
+```
+
+**Two ways to make a 3D sound:**
+
+**A. A one-shot at a point**, for impacts, splashes, a roar from a spot:
+
+```ts
+AudioManager.playAt(SoundId.KRAKEN_ROAR, krakenX, 0, krakenZ);
+```
+
+**B. A loop that follows something**, for breathing, an engine, a hum. Add a behavior to the actor, in its constructor:
+
+```ts
+this._addBehavior(new SpatialSoundThreeBehavior(this, SoundId.KRAKEN_BREATH));
+```
+
+That's all. The behavior creates the sound when the world is shown, moves it with the actor every frame, and removes it when the world is left. The lighthouse already does this with its beacon hum: faint and muffled at the start, louder and clearer as you approach. That makes it an audio compass toward the goal.
+
+**Choosing `refDistance`:** think "how far away should this still feel close?". A creak on the hull: 3 to 5 m. A Kraken that should be felt across the bay: 40 to 80 m.
+
+**Speakers.** The Axis arcade machine has stereo speakers, so we use simple left/right panning (called "equal-power"). There is also an HRTF mode that simulates real 3D hearing (front, back, above), but it only works well in headphones. You can switch it in the debug panel to compare.
+
+**🛠 Devs:** the listener is set by `MainThreeApp` (at start and on every camera change, so the debug camera works too). The distance and filter settings are global and live in `AudioSpatial`; only `refDistance` is per sound.
+
+### 4.6 Mood changes: snapshots
+
+A **snapshot** changes the whole mix at once: the master filter (how muffled everything is) and each bus's level. It fades in over its own duration.
+
+| Snapshot    | When                             | What it does                                                     | Feeling                             |
+| ----------- | -------------------------------- | ---------------------------------------------------------------- | ----------------------------------- |
+| `DEFAULT`   | normal play                      | nothing changed                                                  | —                                   |
+| `LAMP_OFF`  | while sailing with an empty lamp | everything muffled to 1200 Hz, music down to 70 %, fast (0.3 s)  | "I can't see, everything closes in" |
+| `GAME_OVER` | when the boat sinks              | heavy muffle to 500 Hz, music and ambience lowered, slow (1.5 s) | "sinking under the water"           |
+
+🛠 **Devs:** to add one (say `FOG`):
+
+1. Add `FOG` to `src/experiences/constants/AudioSnapshotId.ts`.
+2. Add its values to `_DEFAULT_SNAPSHOTS` in `AudioMixer.ts`.
+3. Say when it applies in `AudioManager._getSnapshotId()`:
+
+    ```ts
+    if (FogModel.isInFog) return AudioSnapshotId.FOG;
+    ```
+
+The order of the `if`s in that function is the priority: the first match wins.
+
+### 4.7 Big moments: ducking
+
+When the Kraken roars, you want it to **cut through** everything. Ducking does it automatically: set `duckAmount` on the sound in `SoundRegistry`, and every time it plays:
+
+```
+music:  ██████████▄▁▁▁▁▁▁▁▁▁▁▁▁▂▃▅▆████████
+                  ▲ roar starts  ▲ roar ends: music comes back (0.8 s)
+```
+
+- the music and ambience drop by `duckAmount` in 0.05 s;
+- they stay down for the length of the sound;
+- they come back over 0.8 s.
+
+Use it sparingly: if every sound ducks, the music keeps pumping up and down, which is tiring. Keep it for the few sounds that must be heard no matter what.
+
+---
+
+## 5. The debug panel: tune without code
+
+Open the game with `#debug` at the end of the URL (`http://localhost:5173/#debug`), **click once** (browsers only allow sound after a first click or key), then open the **Audio** folder.
+
+| Control                  | What it's for                                                                                                                               |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `contextState`           | Should say `running`. If it says `suspended`, click in the page.                                                                            |
+| `soundId` + `play`       | Pick any registered sound and play it.                                                                                                      |
+| `playLeft` / `playRight` | Play the chosen sound 15 m to the camera's left or right: the quickest way to check 3D sound.                                               |
+| `music`                  | `AUTO` lets the game choose. Pick a track to force it, or `NONE` for silence. Great for listening to crossfades.                            |
+| `snapshot`               | `AUTO`, or force one (`LAMP_OFF`, `GAME_OVER`) to hear it.                                                                                  |
+| **Intensity**            | The live value, a switch + slider to force it (to hear layers come in), and the three weights.                                              |
+| **Mixer**                | Mute, master and per-bus volumes, duck attack and release. **Snapshots** inside: every value of every snapshot.                             |
+| **Spatial**              | HRTF on/off, how fast sound fades with distance (`rolloffFactor`), and the distance muffling (`nearCutoff`, `farCutoff`, `filterDistance`). |
+| **Music**                | Which track is playing and which one is requested, and the intensity.                                                                       |
+| **Ambience**             | Whether ambience is on, and a `trigger` button per scatter so you don't wait for it.                                                        |
+| **Voices**               | How many of the 24 voices are busy, and `stopAll`.                                                                                          |
+
+Each 3D loop on an actor also gets its own volume slider in that actor's folder (for example Main App → Views → THREE_GAME → Lighthouse).
+
+⚠️ **The panel doesn't save anything.** Once you like a value, write it down and ask a dev to copy it into the code (the registries for sounds, `_DEFAULT_PARAMS` and `_DEFAULT_SNAPSHOTS` for the rest). Reloading the page brings back the values from the code.
+
+---
+
+## 6. Rules worth knowing
+
+- **Nothing plays before the first input.** Browsers block sound until the player presses a key, clicks, or presses an arcade button. Sounds asked for before that are skipped (not played late). On the arcade machine, the first button press unlocks it.
+- **24 voices at once.** Beyond that, a new sound takes the slot of the oldest sound with equal or lower priority, or is skipped if every voice is busy with something more important. Loops (music, beds, emitters) don't use voices.
+- **Everything loads at startup**, with the 3D assets, behind the loading screen. No sound loads mid-game, so there are no hiccups, but every file adds to the loading time and memory.
+- **Music loops must be a whole number of bars**, and **layers must match their main track exactly**. Otherwise the bar timing drifts and layers fall out of sync.
+- 🛠 **Models never play sounds.** A model signals what happened (`Action`), and an actor, behavior or `AudioManager` reacts. Same rule as for visuals.
+- 🛠 **Only talk to `AudioManager`.** The helpers in `managers/audios/` are its internals; the rest of the game shouldn't import them (apart from the `AudioEmitter` type).
+
+---
+
+## 7. Preparing audio files
+
+For sound designers and composers.
+
+| Type                | Format           | Channels                                         | Notes                                                                                                |
+| ------------------- | ---------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| Short sound effects | `.wav` or `.ogg` | **mono** if it will be placed in 3D, else stereo | Trim the silence at the start, or it will feel late.                                                 |
+| Ambience beds       | `.ogg` or `.wav` | stereo is fine                                   | Must loop seamlessly: the end must flow into the start. 10 to 30 s is plenty.                        |
+| Music + layers      | `.ogg` or `.wav` | stereo                                           | Whole number of bars. Every layer exactly as long as its main track, exported from the same session. |
+| 3D loops (emitters) | `.ogg` or `.wav` | **mono**                                         | Stereo files lose their width once placed in 3D anyway.                                              |
+
+- **Avoid `.mp3` for loops.** MP3 adds a tiny silence at the start of the file, which makes a click or gap at every loop. It's fine for one-shot sounds. (Before shipping a web build, check `.ogg` files play in Safari; the arcade machine runs Chrome, where `.ogg` is fine.)
+- **Leave headroom.** Peak around -3 dB rather than 0 dB: many sounds will play at once.
+- **Music:** give the devs the exact **BPM** and **beats per bar** of each track.
+- **Names:** lowercase with dashes, by family: `kraken-roar-1.wav`, `kraken-roar-2.wav`, `music-fog.ogg`, `music-fog-drums.ogg`.
+- **Size:** everything loads at startup, so a 3-minute stereo `.wav` (~30 MB) is heavy. Prefer `.ogg` for anything long.
+
+The files in `public/assets/sounds/` today are **generated placeholders** (beeps, filtered noise), there only to test the system. Replace them file by file, keeping the same names, or update the paths in the registries.
+
+---
+
+## 8. Troubleshooting
+
+| Problem                                 | Likely cause and fix                                                                                                                        |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| No sound at all                         | Click in the page first. Check `contextState` says `running`, and that **Mixer → isMuted** is off and the volumes are up.                   |
+| The game is stuck on the loading screen | A file is missing or its path is wrong. The console says `[AudioManager]: Failed to load sound '…' from path '…'`.                          |
+| Error `Sound '…' is not loaded`         | It was played before loading finished, or it isn't in a registry.                                                                           |
+| The music changes late                  | It waits for the next bar, then crossfades. Shorten `fadeDuration`, or set `isBarSynced: false` for that track.                             |
+| A layer is out of sync                  | The layer file isn't exactly the same length as its main track. Re-export both from the same session.                                       |
+| A click or gap when a loop repeats      | The file isn't seamless, or it's an `.mp3`. Use `.ogg` or `.wav` and check the loop in an audio editor.                                     |
+| A sound sometimes doesn't play          | All 24 voices were busy with equal or higher priority. Raise its `priority`. **Voices → activeCount** shows how busy they are.              |
+| A 3D sound is too quiet from afar       | Raise its `refDistance`, or lower **Spatial → rolloffFactor** (that one affects every 3D sound).                                            |
+| A 3D sound doesn't move left/right      | The file may be stereo with everything on one side; use mono. Also check the camera is the listener (`playLeft` should come from the left). |
+| Everything sounds muffled               | A snapshot is active (lamp off?). Check **Mixer → Snapshots → snapshotId**.                                                                 |
+
+---
+
+## 9. 🛠 For devs: where things are
+
+```
+src/experiences/
+├── managers/
+│   ├── AudioManager.ts          the only entry point: play, playAt, createEmitter, setListener,
+│   │                            plus the game rules: _getMusicId, _getIntensity, _getSnapshotId, _updateAmbience
+│   └── audios/
+│       ├── AudioMixer.ts        buses (volume ► snapshot ► duck), master low-pass, snapshots, ducking
+│       ├── AudioMusic.ts        two tracks taking turns: bar-synced equal-power crossfades, layers
+│       ├── AudioAmbience.ts     beds (looping, pan drift, levels) and scatters (random one-shots)
+│       ├── AudioVoices.ts       24 voices for one-shots: stereo pan or 3D route, priority
+│       ├── AudioEmitter.ts      one looping 3D sound (made by AudioManager.createEmitter)
+│       └── AudioSpatial.ts      the listener (camera), 3D and distance-filter settings
+├── behaviors/threes/
+│   └── SpatialSoundThreeBehavior.ts   a looping 3D sound that follows an actor
+├── constants/
+│   ├── SoundId.ts  MusicId.ts  MusicLayerId.ts
+│   ├── AmbienceBedId.ts  AmbienceScatterId.ts
+│   └── AudioBusId.ts  AudioSnapshotId.ts
+└── registries/
+    ├── SoundRegistry.ts         every sound: file, bus, volume, pitch, priority, refDistance, duck
+    ├── MusicRegistry.ts         every music: file, BPM, bars, fade, layers
+    └── AmbienceRegistry.ts      beds and scatters
+```
+
+**Public API of `AudioManager`:**
+
+| Call                                | Use                                                                                                                                                             |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `play(id)`                          | Play a sound, centred.                                                                                                                                          |
+| `playAt(id, x, y, z)`               | Play a sound at a point of the world.                                                                                                                           |
+| `createEmitter(id)`                 | A looping 3D sound you own: `start()`, `stop()`, `setPosition()`, `setVolume()`, `dispose()`. Prefer `SpatialSoundThreeBehavior`, which does all of it for you. |
+| `setListener(object3D)`             | Set the "ears". `MainThreeApp` already does it with the current camera.                                                                                         |
+| `stopAll()`                         | Stop every one-shot voice.                                                                                                                                      |
+| `intensity`, `isLoaded`, `progress` | Read-only state.                                                                                                                                                |
+
+**The game rules are in one place.** The four functions that turn game state into sound decisions all live in `AudioManager`. When a new feature (zones, storm, Kraken) needs to affect the audio, that's where to look first:
+
+| Question                       | Function            |
+| ------------------------------ | ------------------- |
+| Which music should play?       | `_getMusicId()`     |
+| How tense is it?               | `_getIntensity()`   |
+| Which mix mood?                | `_getSnapshotId()`  |
+| How loud is each ambience bed? | `_updateAmbience()` |
+
+**How it's built:**
+
+- `AudioManager` is a singleton started by `InitCommand` after the input managers, so it can unlock audio on the first key, click or arcade button. It's also the second asset source of `LoaderManager`: sounds load and decode behind the loading screen.
+- Each frame (`TickerManager`), it updates the listener, then (once loaded) intensity, snapshot, music and ambience. These run every frame but are cheap: no per-frame allocation, and the audio engine only gets a new value when a target actually changes.
+- Web Audio requires a new source node each time a sound starts. That's the one allocation per play, never per frame.
+- Music, beds and emitters use their own looping sources. Voices are only for one-shots.
+- Fades use the audio engine's own scheduling (`setTargetAtTime`, `setValueCurveAtTime`, ramps), so they stay smooth even if a frame drops.
+
+---
+
+## 10. Cheat sheet
+
+| I want to…                               | Do this                                                                                        |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| add a sound                              | file in `public/assets/sounds/` → `SoundId` → `SoundRegistry`                                  |
+| play it                                  | `AudioManager.play(SoundId.X)` or `AudioManager.playAt(SoundId.X, x, y, z)`                    |
+| add a music track                        | file → `MusicId` → `MusicRegistry` → return it from `_getMusicId()`                            |
+| make music build up                      | add `layers` (each with a `MusicLayerId`) and tune the intensity weights                       |
+| add background noise                     | sound on the `AMBIENCE` bus → a bed or a scatter in `AmbienceRegistry`                         |
+| make a bed react to the game             | `setBedLevel()` in `_updateAmbience()`                                                         |
+| attach a looping sound to a moving thing | `this._addBehavior(new SpatialSoundThreeBehavior(this, SoundId.X))` in the actor's constructor |
+| make a sound cut through                 | `duckAmount` in `SoundRegistry`                                                                |
+| change the mood of the whole mix         | add a snapshot, pick it in `_getSnapshotId()`                                                  |
+| listen to / tune anything                | `#debug` → click once → **Audio** folder                                                       |
