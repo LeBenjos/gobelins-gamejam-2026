@@ -1,6 +1,7 @@
 import type { Camera, Scene } from 'three';
 import { pass } from 'three/tsl';
 import { RenderPipeline, type Node, type PassNode, type WebGPURenderer } from 'three/webgpu';
+import type { FolderApi } from 'tweakpane';
 
 export default abstract class ThreeRenderPipelineBase extends RenderPipeline {
     private readonly _scenePass: PassNode;
@@ -23,5 +24,9 @@ export default abstract class ThreeRenderPipelineBase extends RenderPipeline {
 
     public update(_dt: number): void {
         this.render();
+    }
+
+    public setupDebug(_folder: FolderApi): void {
+        //
     }
 }

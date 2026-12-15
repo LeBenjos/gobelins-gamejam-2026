@@ -22,7 +22,7 @@ class MainThreeApp extends ThreeAppBase {
     private static readonly _DEBUG_WIREFRAME_MATERIAL_COLOR: number = 0x3f79f3;
     private static readonly _TOGGLE_DEBUG_CAMERA_KEYS: string[] = [KeyboardCode.SHIFT_LEFT, KeyboardCode.KEY_C];
     private static readonly _TOGGLE_WIREFRAME_KEYS: string[] = [KeyboardCode.SHIFT_LEFT, KeyboardCode.KEY_W];
-    private static readonly _DEFAULT_IS_POST_PROCESSING_ACTIVE: boolean = false;
+    private static readonly _DEFAULT_IS_POST_PROCESSING_ACTIVE: boolean = true;
     private static readonly _VIEW_CAMERA_IDS: ReadonlyMap<ThreeViewId, CameraId> = new Map<ThreeViewId, CameraId>([
         [ViewId.THREE_GAME, CameraId.THREE_GAME],
         [ViewId.THREE_INPUTS, CameraId.THREE_MAIN],
@@ -120,6 +120,7 @@ class MainThreeApp extends ThreeAppBase {
 
         const debugFolder = this._generateDebugFolder();
         this._renderer.setupDebug(debugFolder);
+        if (this._renderPipeline) this._renderPipeline.setupDebug(debugFolder);
         this._gameCameraController.setupDebug(debugFolder);
         this._viewsDebugFolder = this._generateViewsDebugFolder(debugFolder);
     }
