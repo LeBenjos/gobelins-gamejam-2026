@@ -76,7 +76,8 @@ class BoatModel {
         const clampedHeading = MathUtils.clamp(relativeHeading, -maxAngle, maxAngle);
         if (clampedHeading === relativeHeading) return;
         this._heading += clampedHeading - relativeHeading;
-        this._angularVelocity = 0;
+        const isTurningOutward = this._angularVelocity * Math.sign(relativeHeading) > 0;
+        if (isTurningOutward) this._angularVelocity = 0;
         this._updateHitbox();
     }
 
