@@ -56,6 +56,7 @@ export default class LighthouseThreeActor extends ThreeActorBase {
         coreFalloff: 12,
         coreStrength: 3,
         mist: 1,
+        softDistance: 0,
         fog: false,
     };
     private static readonly _DEFAULT_BEAM_PARAMS: BeamParams = {

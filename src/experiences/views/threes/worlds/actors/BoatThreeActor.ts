@@ -56,6 +56,7 @@ export default class BoatThreeActor extends ThreeActorBase {
         coreFalloff: 1,
         coreStrength: 0,
         mist: 0,
+        softDistance: 8,
         fog: true,
     };
 
@@ -244,6 +245,12 @@ export default class BoatThreeActor extends ThreeActorBase {
     public override setupDebug(folder: FolderApi): void {
         const boatFolder = folder.addFolder({ title: 'Boat', expanded: false });
         super.setupDebug(boatFolder);
+        boatFolder.addBinding(this._lampBeamMaterial.softDistance, 'value', {
+            label: 'beamSoftDistance',
+            min: 0.1,
+            max: 20,
+            step: 0.1,
+        });
     }
 
     public get lampShadow(): Node<'vec3'> {
