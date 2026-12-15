@@ -50,7 +50,7 @@ export default class BoatThreeActor extends ThreeActorBase {
     private static readonly _LAMP_BEAM_RADIAL_SEGMENTS: number = 32;
     private static readonly _LAMP_BEAM_MATERIAL_PARAMETERS: BeamThreeMaterialParameters = {
         color: BoatThreeActor._LAMP_LIGHT_COLOR,
-        intensity: 0.35,
+        intensity: 0.875,
         lengthFalloff: 1.6,
         edgeFalloff: 2,
         fog: true,

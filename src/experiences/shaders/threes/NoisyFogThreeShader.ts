@@ -36,6 +36,8 @@ interface NoisyFogParams {
     beamClear: number;
     fogZoneDensity: number;
     fogZoneBeamClear: number;
+    scatter: number;
+    fogZoneScatter: number;
     glowStrength: number;
     glowSharpness: number;
     glowHeight: number;
@@ -55,7 +57,7 @@ export default class NoisyFogThreeShader {
     private static readonly _NOISE_OCTAVES: number = 3;
     private static readonly _NOISE_SEED: number = 3;
     private static readonly _DEFAULT_PARAMS: NoisyFogParams = {
-        density: 0.04,
+        density: 0.09,
         noiseScale: 0.1,
         verticalScale: 2.4,
         driftX: 0.06,
@@ -65,9 +67,11 @@ export default class NoisyFogThreeShader {
         colorVariation: 0.3,
         haze: 0.22,
         hazeFalloff: 0.2,
-        beamClear: 0.88,
+        beamClear: 0.6,
         fogZoneDensity: 1.8,
-        fogZoneBeamClear: 0.7,
+        fogZoneBeamClear: 0.35,
+        scatter: 0.1,
+        fogZoneScatter: 0.22,
         glowStrength: 0.3,
         glowSharpness: 40,
         glowHeight: 30,
@@ -86,6 +90,7 @@ export default class NoisyFogThreeShader {
     private readonly _haze: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
     private readonly _hazeFalloff: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
     private readonly _beamClear: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _scatter: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
     private readonly _glowColor: UniformNode<'color', Color> = uniform(
         new Color(NoisyFogThreeShader._DEFAULT_GLOW_COLOR)
     ).setGroup(renderGroup);
@@ -162,17 +167,19 @@ export default class NoisyFogThreeShader {
         const noisePosition = positionWorld.mul(this._noiseScale).add(this._drift.mul(this._time));
         const noise = this.getNoiseNode(noisePosition);
         const depth = positionView.z.negate().mul(float(1).add(this._noiseStrength.mul(noise.sub(0.5))));
+        const light = this._lampBeam.getLightNode(positionWorld);
         const distanceFactor = mix(
             this._getDistanceFactorNode(depth),
             this._getDistanceFactorNode(depth.mul(float(1).sub(this._beamClear))),
-            this._lampBeam.getLightNode(positionWorld)
+            light
         );
         const haze = exp(positionWorld.y.max(0).negate().mul(this._hazeFalloff));
         const factor = distanceFactor.add(haze.mul(noise).mul(this._haze)).clamp(0, 1);
         const tint = float(1).add(this._colorVariation.mul(noise.sub(0.5)).mul(float(1).sub(factor)));
         const viewDirection = this.getViewDirectionNode();
         const glow = this.getGlowNode(viewDirection, this.getSkyNoiseNode(viewDirection));
-        return fog(this._color.mul(tint).add(glow), factor);
+        const scatter = light.mul(this._scatter).mul(noise.mul(2));
+        return fog(this._color.mul(tint).add(glow).add(scatter), factor);
     }
 
     private _getDistanceFactorNode(depth: Node<'float'>): Node<'float'> {
@@ -181,11 +188,12 @@ export default class NoisyFogThreeShader {
     }
 
     public update(time: number): void {
-        const { density, beamClear, fogZoneDensity, fogZoneBeamClear } = this._params;
+        const { density, beamClear, scatter, fogZoneDensity, fogZoneBeamClear, fogZoneScatter } = this._params;
         const fogWeight = ZoneModel.getBoatWeight(ZoneId.FOG);
         this._time.value = time;
         this._density.value = density * MathUtils.lerp(1, fogZoneDensity, fogWeight);
         this._beamClear.value = MathUtils.lerp(beamClear, fogZoneBeamClear, fogWeight);
+        this._scatter.value = MathUtils.lerp(scatter, fogZoneScatter, fogWeight);
     }
 
     public dispose(): void {
@@ -205,6 +213,8 @@ export default class NoisyFogThreeShader {
         fogFolder.addBinding(this._params, 'beamClear', { min: 0, max: 1, step: 0.01 });
         fogFolder.addBinding(this._params, 'fogZoneDensity', { min: 1, max: 5, step: 0.05 });
         fogFolder.addBinding(this._params, 'fogZoneBeamClear', { min: 0, max: 1, step: 0.01 });
+        fogFolder.addBinding(this._params, 'scatter', { min: 0, max: 0.5, step: 0.005 });
+        fogFolder.addBinding(this._params, 'fogZoneScatter', { min: 0, max: 0.5, step: 0.005 });
         fogFolder.addBinding(this._glowColor, 'value', { label: 'glowColor', color: { type: 'float' } });
         fogFolder.addBinding(this._params, 'glowStrength', { min: 0, max: 2, step: 0.01 });
         fogFolder.addBinding(this._params, 'glowSharpness', { min: 1, max: 200, step: 1 });

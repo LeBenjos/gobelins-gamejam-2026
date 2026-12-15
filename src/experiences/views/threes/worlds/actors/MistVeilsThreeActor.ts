@@ -1,4 +1,6 @@
+import { ZoneId } from '@/constants/ZoneId';
 import BoatModel from '@/models/BoatModel';
+import ZoneModel from '@/models/ZoneModel';
 import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
 import type NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
 import NoiseTextureUtils from '@/utils/NoiseTextureUtils';
@@ -36,6 +38,7 @@ interface MistVeilsParams {
     recycleDistance: number;
     behind: number;
     drift: number;
+    fogZoneOpacity: number;
 }
 
 export default class MistVeilsThreeActor extends ThreeActorBase {
@@ -47,7 +50,7 @@ export default class MistVeilsThreeActor extends ThreeActorBase {
     private static readonly _TEXTURE_NOISE_SCALE: number = 8;
     private static readonly _TEXTURE_SEED: number = 2;
     private static readonly _DEFAULT_COLOR: number = 0x9a9a9a;
-    private static readonly _DEFAULT_OPACITY: number = 0.18;
+    private static readonly _DEFAULT_OPACITY: number = 0.7;
     private static readonly _DEFAULT_AMBIENT_VISIBILITY: number = 0;
     private static readonly _DEFAULT_NEAR_FADE_START: number = 3;
     private static readonly _DEFAULT_NEAR_FADE_END: number = 14;
@@ -65,6 +68,7 @@ export default class MistVeilsThreeActor extends ThreeActorBase {
         recycleDistance: 62,
         behind: 24,
         drift: 0.5,
+        fogZoneOpacity: 2,
     };
 
     private readonly _noisyFog: NoisyFogThreeShader;
@@ -73,6 +77,7 @@ export default class MistVeilsThreeActor extends ThreeActorBase {
     private readonly _params: MistVeilsParams = { ...MistVeilsThreeActor._DEFAULT_PARAMS };
     private readonly _color: UniformNode<'color', Color> = uniform(new Color(MistVeilsThreeActor._DEFAULT_COLOR));
     private readonly _opacity: UniformNode<'float', number> = uniform(MistVeilsThreeActor._DEFAULT_OPACITY);
+    private readonly _zoneOpacity: UniformNode<'float', number> = uniform(1);
     private readonly _ambientVisibility: UniformNode<'float', number> = uniform(
         MistVeilsThreeActor._DEFAULT_AMBIENT_VISIBILITY
     );
@@ -145,6 +150,7 @@ export default class MistVeilsThreeActor extends ThreeActorBase {
         const glareBoost = float(1).add(this._glareStrength.mul(glare));
         return texture(this._texture, uv())
             .a.mul(this._opacity)
+            .mul(this._zoneOpacity)
             .mul(light)
             .mul(glareBoost)
             .mul(nearFade)
@@ -189,7 +195,8 @@ export default class MistVeilsThreeActor extends ThreeActorBase {
 
     public override update(dt: number): void {
         super.update(dt);
-        const { recycleDistance, behind, drift } = this._params;
+        const { recycleDistance, behind, drift, fogZoneOpacity } = this._params;
+        this._zoneOpacity.value = MathUtils.lerp(1, fogZoneOpacity, ZoneModel.getBoatWeight(ZoneId.FOG));
         const forwardX = Math.sin(BoatModel.heading);
         const forwardZ = Math.cos(BoatModel.heading);
         for (let index = 0; index < MistVeilsThreeActor._COUNT; index++) {
@@ -232,5 +239,6 @@ export default class MistVeilsThreeActor extends ThreeActorBase {
         veilsFolder.addBinding(this._params, 'ahead', { min: 0, max: 80, step: 1 });
         veilsFolder.addBinding(this._params, 'maxRadius', { min: 1, max: 120, step: 1 });
         veilsFolder.addBinding(this._params, 'drift', { min: 0, max: 5, step: 0.05 });
+        veilsFolder.addBinding(this._params, 'fogZoneOpacity', { min: 1, max: 10, step: 0.1 });
     }
 }
