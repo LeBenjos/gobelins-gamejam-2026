@@ -125,6 +125,10 @@ class LampModel {
         this._distance = MathUtils.lerp(this._params.minTargetDistance, this._params.maxTargetDistance, 0.5);
     }
 
+    public cut(): void {
+        this._charge = 0;
+    }
+
     public updateCharge(dt: number, crankSpeed: number): void {
         if (this._isOverloaded) return;
         const { rechargeRate, drainRate, nearDrainFactor, farDrainFactor } = this._params;

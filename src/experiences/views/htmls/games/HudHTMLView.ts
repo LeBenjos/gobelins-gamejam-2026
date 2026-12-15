@@ -6,6 +6,7 @@ import ThreeCameraManager from '@/managers/threes/ThreeCameraManager';
 import TickerManager from '@/managers/TickerManager';
 import BoatModel from '@/models/BoatModel';
 import GameModel from '@/models/GameModel';
+import HornModel from '@/models/HornModel';
 import HullModel from '@/models/HullModel';
 import LampModel from '@/models/LampModel';
 import LighthouseModel from '@/models/LighthouseModel';
@@ -21,6 +22,8 @@ export default class HudHTMLView extends HTMLViewBase {
     private static readonly _HULL_SELECTOR: string = '.hud-hull';
     private static readonly _CHARGE_SELECTOR: string = '.hud-charge';
     private static readonly _CHARGE_FILL_SELECTOR: string = '.hud-charge-fill';
+    private static readonly _HORN_SELECTOR: string = '.hud-horn';
+    private static readonly _HORN_FILL_SELECTOR: string = '.hud-horn-fill';
     private static readonly _ALERT_SELECTOR: string = '.hud-alert';
     private static readonly _DISTANCE_SELECTOR: string = '.hud-distance';
     private static readonly _TIMER_SELECTOR: string = '.hud-timer';
@@ -31,6 +34,7 @@ export default class HudHTMLView extends HTMLViewBase {
     private static readonly _LOST_CLASS_NAME: string = 'is-lost';
     private static readonly _LOW_CLASS_NAME: string = 'is-low';
     private static readonly _VISIBLE_CLASS_NAME: string = 'is-visible';
+    private static readonly _READY_CLASS_NAME: string = 'is-ready';
     private static readonly _HEATING_CLASS_NAME: string = 'is-heating';
     private static readonly _OVERLOADED_CLASS_NAME: string = 'is-overloaded';
     private static readonly _CALIBRATING_CLASS_NAME: string = 'is-calibrating';
@@ -41,6 +45,7 @@ export default class HudHTMLView extends HTMLViewBase {
     private static readonly _LIGHTHOUSE_TOP_STEPS_PER_PERCENT: number = 2;
     private static readonly _CHARGE_PROPERTY: string = '--charge';
     private static readonly _CHARGE_STEPS: number = 100;
+    private static readonly _HORN_PROPERTY: string = '--horn';
     private static readonly _FLASH_OPACITY: number = 0.45;
     private static readonly _FLASH_DURATION: number = 0.6;
     private static readonly _FLASH_EASE: string = 'power2.out';
@@ -53,6 +58,8 @@ export default class HudHTMLView extends HTMLViewBase {
     private readonly _hull: HTMLDivElement;
     private readonly _charge: HTMLDivElement;
     private readonly _chargeFill: HTMLSpanElement;
+    private readonly _horn: HTMLDivElement;
+    private readonly _hornFill: HTMLSpanElement;
     private readonly _alert: HTMLParagraphElement;
     private readonly _distance: HTMLSpanElement;
     private readonly _timer: HTMLSpanElement;
@@ -65,6 +72,8 @@ export default class HudHTMLView extends HTMLViewBase {
     private _shownChargeStep = -1;
     private _isChargeShownLow = false;
     private _isChargeShownHeating = false;
+    private _shownHornStep = -1;
+    private _isHornShownReady = false;
     private _isAlertShownOverloaded = false;
     private _isAlertShownCalibrating = false;
     private _shownDevice: InputDevice | null = null;
@@ -77,6 +86,8 @@ export default class HudHTMLView extends HTMLViewBase {
         this._hull = DomUtils.GetElement(this._htmlElement, HudHTMLView._HULL_SELECTOR, HTMLDivElement);
         this._charge = DomUtils.GetElement(this._htmlElement, HudHTMLView._CHARGE_SELECTOR, HTMLDivElement);
         this._chargeFill = DomUtils.GetElement(this._htmlElement, HudHTMLView._CHARGE_FILL_SELECTOR, HTMLSpanElement);
+        this._horn = DomUtils.GetElement(this._htmlElement, HudHTMLView._HORN_SELECTOR, HTMLDivElement);
+        this._hornFill = DomUtils.GetElement(this._htmlElement, HudHTMLView._HORN_FILL_SELECTOR, HTMLSpanElement);
         this._alert = DomUtils.GetElement(this._htmlElement, HudHTMLView._ALERT_SELECTOR, HTMLParagraphElement);
         this._distance = DomUtils.GetElement(this._htmlElement, HudHTMLView._DISTANCE_SELECTOR, HTMLSpanElement);
         this._timer = DomUtils.GetElement(this._htmlElement, HudHTMLView._TIMER_SELECTOR, HTMLSpanElement);
@@ -112,6 +123,9 @@ export default class HudHTMLView extends HTMLViewBase {
         this._charge.classList.remove(HudHTMLView._LOW_CLASS_NAME);
         this._isChargeShownHeating = false;
         this._charge.classList.remove(HudHTMLView._HEATING_CLASS_NAME);
+        this._shownHornStep = -1;
+        this._isHornShownReady = false;
+        this._horn.classList.remove(HudHTMLView._READY_CLASS_NAME);
         this._isAlertShownOverloaded = false;
         this._isAlertShownCalibrating = false;
         this._shownDevice = null;
@@ -196,6 +210,17 @@ export default class HudHTMLView extends HTMLViewBase {
         this._charge.classList.toggle(HudHTMLView._HEATING_CLASS_NAME, isHeating);
     }
 
+    private _updateHorn(): void {
+        const step = Math.round(HornModel.readiness * HudHTMLView._CHARGE_STEPS);
+        if (step !== this._shownHornStep) {
+            this._shownHornStep = step;
+            this._hornFill.style.setProperty(HudHTMLView._HORN_PROPERTY, String(step / HudHTMLView._CHARGE_STEPS));
+        }
+        if (HornModel.isReady === this._isHornShownReady) return;
+        this._isHornShownReady = HornModel.isReady;
+        this._horn.classList.toggle(HudHTMLView._READY_CLASS_NAME, this._isHornShownReady);
+    }
+
     private _updateAlert(): void {
         const isOverloaded = LampModel.isOverloaded;
         if (isOverloaded) this._updateAlertDevice();
@@ -247,6 +272,7 @@ export default class HudHTMLView extends HTMLViewBase {
         this._updateDistance();
         this._updateTimer();
         this._updateCharge();
+        this._updateHorn();
         this._updateAlert();
     };
 }

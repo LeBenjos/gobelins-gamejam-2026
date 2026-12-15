@@ -1,6 +1,9 @@
 import RocksModel from '@/models/RocksModel';
+import type HornThreeShader from '@/shaders/threes/HornThreeShader';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
-import { BoxGeometry, InstancedMesh, MeshStandardMaterial, Object3D, type MeshStandardMaterialParameters } from 'three';
+import { BoxGeometry, InstancedMesh, Object3D, type MeshStandardMaterialParameters } from 'three';
+import { color, max, output, positionWorld, smoothstep, uv, vec4 } from 'three/tsl';
+import { MeshStandardNodeMaterial } from 'three/webgpu';
 
 export default class RocksThreeActor extends ThreeActorBase {
     private static readonly _DEFAULT_MATERIAL_OPTIONS: MeshStandardMaterialParameters = {
@@ -9,15 +12,21 @@ export default class RocksThreeActor extends ThreeActorBase {
     };
 
     private static readonly _SINK: number = 0.6;
+    private static readonly _REVEAL_COLOR: number = 0xd8e4ff;
+    private static readonly _REVEAL_INTENSITY: number = 0.6;
+    private static readonly _REVEAL_EDGE_START: number = 0.9;
+    private static readonly _UV_CENTER: number = 0.5;
 
+    private readonly _horn: HornThreeShader;
     private readonly _geometry: BoxGeometry;
-    private readonly _material: MeshStandardMaterial;
+    private readonly _material: MeshStandardNodeMaterial;
     private readonly _mesh: InstancedMesh;
     private readonly _instance = new Object3D();
     private _isDirty = true;
 
-    constructor() {
+    constructor(horn: HornThreeShader) {
         super();
+        this._horn = horn;
         this._geometry = this._generateGeometry();
         this._material = this._generateMaterial();
         this._mesh = this._generateMesh();
@@ -29,8 +38,16 @@ export default class RocksThreeActor extends ThreeActorBase {
         return geometry;
     }
 
-    private _generateMaterial(): MeshStandardMaterial {
-        return new MeshStandardMaterial(RocksThreeActor._DEFAULT_MATERIAL_OPTIONS);
+    private _generateMaterial(): MeshStandardNodeMaterial {
+        const material = new MeshStandardNodeMaterial(RocksThreeActor._DEFAULT_MATERIAL_OPTIONS);
+        const faceUv = uv().sub(RocksThreeActor._UV_CENTER).abs().mul(2);
+        const edge = smoothstep(RocksThreeActor._REVEAL_EDGE_START, 1, max(faceUv.x, faceUv.y));
+        const reveal = color(RocksThreeActor._REVEAL_COLOR)
+            .mul(this._horn.getRevealNode(positionWorld).min(1))
+            .mul(edge)
+            .mul(RocksThreeActor._REVEAL_INTENSITY);
+        material.outputNode = output.add(vec4(reveal, 0));
+        return material;
     }
 
     private _generateMesh(): InstancedMesh {
