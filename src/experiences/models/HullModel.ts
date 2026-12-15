@@ -46,10 +46,6 @@ class HullModel {
         hullFolder.addBinding(this._params, 'invincibilityDuration', { min: 0, max: 5, step: 0.1 });
     }
 
-    public get maxPoints(): number {
-        return this._params.points;
-    }
-
     public get points(): number {
         return this._points;
     }

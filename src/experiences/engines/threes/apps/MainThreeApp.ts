@@ -171,16 +171,13 @@ class MainThreeApp extends ThreeAppBase {
 
     private readonly _onCameraControllerChange = (): void => {
         ThreeCameraManager.setCamera(this._currentCameraController.camera);
+        AudioManager.setListener(this._currentCameraController.camera);
     };
 
     private readonly _onViewChange = (viewId: ThreeViewId): void => {
         const cameraId = MainThreeApp._VIEW_CAMERA_IDS.get(viewId);
         if (!cameraId) throw new Error(`[MainThreeApp]: no camera declared for view '${viewId}'`);
         this.setCurrentCameraController(cameraId);
-    };
-
-    private readonly _onCameraControllerChange = (): void => {
-        AudioManager.setListener(this._currentCameraController.camera);
     };
 
     private readonly _onKeyDown = (e: KeyboardEvent): void => {

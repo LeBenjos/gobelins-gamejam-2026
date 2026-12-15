@@ -154,11 +154,6 @@ export default class LighthouseThreeActor extends ThreeActorBase {
         return lantern;
     }
 
-    public override setupDebug(folder: FolderApi): void {
-        const lighthouseFolder = folder.addFolder({ title: 'Lighthouse', expanded: false });
-        super.setupDebug(lighthouseFolder);
-    }
-  
     private _generateHaloTexture(): CanvasTexture {
         const size = LighthouseThreeActor._HALO_TEXTURE_SIZE;
         const canvas = document.createElement('canvas');
