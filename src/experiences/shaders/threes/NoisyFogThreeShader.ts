@@ -11,6 +11,8 @@ import {
     exp,
     float,
     fog,
+    Fn,
+    If,
     mix,
     positionView,
     positionWorld,
@@ -165,7 +167,7 @@ export default class NoisyFogThreeShader {
     }
 
     public getNoiseNode(position: Node<'vec3'>): Node<'float'> {
-        return texture3D(this._noiseTexture, position.div(NoisyFogThreeShader._NOISE_PERIOD)).r;
+        return texture3D(this._noiseTexture, position.div(NoisyFogThreeShader._NOISE_PERIOD)).level(float(0)).r;
     }
 
     public getViewDirectionNode(): Node<'vec3'> {
@@ -226,7 +228,7 @@ export default class NoisyFogThreeShader {
         const tint = float(1).add(this._colorVariation.mul(noise.sub(0.5)).mul(float(1).sub(factor)));
         const viewDirection = this.getViewDirectionNode();
         const glowBuildUp = smoothstep(this._glowNear, this._glowFar, positionView.z.negate());
-        const glow = this.getGlowNode(viewDirection, this.getSkyNoiseNode(viewDirection)).mul(glowBuildUp);
+        const glow = this._getHorizonGlowNode(viewDirection, glowBuildUp);
         const lanternGlow = lantern
             .mul(this._lanternGlow)
             .mul(
@@ -242,6 +244,16 @@ export default class NoisyFogThreeShader {
             );
         const scatter = light.max(lanternGlow).mul(this._scatter).mul(noise.mul(2));
         return fog(this._color.mul(tint).add(glow).add(scatter), factor);
+    }
+
+    private _getHorizonGlowNode(direction: Node<'vec3'>, buildUp: Node<'float'>): Node<'vec3'> {
+        return Fn(() => {
+            const glow = vec3(0).toVar();
+            If(direction.y.greaterThan(NoisyFogThreeShader._HORIZON_EDGE_BELOW), () => {
+                glow.assign(this.getGlowNode(direction, this.getSkyNoiseNode(direction)).mul(buildUp));
+            });
+            return glow;
+        })();
     }
 
     private _getFactorNode(noise: Node<'float'>, light: Node<'float'>, lantern: Node<'float'>): Node<'float'> {
