@@ -53,6 +53,9 @@ export default class BoatThreeActor extends ThreeActorBase {
         intensity: 0.875,
         lengthFalloff: 1.6,
         edgeFalloff: 2,
+        coreFalloff: 1,
+        coreStrength: 0,
+        mist: 0,
         fog: true,
     };
 

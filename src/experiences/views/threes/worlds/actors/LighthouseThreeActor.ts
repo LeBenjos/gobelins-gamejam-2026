@@ -2,6 +2,7 @@ import SpinThreeBehavior from '@/behaviors/threes/SpinThreeBehavior';
 import BeamThreeMaterial, { type BeamThreeMaterialParameters } from '@/materials/threes/beams/BeamThreeMaterial';
 import BoatModel from '@/models/BoatModel';
 import LighthouseModel from '@/models/LighthouseModel';
+import type NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import {
     AdditiveBlending,
@@ -18,6 +19,7 @@ import {
     SpriteMaterial,
     type MeshStandardMaterialParameters,
 } from 'three';
+import { positionWorld } from 'three/tsl';
 import type { FolderApi } from 'tweakpane';
 
 interface BeamParams {
@@ -45,16 +47,20 @@ export default class LighthouseThreeActor extends ThreeActorBase {
     private static readonly _BEAM_COUNT: number = 2;
     private static readonly _BEAM_RADIAL_SEGMENTS: number = 32;
     private static readonly _BEAM_TURN_DURATION: number = 8;
+    private static readonly _BEAM_MIST_SCALE: number = 0.02;
     private static readonly _BEAM_MATERIAL_PARAMETERS: BeamThreeMaterialParameters = {
         color: LighthouseThreeActor._LIGHT_COLOR,
-        intensity: 0.45,
-        lengthFalloff: 0.8,
+        intensity: 0.3,
+        lengthFalloff: 1.5,
         edgeFalloff: 1.5,
+        coreFalloff: 12,
+        coreStrength: 3,
+        mist: 1,
         fog: false,
     };
     private static readonly _DEFAULT_BEAM_PARAMS: BeamParams = {
         length: 1600,
-        halfAngle: 1,
+        halfAngle: 3,
         tilt: -1.5,
     };
     private static readonly _DEFAULT_TOWER_MATERIAL_OPTIONS: MeshStandardMaterialParameters = {
@@ -62,6 +68,7 @@ export default class LighthouseThreeActor extends ThreeActorBase {
         roughness: 0.9,
     };
 
+    private readonly _noisyFog: NoisyFogThreeShader;
     private readonly _towerGeometry: CylinderGeometry;
     private readonly _towerMaterial: MeshStandardMaterial;
     private readonly _tower: Mesh;
@@ -78,8 +85,9 @@ export default class LighthouseThreeActor extends ThreeActorBase {
     private readonly _beams: Mesh[];
     private readonly _beamSpinBehavior: SpinThreeBehavior;
 
-    constructor() {
+    constructor(noisyFog: NoisyFogThreeShader) {
         super();
+        this._noisyFog = noisyFog;
         this._towerGeometry = this._generateTowerGeometry();
         this._towerMaterial = this._generateTowerMaterial();
         this._tower = this._generateTower();
@@ -181,7 +189,8 @@ export default class LighthouseThreeActor extends ThreeActorBase {
     }
 
     private _generateBeamMaterial(): BeamThreeMaterial {
-        return new BeamThreeMaterial(LighthouseThreeActor._BEAM_MATERIAL_PARAMETERS);
+        const mistNoise = this._noisyFog.getDriftingNoiseNode(positionWorld.mul(LighthouseThreeActor._BEAM_MIST_SCALE));
+        return new BeamThreeMaterial(LighthouseThreeActor._BEAM_MATERIAL_PARAMETERS, mistNoise);
     }
 
     private _generateBeamPivot(): Group {
@@ -271,5 +280,18 @@ export default class LighthouseThreeActor extends ThreeActorBase {
             max: 8,
             step: 0.1,
         });
+        beamFolder.addBinding(this._beamMaterial.coreFalloff, 'value', {
+            label: 'coreFalloff',
+            min: 1,
+            max: 40,
+            step: 0.5,
+        });
+        beamFolder.addBinding(this._beamMaterial.coreStrength, 'value', {
+            label: 'coreStrength',
+            min: 0,
+            max: 10,
+            step: 0.1,
+        });
+        beamFolder.addBinding(this._beamMaterial.mist, 'value', { label: 'mist', min: 0, max: 1, step: 0.01 });
     }
 }

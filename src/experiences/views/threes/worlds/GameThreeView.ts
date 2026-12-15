@@ -79,7 +79,7 @@ export default class GameThreeView extends ThreeViewBase {
             new SkyThreeActor(atmosphere.noisyFog),
             new WaterThreeActor(waves),
             new MistVeilsThreeActor(atmosphere.noisyFog, atmosphere.lampBeam, boat.lampShadow),
-            new LighthouseThreeActor(),
+            new LighthouseThreeActor(atmosphere.noisyFog),
             new RocksThreeActor(atmosphere.horn, atmosphere.noisyFog),
             boat,
         ];

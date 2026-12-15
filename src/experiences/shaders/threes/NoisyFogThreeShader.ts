@@ -193,9 +193,12 @@ export default class NoisyFogThreeShader {
         return smoothstep(fadeStart, this._glowFar, positionView.z.negate());
     }
 
+    public getDriftingNoiseNode(position: Node<'vec3'>): Node<'float'> {
+        return this.getNoiseNode(position.add(this._drift.mul(this._time)));
+    }
+
     private _generateNode(): Node {
-        const noisePosition = positionWorld.mul(this._noiseScale).add(this._drift.mul(this._time));
-        const noise = this.getNoiseNode(noisePosition);
+        const noise = this.getDriftingNoiseNode(positionWorld.mul(this._noiseScale));
         const depth = positionView.z.negate().mul(float(1).add(this._noiseStrength.mul(noise.sub(0.5))));
         const light = this._lampBeam.getLightNode(positionWorld);
         const distanceFactor = mix(

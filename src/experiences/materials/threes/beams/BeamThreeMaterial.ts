@@ -1,5 +1,14 @@
 import { AdditiveBlending, Color, ConeGeometry, DoubleSide } from 'three';
-import { float, positionGeometry, positionView, transformNormalToView, uniform, vec3 } from 'three/tsl';
+import {
+    float,
+    mix,
+    positionGeometry,
+    positionView,
+    smoothstep,
+    transformNormalToView,
+    uniform,
+    vec3,
+} from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node, type UniformNode } from 'three/webgpu';
 
 export interface BeamThreeMaterialParameters {
@@ -7,16 +16,26 @@ export interface BeamThreeMaterialParameters {
     intensity: number;
     lengthFalloff: number;
     edgeFalloff: number;
+    coreFalloff: number;
+    coreStrength: number;
+    mist: number;
     fog: boolean;
 }
 
 export default class BeamThreeMaterial extends MeshBasicNodeMaterial {
+    private static readonly _MIST_LOW: number = 0.35;
+    private static readonly _MIST_HIGH: number = 0.65;
+    private static readonly _MIST_GAIN: number = 2;
+
     private readonly _beamColor: UniformNode<'color', Color>;
     private readonly _intensity: UniformNode<'float', number>;
     private readonly _lengthFalloff: UniformNode<'float', number>;
     private readonly _edgeFalloff: UniformNode<'float', number>;
+    private readonly _coreFalloff: UniformNode<'float', number>;
+    private readonly _coreStrength: UniformNode<'float', number>;
+    private readonly _mist: UniformNode<'float', number>;
 
-    constructor(parameters: BeamThreeMaterialParameters) {
+    constructor(parameters: BeamThreeMaterialParameters, mistNoiseNode: Node<'float'> | null = null) {
         super({
             transparent: true,
             depthWrite: false,
@@ -28,8 +47,12 @@ export default class BeamThreeMaterial extends MeshBasicNodeMaterial {
         this._intensity = uniform(parameters.intensity);
         this._lengthFalloff = uniform(parameters.lengthFalloff);
         this._edgeFalloff = uniform(parameters.edgeFalloff);
+        this._coreFalloff = uniform(parameters.coreFalloff);
+        this._coreStrength = uniform(parameters.coreStrength);
+        this._mist = uniform(parameters.mist);
         this.colorNode = this._beamColor;
-        this.opacityNode = this._generateOpacityNode();
+        const opacity = this._generateOpacityNode();
+        this.opacityNode = mistNoiseNode ? opacity.mul(this._generateMistNode(mistNoiseNode)) : opacity;
     }
 
     public static CreateGeometry(radialSegments: number): ConeGeometry {
@@ -40,11 +63,19 @@ export default class BeamThreeMaterial extends MeshBasicNodeMaterial {
     }
 
     private _generateOpacityNode(): Node<'float'> {
-        const along = float(1).sub(positionGeometry.z).clamp(0, 1).pow(this._lengthFalloff);
+        const nearness = float(1).sub(positionGeometry.z).clamp(0, 1);
+        const along = nearness.pow(this._lengthFalloff);
         const coneNormal = vec3(positionGeometry.xy, positionGeometry.xy.length().negate());
         const viewNormal = transformNormalToView(coneNormal).normalize();
         const facing = viewNormal.dot(positionView.normalize().negate()).abs();
-        return this._intensity.mul(along).mul(facing.pow(this._edgeFalloff));
+        const core = facing.pow(this._coreFalloff).mul(this._coreStrength).mul(nearness);
+        return this._intensity.mul(along).mul(facing.pow(this._edgeFalloff).add(core));
+    }
+
+    private _generateMistNode(mistNoiseNode: Node<'float'>): Node<'float'> {
+        const patches = smoothstep(BeamThreeMaterial._MIST_LOW, BeamThreeMaterial._MIST_HIGH, mistNoiseNode);
+        const distance = positionGeometry.z.clamp(0, 1);
+        return mix(float(1), patches.mul(BeamThreeMaterial._MIST_GAIN), this._mist.mul(distance));
     }
 
     public get intensity(): UniformNode<'float', number> {
@@ -57,5 +88,17 @@ export default class BeamThreeMaterial extends MeshBasicNodeMaterial {
 
     public get edgeFalloff(): UniformNode<'float', number> {
         return this._edgeFalloff;
+    }
+
+    public get coreFalloff(): UniformNode<'float', number> {
+        return this._coreFalloff;
+    }
+
+    public get coreStrength(): UniformNode<'float', number> {
+        return this._coreStrength;
+    }
+
+    public get mist(): UniformNode<'float', number> {
+        return this._mist;
     }
 }
