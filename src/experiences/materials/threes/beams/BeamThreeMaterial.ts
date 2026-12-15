@@ -1,5 +1,6 @@
 import { AdditiveBlending, Color, ConeGeometry, DoubleSide } from 'three';
 import {
+    cameraFar,
     float,
     mix,
     positionGeometry,
@@ -26,6 +27,9 @@ export default class BeamThreeMaterial extends MeshBasicNodeMaterial {
     private static readonly _MIST_LOW: number = 0.35;
     private static readonly _MIST_HIGH: number = 0.65;
     private static readonly _MIST_GAIN: number = 2;
+    private static readonly _END_FADE_START: number = 0.75;
+    private static readonly _FAR_FADE_START: number = 0.7;
+    private static readonly _FAR_FADE_END: number = 0.95;
 
     private readonly _beamColor: UniformNode<'color', Color>;
     private readonly _intensity: UniformNode<'float', number>;
@@ -64,12 +68,20 @@ export default class BeamThreeMaterial extends MeshBasicNodeMaterial {
 
     private _generateOpacityNode(): Node<'float'> {
         const nearness = float(1).sub(positionGeometry.z).clamp(0, 1);
-        const along = nearness.pow(this._lengthFalloff);
+        const endFade = float(1).sub(smoothstep(BeamThreeMaterial._END_FADE_START, 1, positionGeometry.z));
+        const along = nearness.pow(this._lengthFalloff).mul(endFade);
         const coneNormal = vec3(positionGeometry.xy, positionGeometry.xy.length().negate());
         const viewNormal = transformNormalToView(coneNormal).normalize();
         const facing = viewNormal.dot(positionView.normalize().negate()).abs();
         const core = facing.pow(this._coreFalloff).mul(this._coreStrength).mul(nearness);
-        return this._intensity.mul(along).mul(facing.pow(this._edgeFalloff).add(core));
+        const farFade = float(1).sub(
+            smoothstep(
+                cameraFar.mul(BeamThreeMaterial._FAR_FADE_START),
+                cameraFar.mul(BeamThreeMaterial._FAR_FADE_END),
+                positionView.z.negate()
+            )
+        );
+        return this._intensity.mul(along).mul(farFade).mul(facing.pow(this._edgeFalloff).add(core));
     }
 
     private _generateMistNode(mistNoiseNode: Node<'float'>): Node<'float'> {
