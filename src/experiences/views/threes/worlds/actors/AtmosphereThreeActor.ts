@@ -1,17 +1,49 @@
+import TickerManager from '@/managers/TickerManager';
+import HornThreeShader from '@/shaders/threes/HornThreeShader';
+import LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
+import NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
-import { HemisphereLight } from 'three';
+import { DirectionalLight, Group, HemisphereLight, type Scene } from 'three';
 import type { FolderApi } from 'tweakpane';
 
 export default class AtmosphereThreeActor extends ThreeActorBase {
-    private static readonly _DEFAULT_SKY_COLOR: number = 0xffffff;
-    private static readonly _DEFAULT_GROUND_COLOR: number = 0x444444;
-    private static readonly _DEFAULT_LIGHT_INTENSITY: number = 2;
+    private static readonly _DEFAULT_SKY_COLOR: number = 0xb0b0b0;
+    private static readonly _DEFAULT_GROUND_COLOR: number = 0x080808;
+    private static readonly _DEFAULT_LIGHT_INTENSITY: number = 0.02;
+    private static readonly _DEBUG_SKY_COLOR: number = 0x9fb4d8;
+    private static readonly _DEBUG_GROUND_COLOR: number = 0x1b2638;
+    private static readonly _DEBUG_HEMISPHERE_INTENSITY: number = 1.2;
+    private static readonly _DEBUG_SUN_INTENSITY: number = 2;
+    private static readonly _DEBUG_SUN_POSITION_X: number = 5;
+    private static readonly _DEBUG_SUN_POSITION_Y: number = 10;
+    private static readonly _DEBUG_SUN_POSITION_Z: number = 3;
 
+    private readonly _scene: Scene;
+    private readonly _lampBeam: LampBeamThreeShader;
+    private readonly _noisyFog: NoisyFogThreeShader;
+    private readonly _horn: HornThreeShader;
     private readonly _light: HemisphereLight;
+    private _debugLights: Group | null = null;
 
-    constructor() {
+    constructor(scene: Scene) {
         super();
+        this._scene = scene;
+        this._lampBeam = this._generateLampBeam();
+        this._noisyFog = this._generateNoisyFog();
+        this._horn = this._generateHorn();
         this._light = this._generateLight();
+    }
+
+    private _generateLampBeam(): LampBeamThreeShader {
+        return new LampBeamThreeShader();
+    }
+
+    private _generateNoisyFog(): NoisyFogThreeShader {
+        return new NoisyFogThreeShader(this._lampBeam);
+    }
+
+    private _generateHorn(): HornThreeShader {
+        return new HornThreeShader();
     }
 
     private _generateLight(): HemisphereLight {
@@ -24,14 +56,82 @@ export default class AtmosphereThreeActor extends ThreeActorBase {
         return light;
     }
 
+    private _generateDebugLights(): Group {
+        const debugLights = new Group();
+        const hemisphere = new HemisphereLight(
+            AtmosphereThreeActor._DEBUG_SKY_COLOR,
+            AtmosphereThreeActor._DEBUG_GROUND_COLOR,
+            AtmosphereThreeActor._DEBUG_HEMISPHERE_INTENSITY
+        );
+        const sun = new DirectionalLight(0xffffff, AtmosphereThreeActor._DEBUG_SUN_INTENSITY);
+        sun.position.set(
+            AtmosphereThreeActor._DEBUG_SUN_POSITION_X,
+            AtmosphereThreeActor._DEBUG_SUN_POSITION_Y,
+            AtmosphereThreeActor._DEBUG_SUN_POSITION_Z
+        );
+        debugLights.add(hemisphere, sun);
+        debugLights.visible = false;
+        this.add(debugLights);
+        return debugLights;
+    }
+
+    public override init(): void {
+        this.reset();
+        super.init();
+        this._scene.background = this._noisyFog.color;
+        this._applyDebugLights();
+    }
+
+    public override reset(): void {
+        super.reset();
+        this._scene.background = null;
+        this._scene.fogNode = null;
+    }
+
+    private _applyDebugLights(): void {
+        const isDebugLightOn = this._debugLights?.visible ?? false;
+        this._scene.fogNode = isDebugLightOn ? null : this._noisyFog.node;
+    }
+
+    public override update(dt: number): void {
+        super.update(dt);
+        this._lampBeam.update();
+        this._noisyFog.update(TickerManager.elapsedTime);
+        this._horn.update();
+    }
+
     public override dispose(): void {
+        this._noisyFog.dispose();
+        this._lampBeam.dispose();
         this._light.dispose();
+        this._debugLights?.traverse((object) => {
+            if (object instanceof HemisphereLight || object instanceof DirectionalLight) object.dispose();
+        });
         super.dispose();
     }
 
     public override setupDebug(folder: FolderApi): void {
         const atmosphereFolder = folder.addFolder({ title: 'Atmosphere', expanded: false });
         super.setupDebug(atmosphereFolder);
-        atmosphereFolder.addBinding(this._light, 'intensity', { min: 0, max: 10, step: 0.01 });
+        this._debugLights = this._generateDebugLights();
+        atmosphereFolder.addBinding(this._light, 'intensity', { min: 0, max: 2, step: 0.01 });
+        atmosphereFolder
+            .addBinding(this._debugLights, 'visible', { label: 'debugLight' })
+            .on('change', () => this._applyDebugLights());
+        this._noisyFog.setupDebug(atmosphereFolder);
+        this._lampBeam.setupDebug(atmosphereFolder);
+        this._horn.setupDebug(atmosphereFolder);
+    }
+
+    public get lampBeam(): LampBeamThreeShader {
+        return this._lampBeam;
+    }
+
+    public get noisyFog(): NoisyFogThreeShader {
+        return this._noisyFog;
+    }
+
+    public get horn(): HornThreeShader {
+        return this._horn;
     }
 }

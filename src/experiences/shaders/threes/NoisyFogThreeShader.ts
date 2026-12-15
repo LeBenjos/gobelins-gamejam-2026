@@ -1,0 +1,279 @@
+import { ZoneId } from '@/constants/ZoneId';
+import LighthouseModel from '@/models/LighthouseModel';
+import ZoneModel from '@/models/ZoneModel';
+import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
+import NoiseTextureUtils from '@/utils/NoiseTextureUtils';
+import { Color, MathUtils, Vector3, type Data3DTexture } from 'three';
+import {
+    cameraPosition,
+    dot,
+    exp,
+    float,
+    fog,
+    mix,
+    positionView,
+    positionWorld,
+    renderGroup,
+    smoothstep,
+    texture3D,
+    uniform,
+    vec3,
+} from 'three/tsl';
+import type { Node, UniformNode } from 'three/webgpu';
+import type { FolderApi } from 'tweakpane';
+
+interface NoisyFogParams {
+    density: number;
+    noiseScale: number;
+    verticalScale: number;
+    driftX: number;
+    driftY: number;
+    driftZ: number;
+    noiseStrength: number;
+    colorVariation: number;
+    haze: number;
+    hazeFalloff: number;
+    beamClear: number;
+    fogZoneDensity: number;
+    fogZoneBeamClear: number;
+    scatter: number;
+    fogZoneScatter: number;
+    glowStrength: number;
+    glowSharpness: number;
+    glowHeight: number;
+    glowMist: number;
+    glowMistSoftness: number;
+    glowMistDrift: number;
+    glowNear: number;
+    glowFar: number;
+}
+
+export default class NoisyFogThreeShader {
+    private static readonly _DEFAULT_COLOR: number = 0x050505;
+    private static readonly _DEFAULT_GLOW_COLOR: number = 0xff1408;
+    private static readonly _NOISE_CENTER: number = 0.5;
+    private static readonly _LOST_FADE_START: number = 0.7;
+    private static readonly _SKY_NOISE_SPREAD: number = 3;
+    private static readonly _SKY_NOISE_HORIZON_FLATTENING: number = 0.25;
+    private static readonly _HORIZON_EDGE_BELOW: number = -0.01;
+    private static readonly _HORIZON_EDGE_ABOVE: number = 0.04;
+    private static readonly _NOISE_TEXTURE_SIZE: number = 32;
+    private static readonly _NOISE_PERIOD: number = 4;
+    private static readonly _NOISE_OCTAVES: number = 3;
+    private static readonly _NOISE_SEED: number = 3;
+    private static readonly _DEFAULT_PARAMS: NoisyFogParams = {
+        density: 0.09,
+        noiseScale: 0.1,
+        verticalScale: 2.4,
+        driftX: 0.06,
+        driftY: -0.02,
+        driftZ: 0.035,
+        noiseStrength: 0.9,
+        colorVariation: 0.3,
+        haze: 0.22,
+        hazeFalloff: 0.1,
+        beamClear: 0.6,
+        fogZoneDensity: 1.8,
+        fogZoneBeamClear: 0.35,
+        scatter: 0.1,
+        fogZoneScatter: 0.22,
+        glowStrength: 0.3,
+        glowSharpness: 40,
+        glowHeight: 30,
+        glowMist: 0.9,
+        glowMistSoftness: 0.22,
+        glowMistDrift: 0.12,
+        glowNear: 15,
+        glowFar: 90,
+    };
+
+    private readonly _params: NoisyFogParams = { ...NoisyFogThreeShader._DEFAULT_PARAMS };
+    private readonly _color: UniformNode<'color', Color> = uniform(
+        new Color(NoisyFogThreeShader._DEFAULT_COLOR)
+    ).setGroup(renderGroup);
+    private readonly _density: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _time: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _noiseScale: UniformNode<'vec3', Vector3> = uniform(new Vector3()).setGroup(renderGroup);
+    private readonly _drift: UniformNode<'vec3', Vector3> = uniform(new Vector3()).setGroup(renderGroup);
+    private readonly _noiseStrength: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _colorVariation: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _haze: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _hazeFalloff: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _beamClear: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _scatter: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _glowColor: UniformNode<'color', Color> = uniform(
+        new Color(NoisyFogThreeShader._DEFAULT_GLOW_COLOR)
+    ).setGroup(renderGroup);
+    private readonly _glowStrength: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _glowSharpness: UniformNode<'float', number> = uniform(1).setGroup(renderGroup);
+    private readonly _glowMist: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _glowMistSoftness: UniformNode<'float', number> = uniform(0.5).setGroup(renderGroup);
+    private readonly _glowMistDrift: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _glowNear: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _glowFar: UniformNode<'float', number> = uniform(1).setGroup(renderGroup);
+    private readonly _glowCenter: UniformNode<'vec3', Vector3> = uniform(new Vector3()).setGroup(renderGroup);
+    private readonly _lampBeam: LampBeamThreeShader;
+    private readonly _noiseTexture: Data3DTexture;
+    private readonly _node: Node;
+
+    constructor(lampBeam: LampBeamThreeShader) {
+        this._lampBeam = lampBeam;
+        this._applyParams();
+        this._noiseTexture = this._generateNoiseTexture();
+        this._node = this._generateNode();
+    }
+
+    private _applyParams(): void {
+        const params = this._params;
+        this._noiseScale.value.set(params.noiseScale, params.noiseScale * params.verticalScale, params.noiseScale);
+        this._drift.value.set(params.driftX, params.driftY, params.driftZ);
+        this._noiseStrength.value = params.noiseStrength;
+        this._colorVariation.value = params.colorVariation;
+        this._haze.value = params.haze;
+        this._hazeFalloff.value = params.hazeFalloff;
+        this._glowStrength.value = params.glowStrength;
+        this._glowSharpness.value = params.glowSharpness;
+        this._glowCenter.value.set(LighthouseModel.x, params.glowHeight, LighthouseModel.z);
+        this._glowMist.value = params.glowMist;
+        this._glowMistSoftness.value = params.glowMistSoftness;
+        this._glowMistDrift.value = params.glowMistDrift;
+        this._glowNear.value = params.glowNear;
+        this._glowFar.value = params.glowFar;
+    }
+
+    private _generateNoiseTexture(): Data3DTexture {
+        return NoiseTextureUtils.CreateFractal3D(
+            NoisyFogThreeShader._NOISE_TEXTURE_SIZE,
+            NoisyFogThreeShader._NOISE_PERIOD,
+            NoisyFogThreeShader._NOISE_OCTAVES,
+            NoisyFogThreeShader._NOISE_SEED
+        );
+    }
+
+    public getNoiseNode(position: Node<'vec3'>): Node<'float'> {
+        return texture3D(this._noiseTexture, position.div(NoisyFogThreeShader._NOISE_PERIOD)).r;
+    }
+
+    public getViewDirectionNode(): Node<'vec3'> {
+        return positionWorld.sub(cameraPosition).normalize();
+    }
+
+    public getSkyNoiseNode(direction: Node<'vec3'>): Node<'float'> {
+        const flattening = direction.y.abs().add(NoisyFogThreeShader._SKY_NOISE_HORIZON_FLATTENING);
+        const spread = direction.xz.mul(NoisyFogThreeShader._SKY_NOISE_SPREAD).div(flattening);
+        const drift = vec3(this._time.mul(this._glowMistDrift), 0, 0);
+        return this.getNoiseNode(vec3(spread, 0).add(drift));
+    }
+
+    public getAboveHorizonNode(direction: Node<'vec3'>): Node<'float'> {
+        return smoothstep(
+            NoisyFogThreeShader._HORIZON_EDGE_BELOW,
+            NoisyFogThreeShader._HORIZON_EDGE_ABOVE,
+            direction.y
+        );
+    }
+
+    public getGlowNode(direction: Node<'vec3'>, skyNoise: Node<'float'>): Node<'vec3'> {
+        const glowDirection = this._glowCenter.sub(cameraPosition).normalize();
+        const center = NoisyFogThreeShader._NOISE_CENTER;
+        const mist = smoothstep(
+            this._glowMistSoftness.negate().add(center),
+            this._glowMistSoftness.add(center),
+            skyNoise
+        );
+        return this._glowColor
+            .mul(this._glowStrength)
+            .mul(dot(direction, glowDirection).max(0).pow(this._glowSharpness))
+            .mul(mix(float(1), mist, this._glowMist))
+            .mul(this.getAboveHorizonNode(direction));
+    }
+
+    public getLostInFogNode(): Node<'float'> {
+        const fadeStart = this._glowFar.mul(NoisyFogThreeShader._LOST_FADE_START);
+        return smoothstep(fadeStart, this._glowFar, positionView.z.negate());
+    }
+
+    public getDriftingNoiseNode(position: Node<'vec3'>): Node<'float'> {
+        return this.getNoiseNode(position.add(this._drift.mul(this._time)));
+    }
+
+    private _generateNode(): Node {
+        const noise = this.getDriftingNoiseNode(positionWorld.mul(this._noiseScale));
+        const depth = positionView.z.negate().mul(float(1).add(this._noiseStrength.mul(noise.sub(0.5))));
+        const light = this._lampBeam.getLightNode(positionWorld);
+        const distanceFactor = mix(
+            this._getDistanceFactorNode(depth),
+            this._getDistanceFactorNode(depth.mul(float(1).sub(this._beamClear))),
+            light
+        );
+        const haze = exp(positionWorld.y.max(0).negate().mul(this._hazeFalloff));
+        const factor = distanceFactor.add(haze.mul(noise).mul(this._haze)).clamp(0, 1);
+        const tint = float(1).add(this._colorVariation.mul(noise.sub(0.5)).mul(float(1).sub(factor)));
+        const viewDirection = this.getViewDirectionNode();
+        const glowBuildUp = smoothstep(this._glowNear, this._glowFar, positionView.z.negate());
+        const glow = this.getGlowNode(viewDirection, this.getSkyNoiseNode(viewDirection)).mul(glowBuildUp);
+        const scatter = light.mul(this._scatter).mul(noise.mul(2));
+        return fog(this._color.mul(tint).add(glow).add(scatter), factor);
+    }
+
+    private _getDistanceFactorNode(depth: Node<'float'>): Node<'float'> {
+        const densityDepth = this._density.mul(depth);
+        return float(1).sub(exp(densityDepth.mul(densityDepth).negate()));
+    }
+
+    public update(time: number): void {
+        const { density, beamClear, scatter, fogZoneDensity, fogZoneBeamClear, fogZoneScatter } = this._params;
+        const fogWeight = ZoneModel.getBoatWeight(ZoneId.FOG);
+        this._time.value = time;
+        this._density.value = density * MathUtils.lerp(1, fogZoneDensity, fogWeight);
+        this._beamClear.value = MathUtils.lerp(beamClear, fogZoneBeamClear, fogWeight);
+        this._scatter.value = MathUtils.lerp(scatter, fogZoneScatter, fogWeight);
+    }
+
+    public dispose(): void {
+        this._noiseTexture.dispose();
+    }
+
+    public setupDebug(folder: FolderApi): void {
+        const fogFolder = folder.addFolder({ title: 'Noisy Fog', expanded: false });
+        fogFolder.addBinding(this._color, 'value', { label: 'color', color: { type: 'float' } });
+        fogFolder.addBinding(this._params, 'density', { min: 0, max: 0.2, step: 0.001 });
+        fogFolder.addBinding(this._params, 'noiseScale', { min: 0.01, max: 1, step: 0.01 });
+        fogFolder.addBinding(this._params, 'verticalScale', { min: 0.1, max: 10, step: 0.1 });
+        fogFolder.addBinding(this._params, 'noiseStrength', { min: 0, max: 2, step: 0.01 });
+        fogFolder.addBinding(this._params, 'colorVariation', { min: 0, max: 2, step: 0.01 });
+        fogFolder.addBinding(this._params, 'haze', { min: 0, max: 1, step: 0.01 });
+        fogFolder.addBinding(this._params, 'hazeFalloff', { min: 0, max: 2, step: 0.01 });
+        fogFolder.addBinding(this._params, 'beamClear', { min: 0, max: 1, step: 0.01 });
+        fogFolder.addBinding(this._params, 'fogZoneDensity', { min: 1, max: 5, step: 0.05 });
+        fogFolder.addBinding(this._params, 'fogZoneBeamClear', { min: 0, max: 1, step: 0.01 });
+        fogFolder.addBinding(this._params, 'scatter', { min: 0, max: 0.5, step: 0.005 });
+        fogFolder.addBinding(this._params, 'fogZoneScatter', { min: 0, max: 0.5, step: 0.005 });
+        fogFolder.addBinding(this._glowColor, 'value', { label: 'glowColor', color: { type: 'float' } });
+        fogFolder.addBinding(this._params, 'glowStrength', { min: 0, max: 2, step: 0.01 });
+        fogFolder.addBinding(this._params, 'glowSharpness', { min: 1, max: 200, step: 1 });
+        fogFolder.addBinding(this._params, 'glowHeight', { min: 0, max: 200, step: 1 });
+        fogFolder.addBinding(this._params, 'glowMist', { min: 0, max: 1, step: 0.01 });
+        fogFolder.addBinding(this._params, 'glowMistSoftness', { min: 0.05, max: 0.5, step: 0.01 });
+        fogFolder.addBinding(this._params, 'glowMistDrift', { min: 0, max: 1, step: 0.01 });
+        fogFolder.addBinding(this._params, 'glowNear', { min: 0, max: 200, step: 1 });
+        fogFolder.addBinding(this._params, 'glowFar', { min: 1, max: 400, step: 1 });
+        fogFolder.on('change', () => this._applyParams());
+    }
+
+    public get node(): Node {
+        return this._node;
+    }
+
+    public get color(): Color {
+        return this._color.value;
+    }
+
+    public get colorNode(): UniformNode<'color', Color> {
+        return this._color;
+    }
+
+    public get densityNode(): UniformNode<'float', number> {
+        return this._density;
+    }
+}

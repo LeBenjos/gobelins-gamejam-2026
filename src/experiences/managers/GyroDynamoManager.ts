@@ -1,4 +1,5 @@
 import { AxisAlternativeControllerEvent } from '@/constants/AxisAlternativeControllerEvent';
+import { InputDevice } from '@/constants/InputDevice';
 import AxisManager from '@/managers/AxisManager';
 import DebugManager from '@/managers/DebugManager';
 import DomKeyboardManager from '@/managers/doms/DomKeyboardManager';
@@ -30,11 +31,13 @@ class GyroDynamoManager {
     private static readonly _COUNTER_CLOCKWISE: number = -1;
     private static readonly _CRANK_CLOCKWISE_POINTER_BUTTON: number = 0;
     private static readonly _CRANK_COUNTER_CLOCKWISE_KEYBOARD_CODE: string = KeyboardCode.KEY_R;
+    private static readonly _CALIBRATE_KEYBOARD_CODE: string = KeyboardCode.KEY_T;
     private static readonly _GAMEPAD_INDEX: number = 0;
     private static readonly _GAMEPAD_RIGHT_STICK_X_INDEX: number = 2;
     private static readonly _GAMEPAD_RIGHT_STICK_Y_INDEX: number = 3;
     private static readonly _GAMEPAD_CRANK_CLOCKWISE_BUTTON_INDEX: number = 7;
     private static readonly _GAMEPAD_CRANK_COUNTER_CLOCKWISE_BUTTON_INDEX: number = 6;
+    private static readonly _GAMEPAD_CALIBRATE_BUTTON_INDEX: number = 11;
     private static readonly _GAMEPAD_STICK_DEADZONE: number = 0.15;
     private static readonly _EMULATED_MAX_YAW: number = MathUtils.degToRad(60);
     private static readonly _EMULATED_MAX_PITCH: number = MathUtils.degToRad(45);
@@ -45,6 +48,7 @@ class GyroDynamoManager {
     private static readonly _REFERENCE_STABLE_DURATION: number = 1;
     private static readonly _EMULATED_CRANK_IMPULSE: number = 3.5;
     private static readonly _EMULATED_CRANK_DECAY: number = 4;
+    private static readonly _EMULATED_CALIBRATION_DURATION: number = 3;
     private static readonly _DEFAULT_DYNAMO_PARAMS: DynamoParams = {
         deadzone: 1,
         smoothing: 10,
@@ -64,6 +68,9 @@ class GyroDynamoManager {
     private _moveAmount = 0;
     private _dynamoSpeed = 0;
     private _emulatedMoveAmount = 0;
+    private _emulatedCalibrationTime = 0;
+    private _emulatedCalibrationEvent: string | undefined;
+    private _emulatedDevice: InputDevice = InputDevice.KEYBOARD;
     private _isCalibrating = false;
     private _isWaitingForReference = false;
     private _stableDuration = 0;
@@ -82,6 +89,7 @@ class GyroDynamoManager {
         TickerManager.add(this._update);
         DomKeyboardManager.onKeyDown.add(this._onKeyDown);
         DomPointerManager.onPointerDown.add(this._onPointerDown);
+        DomPointerManager.onPointerMove.add(this._onPointerMove);
         this._controller.addEventListener(AxisAlternativeControllerEvent.CONNECTED, this._onConnect);
         this._controller.addEventListener(AxisAlternativeControllerEvent.DISCONNECTED, this._onDisconnect);
         this._controller.addEventListener(AxisAlternativeControllerEvent.MESSAGE, this._onMessage);
@@ -91,6 +99,7 @@ class GyroDynamoManager {
         TickerManager.remove(this._update);
         DomKeyboardManager.onKeyDown.remove(this._onKeyDown);
         DomPointerManager.onPointerDown.remove(this._onPointerDown);
+        DomPointerManager.onPointerMove.remove(this._onPointerMove);
         this._controller.removeEventListener(AxisAlternativeControllerEvent.CONNECTED, this._onConnect);
         this._controller.removeEventListener(AxisAlternativeControllerEvent.DISCONNECTED, this._onDisconnect);
         this._controller.removeEventListener(AxisAlternativeControllerEvent.MESSAGE, this._onMessage);
@@ -122,13 +131,24 @@ class GyroDynamoManager {
     };
 
     private readonly _onKeyDown = (e: KeyboardEvent): void => {
-        if (e.repeat || e.code !== GyroDynamoManager._CRANK_COUNTER_CLOCKWISE_KEYBOARD_CODE) return;
-        this._crank(GyroDynamoManager._COUNTER_CLOCKWISE);
+        if (e.repeat) return;
+        if (e.code === GyroDynamoManager._CRANK_COUNTER_CLOCKWISE_KEYBOARD_CODE) {
+            this._emulatedDevice = InputDevice.KEYBOARD;
+            this._crank(GyroDynamoManager._COUNTER_CLOCKWISE);
+        } else if (e.code === GyroDynamoManager._CALIBRATE_KEYBOARD_CODE) {
+            this._emulatedDevice = InputDevice.KEYBOARD;
+            this._calibrateEmulated();
+        }
     };
 
     private readonly _onPointerDown = (e: PointerEvent): void => {
         if (e.button !== GyroDynamoManager._CRANK_CLOCKWISE_POINTER_BUTTON) return;
+        this._emulatedDevice = InputDevice.KEYBOARD;
         this._crank(GyroDynamoManager._CLOCKWISE);
+    };
+
+    private readonly _onPointerMove = (): void => {
+        this._emulatedDevice = InputDevice.KEYBOARD;
     };
 
     private _readOrientation(data: AxisAlternativeControllerData): void {
@@ -154,7 +174,7 @@ class GyroDynamoManager {
             this.onCalibrating.execute();
         } else if (event === GyroDynamoManager._CALIBRATED_EVENT) {
             this._isCalibrating = false;
-            this._waitForReference();
+            if (!this.isEmulated) this._waitForReference();
             this.onCalibrated.execute();
         }
     }
@@ -203,15 +223,19 @@ class GyroDynamoManager {
         if (!this._controller.isConnected) this._controller.connectHandler();
         this._readGamepad();
         this._emulatedMoveAmount *= Math.exp(-GyroDynamoManager._EMULATED_CRANK_DECAY * dt);
+        this._updateEmulatedCalibration(dt);
         const orientation = this._toSensorFrame(this._getEmulatedOrientation());
-        this._controller.messageHandler({
+        const data: AxisAlternativeControllerData = {
             key: GyroDynamoManager._MESSAGE_KEY,
             x: String(orientation.x),
             y: String(orientation.y),
             z: String(orientation.z),
             w: String(orientation.w),
             moveAmount: String(this._emulatedMoveAmount * GyroDynamoManager._BOARD_CLOCKWISE_SIGN),
-        });
+        };
+        if (this._emulatedCalibrationEvent) data.event = this._emulatedCalibrationEvent;
+        this._controller.messageHandler(data);
+        this._emulatedCalibrationEvent = undefined;
     }
 
     private _readGamepad(): void {
@@ -220,12 +244,21 @@ class GyroDynamoManager {
             this._getGamepadStickValue(gamepad, GyroDynamoManager._GAMEPAD_RIGHT_STICK_X_INDEX),
             this._getGamepadStickValue(gamepad, GyroDynamoManager._GAMEPAD_RIGHT_STICK_Y_INDEX)
         );
-        if (this._isGamepadButtonPressed(gamepad, GyroDynamoManager._GAMEPAD_CRANK_CLOCKWISE_BUTTON_INDEX)) {
-            this._crank(GyroDynamoManager._CLOCKWISE);
-        }
-        if (this._isGamepadButtonPressed(gamepad, GyroDynamoManager._GAMEPAD_CRANK_COUNTER_CLOCKWISE_BUTTON_INDEX)) {
-            this._crank(GyroDynamoManager._COUNTER_CLOCKWISE);
-        }
+        const isCrankingClockwise = this._isGamepadButtonPressed(
+            gamepad,
+            GyroDynamoManager._GAMEPAD_CRANK_CLOCKWISE_BUTTON_INDEX
+        );
+        const isCrankingCounterClockwise = this._isGamepadButtonPressed(
+            gamepad,
+            GyroDynamoManager._GAMEPAD_CRANK_COUNTER_CLOCKWISE_BUTTON_INDEX
+        );
+        const isCalibrating = this._isGamepadButtonPressed(gamepad, GyroDynamoManager._GAMEPAD_CALIBRATE_BUTTON_INDEX);
+        if (isCrankingClockwise) this._crank(GyroDynamoManager._CLOCKWISE);
+        if (isCrankingCounterClockwise) this._crank(GyroDynamoManager._COUNTER_CLOCKWISE);
+        if (isCalibrating) this._calibrateEmulated();
+        const isUsingGamepad =
+            this._gamepadStick.lengthSq() > 0 || isCrankingClockwise || isCrankingCounterClockwise || isCalibrating;
+        if (isUsingGamepad) this._emulatedDevice = InputDevice.GAMEPAD;
     }
 
     private _isGamepadButtonPressed(gamepad: Gamepad | null, index: number): boolean {
@@ -250,6 +283,18 @@ class GyroDynamoManager {
             0
         );
         return this._emulatedOrientation.setFromEuler(this._emulatedEuler);
+    }
+
+    private _calibrateEmulated(): void {
+        if (!this.isEmulated || this._emulatedCalibrationTime > 0) return;
+        this._emulatedCalibrationTime = GyroDynamoManager._EMULATED_CALIBRATION_DURATION;
+        this._emulatedCalibrationEvent = GyroDynamoManager._CALIBRATING_EVENT;
+    }
+
+    private _updateEmulatedCalibration(dt: number): void {
+        if (this._emulatedCalibrationTime <= 0) return;
+        this._emulatedCalibrationTime -= dt;
+        if (this._emulatedCalibrationTime <= 0) this._emulatedCalibrationEvent = GyroDynamoManager._CALIBRATED_EVENT;
     }
 
     private _crank(direction: number): void {
@@ -294,6 +339,10 @@ class GyroDynamoManager {
             !AxisManager.isOnMachine &&
             !SerialControllerManager.isControllerConnected(GyroDynamoManager._CONTROLLER_NAME)
         );
+    }
+
+    public get device(): InputDevice {
+        return this.isEmulated ? this._emulatedDevice : InputDevice.CONTROLLER;
     }
 
     public get isCalibrating(): boolean {

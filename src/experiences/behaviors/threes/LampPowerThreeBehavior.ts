@@ -1,30 +1,35 @@
 import ThreeBehaviorBase from '@/behaviors/threes/bases/ThreeBehaviorBase';
+import type BeamThreeMaterial from '@/materials/threes/beams/BeamThreeMaterial';
+import { ZoneId } from '@/constants/ZoneId';
 import LampModel from '@/models/LampModel';
+import ZoneModel from '@/models/ZoneModel';
 import type { MeshStandardMaterial, SpotLight } from 'three';
 import type { FolderApi } from 'tweakpane';
 
 interface LampPowerParams {
     maxIntensity: number;
-    flickerSpeed: number;
-    flickerAmount: number;
+    fogBeamBoost: number;
 }
 
 export default class LampPowerThreeBehavior extends ThreeBehaviorBase<SpotLight> {
-    private static readonly _FLICKER_SECOND_FREQUENCY_RATIO: number = 0.37;
-    private static readonly _FLICKER_SECOND_PHASE: number = 1.3;
-    private static readonly _DEFAULT_PARAMS: Omit<LampPowerParams, 'maxIntensity'> = {
-        flickerSpeed: 23,
-        flickerAmount: 0.5,
-    };
+    private static readonly _DEFAULT_FOG_BEAM_BOOST: number = 1;
 
     private readonly _material: MeshStandardMaterial;
+    private readonly _beamMaterial: BeamThreeMaterial | null;
+    private readonly _beamMaxIntensity: number;
     private readonly _params: LampPowerParams;
-    private _flickerTime = 0;
 
-    constructor(target: SpotLight, material: MeshStandardMaterial, maxIntensity: number) {
+    constructor(
+        target: SpotLight,
+        material: MeshStandardMaterial,
+        maxIntensity: number,
+        beamMaterial: BeamThreeMaterial | null = null
+    ) {
         super(target);
         this._material = material;
-        this._params = { ...LampPowerThreeBehavior._DEFAULT_PARAMS, maxIntensity };
+        this._beamMaterial = beamMaterial;
+        this._beamMaxIntensity = beamMaterial?.intensity.value ?? 0;
+        this._params = { maxIntensity, fogBeamBoost: LampPowerThreeBehavior._DEFAULT_FOG_BEAM_BOOST };
     }
 
     public override init(): void {
@@ -34,37 +39,26 @@ export default class LampPowerThreeBehavior extends ThreeBehaviorBase<SpotLight>
 
     public override reset(): void {
         super.reset();
-        this._flickerTime = 0;
-        this._target.intensity = 0;
-        this._material.emissiveIntensity = 0;
+        this._applyPower(0);
     }
 
-    private _getFlickeringPower(): number {
-        const power = LampModel.power;
-        const phase = this._flickerTime * this._params.flickerSpeed;
-        const wobble =
-            0.5 +
-            0.5 *
-                Math.sin(phase) *
-                Math.sin(
-                    phase * LampPowerThreeBehavior._FLICKER_SECOND_FREQUENCY_RATIO +
-                        LampPowerThreeBehavior._FLICKER_SECOND_PHASE
-                );
-        return power * (1 - this._params.flickerAmount * (1 - power) * wobble);
+    private _applyPower(power: number): void {
+        this._target.intensity = power * this._params.maxIntensity;
+        this._material.emissiveIntensity = power;
+        if (!this._beamMaterial) return;
+        const fogBoost = 1 + this._params.fogBeamBoost * ZoneModel.getBoatWeight(ZoneId.FOG);
+        this._beamMaterial.intensity.value = power * this._beamMaxIntensity * fogBoost;
     }
 
     public override update(dt: number): void {
-        this._flickerTime += dt;
-        const power = this._getFlickeringPower();
-        this._target.intensity = power * this._params.maxIntensity;
-        this._material.emissiveIntensity = power;
+        super.update(dt);
+        this._applyPower(LampModel.power);
     }
 
     public override setupDebug(folder: FolderApi): void {
         const lampPowerFolder = folder.addFolder({ title: 'Lamp Power Behavior', expanded: false });
         lampPowerFolder.addBinding(this, 'isEnabled');
         lampPowerFolder.addBinding(this._params, 'maxIntensity', { min: 0, max: 1000, step: 1 });
-        lampPowerFolder.addBinding(this._params, 'flickerSpeed', { min: 1, max: 60, step: 1 });
-        lampPowerFolder.addBinding(this._params, 'flickerAmount', { min: 0, max: 1, step: 0.05 });
+        lampPowerFolder.addBinding(this._params, 'fogBeamBoost', { min: 0, max: 5, step: 0.05 });
     }
 }

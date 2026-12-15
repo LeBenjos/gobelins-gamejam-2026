@@ -26,7 +26,7 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
         type: ThreeCameraType.PERSPECTIVE,
         fov: 35,
         near: 0.1,
-        far: 1500,
+        far: 2000,
     };
     private static readonly _DEFAULT_PARAMS: GameCameraParams = {
         distance: 18,
@@ -67,14 +67,20 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
 
     private _addCallbacks(): void {
         this._removeCallbacks();
+        BoatModel.onReset.add(this._onBoatReset);
         HullModel.onHit.add(this._onHullHit);
         GameModel.onStateChange.add(this._onGameStateChange);
     }
 
     private _removeCallbacks(): void {
+        BoatModel.onReset.remove(this._onBoatReset);
         HullModel.onHit.remove(this._onHullHit);
         GameModel.onStateChange.remove(this._onGameStateChange);
     }
+
+    private readonly _onBoatReset = (): void => {
+        this._snapToBoat();
+    };
 
     private readonly _onHullHit = (): void => {
         this._shake(this._params.hitShakeDuration, this._params.hitShakeAmplitude);
@@ -83,8 +89,6 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
     private readonly _onGameStateChange = (state: GameState): void => {
         if (state === GameState.GAME_OVER) {
             this._shake(this._params.gameOverShakeDuration, this._params.gameOverShakeAmplitude);
-        } else if (state === GameState.SAILING) {
-            this._snapToBoat();
         }
     };
 

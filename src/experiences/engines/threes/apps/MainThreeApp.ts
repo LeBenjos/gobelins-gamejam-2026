@@ -1,14 +1,15 @@
 import type DebugThreeCameraController from '@/cameras/threes/DebugThreeCameraController';
 import GameThreeCameraController from '@/cameras/threes/GameThreeCameraController';
 import MainThreeCameraController from '@/cameras/threes/MainThreeCameraController';
-import type ThreeEffectComposerBase from '@/composers/threes/bases/ThreeEffectComposerBase';
-import MainThreeEffectComposer from '@/composers/threes/MainThreeEffectComposer';
 import { CameraId } from '@/constants/CameraId';
 import { ViewId, type ThreeViewId } from '@/constants/ViewId';
 import AudioManager from '@/managers/AudioManager';
 import DebugManager from '@/managers/DebugManager';
 import DomKeyboardManager from '@/managers/doms/DomKeyboardManager';
-import MainThreeWebGLRenderer from '@/renderers/threes/MainThreeWebGLRenderer';
+import ThreeCameraManager from '@/managers/threes/ThreeCameraManager';
+import type ThreeRenderPipelineBase from '@/pipelines/threes/bases/ThreeRenderPipelineBase';
+import MainThreeRenderPipeline from '@/pipelines/threes/MainThreeRenderPipeline';
+import MainThreeWebGPURenderer from '@/renderers/threes/MainThreeWebGPURenderer';
 import GameThreeView from '@/views/threes/worlds/GameThreeView';
 import InputsThreeView from '@/views/threes/worlds/InputsThreeView';
 import { DomUtils } from '@benjos/cookware';
@@ -22,7 +23,7 @@ class MainThreeApp extends ThreeAppBase {
     private static readonly _DEBUG_WIREFRAME_MATERIAL_COLOR: number = 0x3f79f3;
     private static readonly _TOGGLE_DEBUG_CAMERA_KEYS: string[] = [KeyboardCode.SHIFT_LEFT, KeyboardCode.KEY_C];
     private static readonly _TOGGLE_WIREFRAME_KEYS: string[] = [KeyboardCode.SHIFT_LEFT, KeyboardCode.KEY_W];
-    private static readonly _DEFAULT_IS_POST_PROCESSING_ACTIVE: boolean = false;
+    private static readonly _DEFAULT_IS_POST_PROCESSING_ACTIVE: boolean = true;
     private static readonly _VIEW_CAMERA_IDS: ReadonlyMap<ThreeViewId, CameraId> = new Map<ThreeViewId, CameraId>([
         [ViewId.THREE_GAME, CameraId.THREE_GAME],
         [ViewId.THREE_INPUTS, CameraId.THREE_MAIN],
@@ -32,6 +33,7 @@ class MainThreeApp extends ThreeAppBase {
     declare private _debugWireframeMaterial: MeshStandardMaterial;
     declare private _debugPreviousCameraId: CameraId;
     private _debugCameraControllerClass: typeof DebugThreeCameraController | null = null;
+    private readonly _debugRenderInfo = { drawCalls: 0, triangles: 0 };
 
     constructor() {
         super();
@@ -43,6 +45,7 @@ class MainThreeApp extends ThreeAppBase {
 
     public override init(): void {
         super.init();
+        ThreeCameraManager.setCamera(this._currentCameraController.camera);
         this._gameCameraController = this._generateGameCameraController();
         this.setIsPostProcessingActive(MainThreeApp._DEFAULT_IS_POST_PROCESSING_ACTIVE);
         AudioManager.setListener(this._currentCameraController.camera);
@@ -76,8 +79,8 @@ class MainThreeApp extends ThreeAppBase {
         return new MainThreeCameraController();
     }
 
-    protected override _generateRenderer(): MainThreeWebGLRenderer {
-        return new MainThreeWebGLRenderer(this._scene, this._currentCameraController.camera, { antialias: true });
+    protected override _generateRenderer(): MainThreeWebGPURenderer {
+        return new MainThreeWebGPURenderer(this._scene, this._currentCameraController.camera, { antialias: true });
     }
 
     private _generateGameCameraController(): GameThreeCameraController {
@@ -91,8 +94,18 @@ class MainThreeApp extends ThreeAppBase {
         this._viewBuilder.set(ViewId.THREE_INPUTS, InputsThreeView);
     }
 
-    protected override _generateComposer(): ThreeEffectComposerBase {
-        return new MainThreeEffectComposer(this._renderer, this._scene, this._currentCameraController.camera);
+    protected override _generateRenderPipeline(): ThreeRenderPipelineBase {
+        return new MainThreeRenderPipeline(this._renderer, this._scene, this._currentCameraController.camera);
+    }
+
+    protected override _render(dt: number): void {
+        super._render(dt);
+        if (DebugManager.isActive) this._copyDebugRenderInfo();
+    }
+
+    private _copyDebugRenderInfo(): void {
+        this._debugRenderInfo.drawCalls = this._renderer.info.render.drawCalls;
+        this._debugRenderInfo.triangles = this._renderer.info.render.triangles;
     }
 
     private async _loadDebug(): Promise<void> {
@@ -105,10 +118,11 @@ class MainThreeApp extends ThreeAppBase {
 
         this._debugWireframeMaterial = this._generateDebugWireframeMaterial();
         this._addCameraController(this._generateDebugCameraController());
-        DebugManager.addThreePerf(this._renderer, MainThreeApp._DEBUG_TITLE);
+        DebugManager.addStats(this._renderer, MainThreeApp._DEBUG_TITLE);
 
         const debugFolder = this._generateDebugFolder();
         this._renderer.setupDebug(debugFolder);
+        if (this._renderPipeline) this._renderPipeline.setupDebug(debugFolder);
         this._gameCameraController.setupDebug(debugFolder);
         this._viewsDebugFolder = this._generateViewsDebugFolder(debugFolder);
     }
@@ -132,6 +146,14 @@ class MainThreeApp extends ThreeAppBase {
         debugFolder
             .addBinding(postProcessingState, 'active', { label: 'postProcessing' })
             .on('change', (event) => this.setIsPostProcessingActive(event.value));
+        debugFolder.addBinding(this._debugRenderInfo, 'drawCalls', {
+            readonly: true,
+            format: (value: number) => value.toFixed(0),
+        });
+        debugFolder.addBinding(this._debugRenderInfo, 'triangles', {
+            readonly: true,
+            format: (value: number) => value.toFixed(0),
+        });
         debugFolder
             .addButton({ title: 'toggleDebugCamera', label: 'Shift+C' })
             .on('click', () => this._toggleDebugCamera());
@@ -146,6 +168,10 @@ class MainThreeApp extends ThreeAppBase {
         viewsFolder.addButton({ title: 'resetCurrentView' }).on('click', () => this._currentView?.init());
         return viewsFolder;
     }
+
+    private readonly _onCameraControllerChange = (): void => {
+        ThreeCameraManager.setCamera(this._currentCameraController.camera);
+    };
 
     private readonly _onViewChange = (viewId: ThreeViewId): void => {
         const cameraId = MainThreeApp._VIEW_CAMERA_IDS.get(viewId);

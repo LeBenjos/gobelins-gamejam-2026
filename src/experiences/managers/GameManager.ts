@@ -1,3 +1,4 @@
+import { AxisButtonKey } from '@/constants/AxisButtonKey';
 import { AxisGamepadId } from '@/constants/AxisGamepadId';
 import { GameState } from '@/constants/GameState';
 import AxisManager from '@/managers/AxisManager';
@@ -6,13 +7,17 @@ import GyroDynamoManager from '@/managers/GyroDynamoManager';
 import TickerManager from '@/managers/TickerManager';
 import BoatModel from '@/models/BoatModel';
 import GameModel from '@/models/GameModel';
+import HornModel from '@/models/HornModel';
 import HullModel from '@/models/HullModel';
 import LampModel from '@/models/LampModel';
-import LevelModel from '@/models/LevelModel';
+import LevelModel, { type LevelPoint } from '@/models/LevelModel';
 import LighthouseModel from '@/models/LighthouseModel';
 import RocksModel from '@/models/RocksModel';
+import StormModel from '@/models/StormModel';
+import ZoneModel from '@/models/ZoneModel';
 
 interface GameParams {
+    menuInputDelay: number;
     gameOverDuration: number;
     repairDuration: number;
 }
@@ -23,7 +28,10 @@ class GameManager {
     private static readonly _SEED_RANGE: number = 2 ** 32;
     private static readonly _THROTTLE_GAMEPAD_ID: AxisGamepadId = AxisGamepadId.GAMEPAD_1;
     private static readonly _STEER_GAMEPAD_ID: AxisGamepadId = AxisGamepadId.GAMEPAD_2;
+    private static readonly _HORN_BUTTON_KEY: AxisButtonKey = AxisButtonKey.A;
+    private static readonly _LIGHT_CUT_BUTTON_KEY: AxisButtonKey = AxisButtonKey.X;
     private static readonly _DEFAULT_PARAMS: GameParams = {
+        menuInputDelay: 0.5,
         gameOverDuration: 3,
         repairDuration: 3,
     };
@@ -35,11 +43,15 @@ class GameManager {
     public init(): void {
         this._urlSeed = this._readUrlSeed();
         TickerManager.add(this._update);
+        AxisManager.onButtonDown.add(this._onButtonDown);
+        ZoneModel.onForcedZoneChange.add(this._onForcedZoneChange);
+        LevelModel.onGenerationChange.add(this._onGenerationChange);
+        ZoneModel.onGenerationChange.add(this._onGenerationChange);
         if (DebugManager.isActive) this._setupDebug();
     }
 
     public start(): void {
-        this._resetModels();
+        this._resetModels(this._getRunSeed());
         this._isRunning = true;
     }
 
@@ -59,13 +71,17 @@ class GameManager {
         return this._urlSeed ?? Math.floor(Math.random() * GameManager._SEED_RANGE);
     }
 
-    private _resetModels(): void {
-        LevelModel.generate(this._getRunSeed());
+    private _resetModels(seed: number): void {
+        LevelModel.generate(seed);
+        this._generateZones(seed);
         BoatModel.reset(LevelModel.startX, LevelModel.startZ, LevelModel.startHeading);
         HullModel.reset();
         LampModel.reset();
         RocksModel.reset();
         LighthouseModel.reset();
+        StormModel.reset();
+        ZoneModel.reset();
+        HornModel.reset();
         GameModel.reset();
     }
 
@@ -89,19 +105,67 @@ class GameManager {
         const steer = AxisManager.getJoystickPosition(GameManager._STEER_GAMEPAD_ID).x;
         HullModel.update(dt);
         BoatModel.update(dt, throttle, steer);
+        StormModel.update(dt);
+        ZoneModel.update();
+        HornModel.update(dt);
         LevelModel.update();
         RocksModel.update();
         LighthouseModel.update();
-        LampModel.update(dt, GyroDynamoManager.yaw, GyroDynamoManager.pitch, GyroDynamoManager.dynamoSpeed);
+        LampModel.update(
+            dt,
+            GyroDynamoManager.yaw,
+            GyroDynamoManager.pitch,
+            GyroDynamoManager.dynamoSpeed,
+            GyroDynamoManager.isCalibrating
+        );
     }
 
     private _updateRepair(): void {
-        if (GameModel.stateTime >= this._params.repairDuration) this._resetModels();
+        if (GameModel.stateTime >= this._params.repairDuration) this._resetModels(this._getRunSeed());
     }
 
     private _updateGameOver(): void {
-        if (GameModel.stateTime >= this._params.gameOverDuration) this._resetModels();
+        if (GameModel.stateTime >= this._params.gameOverDuration) this._resetModels(this._getRunSeed());
     }
+
+    private _generateZones(seed: number): void {
+        ZoneModel.generate(seed, LevelModel.radius, LevelModel.startX, LevelModel.startZ, this._sampleLevelPath);
+    }
+
+    private readonly _onForcedZoneChange = (): void => {
+        this._generateZones(LevelModel.seed);
+        RocksModel.reset();
+    };
+
+    private readonly _onGenerationChange = (): void => {
+        const isSailing = GameModel.state === GameState.SAILING;
+        this._resetModels(LevelModel.seed);
+        if (isSailing) GameModel.next();
+    };
+
+    private readonly _sampleLevelPath = (progress: number, out: LevelPoint): void => {
+        LevelModel.getPathPoint(progress, out);
+    };
+
+    private _leaveMenu(): void {
+        if (GameModel.stateTime < this._params.menuInputDelay) return;
+        GameModel.next();
+    }
+
+    private _usePilotButton(buttonKey: AxisButtonKey): void {
+        if (buttonKey === GameManager._HORN_BUTTON_KEY) HornModel.sound();
+        if (buttonKey === GameManager._LIGHT_CUT_BUTTON_KEY) LampModel.cut();
+    }
+
+    private readonly _onButtonDown = (buttonKey: AxisButtonKey, gamepadId: AxisGamepadId): void => {
+        if (!this._isRunning) return;
+        if (GameModel.state === GameState.MENU) {
+            this._leaveMenu();
+            return;
+        }
+        const isPilot = gamepadId === GameManager._STEER_GAMEPAD_ID;
+        if (GameModel.state === GameState.SAILING && isPilot) this._usePilotButton(buttonKey);
+    };
 
     private readonly _update = (dt: number): void => {
         if (this._isRunning) this._updateModels(dt);
@@ -109,6 +173,7 @@ class GameManager {
 
     private _setupDebug(): void {
         const debugFolder = DebugManager.addFolder(GameManager._DEBUG_TITLE);
+        debugFolder.addBinding(this._params, 'menuInputDelay', { min: 0, max: 3, step: 0.1 });
         debugFolder.addBinding(this._params, 'gameOverDuration', { min: 0, max: 10, step: 0.1 });
         debugFolder.addBinding(this._params, 'repairDuration', { min: 0, max: 10, step: 0.1 });
         GameModel.setupDebug(debugFolder);
@@ -117,6 +182,9 @@ class GameManager {
         LevelModel.setupDebug(debugFolder);
         RocksModel.setupDebug(debugFolder);
         LighthouseModel.setupDebug(debugFolder);
+        StormModel.setupDebug(debugFolder);
+        ZoneModel.setupDebug(debugFolder);
+        HornModel.setupDebug(debugFolder);
         LampModel.setupDebug(debugFolder);
     }
 
