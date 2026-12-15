@@ -57,7 +57,7 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
     private static readonly _MIST_SOURCE_RATIO: number = 0.8;
     private static readonly _STREAK_HEIGHT: number = 3;
     private static readonly _STREAK_SOURCE_RADIUS: number = 0.5;
-    private static readonly _LANTERN_SOURCE_RADIUS: number = 0.35;
+    private static readonly _LANTERN_SOURCE_RADIUS: number = 1.2;
     private static readonly _MIN_LIGHT_DISTANCE: number = 0.5;
     private static readonly _MIN_LIT: number = 0.001;
     private static readonly _MIN_VIEW_HALF_SQUARED: number = 0.05;
@@ -288,7 +288,7 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
                             .length()
                             .mul(lampBeam.coneTan)
                             .mul(WaterThreeMaterial._MIST_SOURCE_RATIO),
-                        strength: lampBeam.power.mul(lit).mul(this._mistLobe),
+                        strength: lampBeam.power.mul(beamLit).mul(this._mistLobe),
                     },
                     normal,
                     alpha
