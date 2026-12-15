@@ -2,6 +2,7 @@ import { ZoneId } from '@/constants/ZoneId';
 import LighthouseModel from '@/models/LighthouseModel';
 import ZoneModel from '@/models/ZoneModel';
 import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
+import type LanternThreeShader from '@/shaders/threes/LanternThreeShader';
 import NoiseTextureUtils from '@/utils/NoiseTextureUtils';
 import { Color, MathUtils, Vector3, type Data3DTexture } from 'three';
 import {
@@ -46,6 +47,8 @@ interface NoisyFogParams {
     glowMistDrift: number;
     glowNear: number;
     glowFar: number;
+    lanternClear: number;
+    lanternGlow: number;
 }
 
 export default class NoisyFogThreeShader {
@@ -53,6 +56,9 @@ export default class NoisyFogThreeShader {
     private static readonly _DEFAULT_GLOW_COLOR: number = 0xff1408;
     private static readonly _NOISE_CENTER: number = 0.5;
     private static readonly _LOST_FADE_START: number = 0.7;
+    private static readonly _WATERLINE_LANTERN_GLOW: number = 0.2;
+    private static readonly _WATERLINE_GLOW_BOTTOM: number = 0.4;
+    private static readonly _WATERLINE_GLOW_TOP: number = 3;
     private static readonly _SKY_NOISE_SPREAD: number = 3;
     private static readonly _SKY_NOISE_HORIZON_FLATTENING: number = 0.25;
     private static readonly _HORIZON_EDGE_BELOW: number = -0.01;
@@ -85,6 +91,8 @@ export default class NoisyFogThreeShader {
         glowMistDrift: 0.12,
         glowNear: 15,
         glowFar: 90,
+        lanternClear: 0.4,
+        lanternGlow: 0.8,
     };
 
     private readonly _params: NoisyFogParams = { ...NoisyFogThreeShader._DEFAULT_PARAMS };
@@ -112,12 +120,16 @@ export default class NoisyFogThreeShader {
     private readonly _glowNear: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
     private readonly _glowFar: UniformNode<'float', number> = uniform(1).setGroup(renderGroup);
     private readonly _glowCenter: UniformNode<'vec3', Vector3> = uniform(new Vector3()).setGroup(renderGroup);
+    private readonly _lanternClear: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _lanternGlow: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
     private readonly _lampBeam: LampBeamThreeShader;
+    private readonly _lantern: LanternThreeShader;
     private readonly _noiseTexture: Data3DTexture;
     private readonly _node: Node;
 
-    constructor(lampBeam: LampBeamThreeShader) {
+    constructor(lampBeam: LampBeamThreeShader, lantern: LanternThreeShader) {
         this._lampBeam = lampBeam;
+        this._lantern = lantern;
         this._applyParams();
         this._noiseTexture = this._generateNoiseTexture();
         this._node = this._generateNode();
@@ -139,6 +151,8 @@ export default class NoisyFogThreeShader {
         this._glowMistDrift.value = params.glowMistDrift;
         this._glowNear.value = params.glowNear;
         this._glowFar.value = params.glowFar;
+        this._lanternClear.value = params.lanternClear;
+        this._lanternGlow.value = params.lanternGlow;
     }
 
     private _generateNoiseTexture(): Data3DTexture {
@@ -188,6 +202,13 @@ export default class NoisyFogThreeShader {
             .mul(this.getAboveHorizonNode(direction));
     }
 
+    public getVisibilityNode(): Node<'float'> {
+        const noise = this.getDriftingNoiseNode(positionWorld.mul(this._noiseScale));
+        const light = this._lampBeam.getLightNode(positionWorld);
+        const lantern = this._lantern.getFalloffNode(positionWorld);
+        return float(1).sub(this._getFactorNode(noise, light, lantern));
+    }
+
     public getLostInFogNode(): Node<'float'> {
         const fadeStart = this._glowFar.mul(NoisyFogThreeShader._LOST_FADE_START);
         return smoothstep(fadeStart, this._glowFar, positionView.z.negate());
@@ -199,21 +220,42 @@ export default class NoisyFogThreeShader {
 
     private _generateNode(): Node {
         const noise = this.getDriftingNoiseNode(positionWorld.mul(this._noiseScale));
-        const depth = positionView.z.negate().mul(float(1).add(this._noiseStrength.mul(noise.sub(0.5))));
         const light = this._lampBeam.getLightNode(positionWorld);
+        const lantern = this._lantern.getFalloffNode(positionWorld);
+        const factor = this._getFactorNode(noise, light, lantern);
+        const tint = float(1).add(this._colorVariation.mul(noise.sub(0.5)).mul(float(1).sub(factor)));
+        const viewDirection = this.getViewDirectionNode();
+        const glowBuildUp = smoothstep(this._glowNear, this._glowFar, positionView.z.negate());
+        const glow = this.getGlowNode(viewDirection, this.getSkyNoiseNode(viewDirection)).mul(glowBuildUp);
+        const lanternGlow = lantern
+            .mul(this._lanternGlow)
+            .mul(
+                mix(
+                    float(NoisyFogThreeShader._WATERLINE_LANTERN_GLOW),
+                    float(1),
+                    smoothstep(
+                        NoisyFogThreeShader._WATERLINE_GLOW_BOTTOM,
+                        NoisyFogThreeShader._WATERLINE_GLOW_TOP,
+                        positionWorld.y
+                    )
+                )
+            );
+        const scatter = light.max(lanternGlow).mul(this._scatter).mul(noise.mul(2));
+        return fog(this._color.mul(tint).add(glow).add(scatter), factor);
+    }
+
+    private _getFactorNode(noise: Node<'float'>, light: Node<'float'>, lantern: Node<'float'>): Node<'float'> {
+        const depth = positionView.z.negate().mul(float(1).add(this._noiseStrength.mul(noise.sub(0.5))));
         const distanceFactor = mix(
             this._getDistanceFactorNode(depth),
             this._getDistanceFactorNode(depth.mul(float(1).sub(this._beamClear))),
             light
         );
         const haze = exp(positionWorld.y.max(0).negate().mul(this._hazeFalloff));
-        const factor = distanceFactor.add(haze.mul(noise).mul(this._haze)).clamp(0, 1);
-        const tint = float(1).add(this._colorVariation.mul(noise.sub(0.5)).mul(float(1).sub(factor)));
-        const viewDirection = this.getViewDirectionNode();
-        const glowBuildUp = smoothstep(this._glowNear, this._glowFar, positionView.z.negate());
-        const glow = this.getGlowNode(viewDirection, this.getSkyNoiseNode(viewDirection)).mul(glowBuildUp);
-        const scatter = light.mul(this._scatter).mul(noise.mul(2));
-        return fog(this._color.mul(tint).add(glow).add(scatter), factor);
+        return distanceFactor
+            .add(haze.mul(noise).mul(this._haze))
+            .clamp(0, 1)
+            .mul(float(1).sub(lantern.mul(this._lanternClear)));
     }
 
     private _getDistanceFactorNode(depth: Node<'float'>): Node<'float'> {
@@ -258,6 +300,8 @@ export default class NoisyFogThreeShader {
         fogFolder.addBinding(this._params, 'glowMistDrift', { min: 0, max: 1, step: 0.01 });
         fogFolder.addBinding(this._params, 'glowNear', { min: 0, max: 200, step: 1 });
         fogFolder.addBinding(this._params, 'glowFar', { min: 1, max: 400, step: 1 });
+        fogFolder.addBinding(this._params, 'lanternClear', { min: 0, max: 1, step: 0.01 });
+        fogFolder.addBinding(this._params, 'lanternGlow', { min: 0, max: 1, step: 0.01 });
         fogFolder.on('change', () => this._applyParams());
     }
 

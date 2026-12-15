@@ -237,6 +237,26 @@ public override init(): void {
 
 Compressed glTF works out of the box: Draco and meshopt are plugged in.
 
+#### Sounds
+
+The full guide, with examples for devs and non-devs, is [docs/audio.md](docs/audio.md).
+
+`AudioManager` plays every sound through Web Audio, on a bus (`AudioBusId`: music, ambience, sfx, ui) whose volume is set in the "Audio" debug folder.
+
+1. Put the file in `public/assets/sounds/`.
+2. Add its id to `SoundId`, then register it in `SoundRegistry.init()`: path, bus, volume, pitch variation, priority. Every registered sound loads with the shared assets.
+3. Play it: `AudioManager.play(SoundId.X)`.
+
+Music works the same way with `MusicId` and `MusicRegistry.init()`: path, volume, BPM, beats per bar, fade duration, and whether the switch waits for the next bar. A music file must loop on a whole number of bars. `AudioManager` picks the music each frame (`_getMusicId()`: nothing while the game is not running, else `_GAME_STATE_MUSIC` for the current `GameState`) and crosses from one track to the next with an equal-power fade, on the next bar of the track that is playing. A request made during a crossfade waits for it to end. In debug, the "music" list forces a track.
+
+Ambience is set in `AmbienceRegistry.init()`, from sounds of `SoundRegistry` on the ambience bus. A bed (`AmbienceBedId`) is a loop whose pan drifts slowly; `AudioManager._updateAmbience()` sets its level from 0 to 1 each frame from the game (the water rush follows the boat's speed). A scatter (`AmbienceScatterId`) plays one of its sounds at random intervals, never the same twice in a row, with a random volume and pan. Ambience plays only while the game runs.
+
+Positioned sound: `AudioManager.playAt(SoundId.X, x, y, z)` plays a one-shot at a point of the world; a looping sound that follows an object is a behavior on its actor, `this._addBehavior(new SpatialSoundThreeBehavior(target, SoundId.X))` (the lighthouse has one). The listener is the current camera, set by `MainThreeApp`. A sound's `refDistance` in `SoundRegistry` is the distance under which it plays at full volume; farther, it fades and gets duller. Panning, rolloff and the distance filter are tuned in Audio → Spatial; the panning is equal-power by default, for the arcade's stereo speakers (HRTF suits headphones). In debug, "playLeft" and "playRight" play the chosen sound beside the camera.
+
+A music can have layers (`MusicLayerId`, `layers` in `MusicRegistry`): loops of the same length that start with it, each faded in between its `minIntensity` and `maxIntensity`. The intensity, from 0 to 1, is the strongest of the run's progress toward the lighthouse, the hull damage and the lamp's darkness, each weighted in Audio → Intensity. A snapshot (`AudioSnapshotId`) sets a master low-pass cutoff and a gain per bus, faded in: `AudioManager._getSnapshotId()` picks `LAMP_OFF` when the lamp is empty and `GAME_OVER` at game over; tune them in Audio → Mixer → Snapshots. A sound with a `duckAmount` above 0 lowers the music and ambience buses by that much while it plays. In debug, the "snapshot" list and "isIntensityForced" override the game.
+
+The browser starts audio only after a first key, click or arcade button: a sound asked before that is skipped. When all voices are busy, a new sound takes the oldest voice of lower or equal priority, or is skipped.
+
 #### Textures
 
 What describes the image (`colorSpace`, `wrapping`) is given when declaring it:
@@ -469,9 +489,10 @@ On the machine, the exit overlay (Home) and the machine's sleep pause `TickerMan
 
 The gyro-dynamo is an alternative controller plugged into the machine: an Arduino announcing itself as `controller-gyro-dynamo`, with a 3-axis gyroscope, a dynamo crank and a recalibration button. `GyroDynamoManager` reads it:
 
-- `GyroDynamoManager.yaw`, `pitch` and `roll`: the gyroscope's angles in radians (`yaw` positive to the left, `pitch` positive upward, `roll` positive leaning left), relative to a reference taken after each connection or calibration once the orientation has stayed still for 1 s (the sensor's fusion takes a few seconds to settle after boot; `isCalibrating` stays true meanwhile), or with `resetOrientation()`. The controller calibrates in its socle pointing at the screen, its play pose, which then reads `0`.
+- `GyroDynamoManager.yaw`, `pitch` and `roll`: the gyroscope's angles in radians (`yaw` positive to the left, `pitch` positive upward, `roll` positive leaning left), relative to a reference taken after each connection or calibration once the orientation has stayed within 3° for 1 s, or after 3 s at most when the controller is held in hand (the sensor's fusion takes a few seconds to settle after boot; the aim reads `0` meanwhile), or with `resetOrientation()`. The controller calibrates in its socle pointing at the screen, its play pose, which then reads `0`.
 - `GyroDynamoManager.dynamoSpeed`: the crank's speed, positive clockwise and negative counter-clockwise, about `1` turning slowly and `7` quickly, `0` at rest; smoothed and with a deadzone (both tunable in `#debug`). The board sends the opposite sign: it is flipped on reading.
-- `isConnected`, `isCalibrating`, and the `onCalibrating` / `onCalibrated` Actions.
+- `isConnected`, `isCalibrating` (true between the board's `calibrating` and `calibrated` events, that is while its recalibration button runs, never while a reference settles), and the `onCalibrating` / `onCalibrated` Actions. In `#debug`, the Gyro Dynamo folder counts the connections and the calibrations received.
+- `recalibrate()`: takes a new reference the same way as after a calibration; the game calls it when a run starts. It does nothing in the emulation, whose aim is absolute.
 - `device`: what drives the lamp, `CONTROLLER` (the machine or the plugged board), `GAMEPAD` or `KEYBOARD` (the last one used in the emulation), so the HUD and the tutorial name the right control.
 
 On the development computer the controller is emulated: the mouse position and the USB gamepad's right stick orient it, each left click (clockwise) or press on `R` (counter-clockwise), or on the gamepad's RT or LT, gives the crank a push that fades out, so tapping repeatedly cranks it: about 1 tapping slowly, about 7 tapping quickly, like the real crank. `T` or a click on the gamepad's right stick plays a 3 s recalibration (`calibrating` then `calibrated`) without moving the aim's reference. The board's sensor is mounted with its axes turned: its quaternion `(x, y, z)` becomes `(x, -z, y)` in three.js on reading (measured: pitch on x, roll on the sensor's y, yaw on the sensor's z), then the pitch and roll signs are flipped (measured pointing at the screen with the corrected firmware); the emulation sends the reverse.
@@ -525,10 +546,9 @@ Installed but not imported anywhere: they cost nothing in the build until you im
     ```ts
     const RAPIER = await import('@dimforge/rapier3d');
     ```
-- **Custom shader materials**: `three-custom-shader-material` extends materials with GLSL for `WebGLRenderer`, so it does not run with `WebGPURenderer`. Write node materials in TSL instead.
-- **Audio**: `howler`. For sound positioned in the scene, three's `PositionalAudio` needs no extra library.
+- **Custom shader materials**: `three-custom-shader-material`. Import the vanilla entry; the root entry is the React version and breaks the build.
     ```ts
-    import { Howl } from 'howler';
+    import CustomShaderMaterial from 'three-custom-shader-material/vanilla';
     ```
 
 Remove the ones you don't use: `npm uninstall <name>`.

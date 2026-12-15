@@ -1,7 +1,9 @@
 import { AdditiveBlending, Color, ConeGeometry, DoubleSide } from 'three';
 import {
     cameraFar,
+    cameraNear,
     float,
+    linearDepth,
     mix,
     positionGeometry,
     positionView,
@@ -9,6 +11,7 @@ import {
     transformNormalToView,
     uniform,
     vec3,
+    viewportLinearDepth,
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node, type UniformNode } from 'three/webgpu';
 
@@ -20,6 +23,7 @@ export interface BeamThreeMaterialParameters {
     coreFalloff: number;
     coreStrength: number;
     mist: number;
+    softDistance: number;
     fog: boolean;
 }
 
@@ -38,6 +42,7 @@ export default class BeamThreeMaterial extends MeshBasicNodeMaterial {
     private readonly _coreFalloff: UniformNode<'float', number>;
     private readonly _coreStrength: UniformNode<'float', number>;
     private readonly _mist: UniformNode<'float', number>;
+    private readonly _softDistance: UniformNode<'float', number>;
 
     constructor(parameters: BeamThreeMaterialParameters, mistNoiseNode: Node<'float'> | null = null) {
         super({
@@ -54,9 +59,11 @@ export default class BeamThreeMaterial extends MeshBasicNodeMaterial {
         this._coreFalloff = uniform(parameters.coreFalloff);
         this._coreStrength = uniform(parameters.coreStrength);
         this._mist = uniform(parameters.mist);
+        this._softDistance = uniform(parameters.softDistance);
         this.colorNode = this._beamColor;
         const opacity = this._generateOpacityNode();
-        this.opacityNode = mistNoiseNode ? opacity.mul(this._generateMistNode(mistNoiseNode)) : opacity;
+        const misty = mistNoiseNode ? opacity.mul(this._generateMistNode(mistNoiseNode)) : opacity;
+        this.opacityNode = parameters.softDistance > 0 ? misty.mul(this._generateSoftNode()) : misty;
     }
 
     public static CreateGeometry(radialSegments: number): ConeGeometry {
@@ -82,6 +89,11 @@ export default class BeamThreeMaterial extends MeshBasicNodeMaterial {
             )
         );
         return this._intensity.mul(along).mul(farFade).mul(facing.pow(this._edgeFalloff).add(core));
+    }
+
+    private _generateSoftNode(): Node<'float'> {
+        const depthGap = viewportLinearDepth.sub(linearDepth()).mul(cameraFar.sub(cameraNear));
+        return smoothstep(0, this._softDistance, depthGap);
     }
 
     private _generateMistNode(mistNoiseNode: Node<'float'>): Node<'float'> {
@@ -112,5 +124,9 @@ export default class BeamThreeMaterial extends MeshBasicNodeMaterial {
 
     public get mist(): UniformNode<'float', number> {
         return this._mist;
+    }
+
+    public get softDistance(): UniformNode<'float', number> {
+        return this._softDistance;
     }
 }

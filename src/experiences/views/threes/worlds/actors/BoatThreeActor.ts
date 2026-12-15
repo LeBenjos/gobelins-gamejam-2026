@@ -6,6 +6,7 @@ import LampPowerThreeBehavior from '@/behaviors/threes/LampPowerThreeBehavior';
 import BeamThreeMaterial, { type BeamThreeMaterialParameters } from '@/materials/threes/beams/BeamThreeMaterial';
 import LampModel from '@/models/LampModel';
 import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
+import type LanternThreeShader from '@/shaders/threes/LanternThreeShader';
 import type Waves from '@/tools/Waves';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import {
@@ -19,8 +20,8 @@ import {
     Vector3,
     type MeshStandardMaterialParameters,
 } from 'three';
-import { positionWorld, shadow } from 'three/tsl';
-import type { Node, ShadowNode } from 'three/webgpu';
+import { diffuseColor, normalWorld, positionWorld, shadow } from 'three/tsl';
+import { MeshStandardNodeMaterial, type Node, type ShadowNode } from 'three/webgpu';
 import type { FolderApi } from 'tweakpane';
 
 export default class BoatThreeActor extends ThreeActorBase {
@@ -29,7 +30,6 @@ export default class BoatThreeActor extends ThreeActorBase {
     private static readonly _DEFAULT_MATERIAL_OPTIONS: MeshStandardMaterialParameters = {
         color: 0xd8d8d8,
         roughness: 0.6,
-        emissive: 0x1a1a1a,
     };
     private static readonly _LAMP_RADIUS: number = 0.15;
     private static readonly _LAMP_LENGTH: number = 0.35;
@@ -56,14 +56,16 @@ export default class BoatThreeActor extends ThreeActorBase {
         coreFalloff: 1,
         coreStrength: 0,
         mist: 0,
+        softDistance: 8,
         fog: true,
     };
 
     private readonly _waves: Waves;
     private readonly _lampBeamShader: LampBeamThreeShader;
+    private readonly _lantern: LanternThreeShader;
     private readonly _floatGroup: Group;
     private readonly _geometry: BoxGeometry;
-    private readonly _material: MeshStandardMaterial;
+    private readonly _material: MeshStandardNodeMaterial;
     private readonly _mesh: Mesh;
     private readonly _lampHead: Group;
     private readonly _lampGeometry: CylinderGeometry;
@@ -80,10 +82,11 @@ export default class BoatThreeActor extends ThreeActorBase {
     private readonly _lampAimBehavior: LampAimThreeBehavior;
     private readonly _lampPowerBehavior: LampPowerThreeBehavior;
 
-    constructor(waves: Waves, lampBeamShader: LampBeamThreeShader) {
+    constructor(waves: Waves, lampBeamShader: LampBeamThreeShader, lantern: LanternThreeShader) {
         super();
         this._waves = waves;
         this._lampBeamShader = lampBeamShader;
+        this._lantern = lantern;
         this._floatGroup = this._generateFloatGroup();
         this._geometry = this._generateGeometry();
         this._material = this._generateMaterial();
@@ -115,8 +118,10 @@ export default class BoatThreeActor extends ThreeActorBase {
         return new BoxGeometry(x, y, z);
     }
 
-    private _generateMaterial(): MeshStandardMaterial {
-        return new MeshStandardMaterial(BoatThreeActor._DEFAULT_MATERIAL_OPTIONS);
+    private _generateMaterial(): MeshStandardNodeMaterial {
+        const material = new MeshStandardNodeMaterial(BoatThreeActor._DEFAULT_MATERIAL_OPTIONS);
+        material.emissiveNode = diffuseColor.rgb.mul(this._lantern.getLightNode(positionWorld, normalWorld));
+        return material;
     }
 
     private _generateMesh(): Mesh {
@@ -240,6 +245,12 @@ export default class BoatThreeActor extends ThreeActorBase {
     public override setupDebug(folder: FolderApi): void {
         const boatFolder = folder.addFolder({ title: 'Boat', expanded: false });
         super.setupDebug(boatFolder);
+        boatFolder.addBinding(this._lampBeamMaterial.softDistance, 'value', {
+            label: 'beamSoftDistance',
+            min: 0.1,
+            max: 20,
+            step: 0.1,
+        });
     }
 
     public get lampShadow(): Node<'vec3'> {

@@ -206,6 +206,10 @@ class BoatModel {
     public get angularVelocity(): number {
         return this._angularVelocity;
     }
+
+    public get maxSpeed(): number {
+        return this._params.maxSpeed;
+    }
 }
 
 export default new BoatModel();

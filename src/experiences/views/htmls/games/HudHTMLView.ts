@@ -195,12 +195,13 @@ export default class HudHTMLView extends HTMLViewBase {
 
     private _updateAlert(): void {
         const isOverloaded = LampModel.isOverloaded;
-        if (isOverloaded) this._updateAlertDevice();
-        const isCalibrating = isOverloaded && GyroDynamoManager.isCalibrating;
         if (isOverloaded !== this._isAlertShownOverloaded) {
             this._isAlertShownOverloaded = isOverloaded;
             this._alert.classList.toggle(HudHTMLView._OVERLOADED_CLASS_NAME, isOverloaded);
         }
+        if (!isOverloaded) return;
+        this._updateAlertDevice();
+        const isCalibrating = LampModel.isRecalibrating;
         if (isCalibrating === this._isAlertShownCalibrating) return;
         this._isAlertShownCalibrating = isCalibrating;
         this._alert.classList.toggle(HudHTMLView._CALIBRATING_CLASS_NAME, isCalibrating);

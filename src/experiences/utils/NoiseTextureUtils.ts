@@ -143,27 +143,32 @@ export default class NoiseTextureUtils {
         getPixel: (x: number, y: number, noise: (x: number, y: number) => number) => [number, number],
         seed: number
     ): CanvasTexture {
+        const noise = NoiseTextureUtils._CreateFractalNoise(seed);
+        const texture = NoiseTextureUtils._CreateCanvasTexture(size, (x, y) => {
+            const [grey, alpha] = getPixel(x / size, y / size, noise);
+            return [grey, grey, grey, alpha];
+        });
+        texture.colorSpace = SRGBColorSpace;
+        return texture;
+    }
+
+    private static _CreateCanvasTexture(
+        size: number,
+        getColor: (x: number, y: number) => [number, number, number, number]
+    ): CanvasTexture {
         const canvas = document.createElement('canvas');
         canvas.width = size;
         canvas.height = size;
         const context = canvas.getContext('2d');
         if (!context) throw new Error('[NoiseTextureUtils]: no 2D context to draw the noise');
         const image = context.createImageData(size, size);
-        const noise = NoiseTextureUtils._CreateFractalNoise(seed);
         for (let y = 0; y < size; y++) {
             for (let x = 0; x < size; x++) {
-                const [grey, alpha] = getPixel(x / size, y / size, noise);
-                const index = (y * size + x) * 4;
-                image.data[index] = grey;
-                image.data[index + 1] = grey;
-                image.data[index + 2] = grey;
-                image.data[index + 3] = alpha;
+                image.data.set(getColor(x, y), (y * size + x) * 4);
             }
         }
         context.putImageData(image, 0, 0);
-        const texture = new CanvasTexture(canvas);
-        texture.colorSpace = SRGBColorSpace;
-        return texture;
+        return new CanvasTexture(canvas);
     }
 
     private static _CreateFractalNoise(seed: number): (x: number, y: number) => number {

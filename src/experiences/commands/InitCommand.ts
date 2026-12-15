@@ -1,6 +1,7 @@
 import { AssetId } from '@/constants/AssetId';
 import HTMLEngine from '@/engines/htmls/HTMLEngine';
 import ThreeEngine from '@/engines/threes/ThreeEngine';
+import AudioManager from '@/managers/AudioManager';
 import AxisManager from '@/managers/AxisManager';
 import DebugManager from '@/managers/DebugManager';
 import DomKeyboardManager from '@/managers/doms/DomKeyboardManager';
@@ -12,6 +13,9 @@ import LoaderManager from '@/managers/LoaderManager';
 import SerialControllerManager from '@/managers/SerialControllerManager';
 import ThreeAssetManager from '@/managers/threes/ThreeAssetManager';
 import GameModel from '@/models/GameModel';
+import AmbienceRegistry from '@/registries/AmbienceRegistry';
+import MusicRegistry from '@/registries/MusicRegistry';
+import SoundRegistry from '@/registries/SoundRegistry';
 import ThreeRaycasterManager from '@/managers/threes/ThreeRaycasterManager';
 import TickerManager from '@/managers/TickerManager';
 import { AssetUtils } from '@benjos/cookware';
@@ -39,7 +43,9 @@ class InitCommand {
     }
 
     private _initRegistries(): void {
-        //
+        SoundRegistry.init();
+        MusicRegistry.init();
+        AmbienceRegistry.init();
     }
 
     private _initModels(): void {
@@ -58,6 +64,8 @@ class InitCommand {
         AxisManager.init();
         SerialControllerManager.init();
         GyroDynamoManager.init();
+
+        AudioManager.init();
 
         GameManager.init();
 

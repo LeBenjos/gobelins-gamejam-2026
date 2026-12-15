@@ -460,6 +460,10 @@ class LevelModel {
         return LevelModel._Read(this._pathZs, 0);
     }
 
+    public get lighthouseClearRadius(): number {
+        return this._params.lighthouseClearRadius;
+    }
+
     public get startHeading(): number {
         return Math.atan2(LighthouseModel.x - this.startX, LighthouseModel.z - this.startZ);
     }

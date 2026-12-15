@@ -3,6 +3,7 @@ import GameThreeCameraController from '@/cameras/threes/GameThreeCameraControlle
 import MainThreeCameraController from '@/cameras/threes/MainThreeCameraController';
 import { CameraId } from '@/constants/CameraId';
 import { ViewId, type ThreeViewId } from '@/constants/ViewId';
+import AudioManager from '@/managers/AudioManager';
 import DebugManager from '@/managers/DebugManager';
 import DomKeyboardManager from '@/managers/doms/DomKeyboardManager';
 import ThreeCameraManager from '@/managers/threes/ThreeCameraManager';
@@ -47,6 +48,7 @@ class MainThreeApp extends ThreeAppBase {
         ThreeCameraManager.setCamera(this._currentCameraController.camera);
         this._gameCameraController = this._generateGameCameraController();
         this.setIsPostProcessingActive(MainThreeApp._DEFAULT_IS_POST_PROCESSING_ACTIVE);
+        AudioManager.setListener(this._currentCameraController.camera);
 
         if (DebugManager.isActive) this._setupDebug();
     }
@@ -169,6 +171,7 @@ class MainThreeApp extends ThreeAppBase {
 
     private readonly _onCameraControllerChange = (): void => {
         ThreeCameraManager.setCamera(this._currentCameraController.camera);
+        AudioManager.setListener(this._currentCameraController.camera);
     };
 
     private readonly _onViewChange = (viewId: ThreeViewId): void => {
