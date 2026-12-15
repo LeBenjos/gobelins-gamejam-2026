@@ -12,8 +12,9 @@ import { Mesh, PlaneGeometry, type CanvasTexture } from 'three';
 import type { FolderApi } from 'tweakpane';
 
 export default class WaterThreeActor extends ThreeActorBase {
-    private static readonly _SIZE: number = 140;
-    private static readonly _SEGMENTS: number = 256;
+    private static readonly _SIZE: number = 70;
+    private static readonly _SEGMENTS: number = 128;
+    private static readonly _FORWARD_OFFSET: number = 27;
     private static readonly _CELL_SIZE: number = WaterThreeActor._SIZE / WaterThreeActor._SEGMENTS;
     private static readonly _TEXTURE_SIZE: number = 256;
     private static readonly _TEXTURE_NOISE_SCALE: number = 8;
@@ -80,10 +81,12 @@ export default class WaterThreeActor extends ThreeActorBase {
         super.update(dt);
         this._waves.update(TickerManager.elapsedTime, StormModel.swell);
         const cellSize = WaterThreeActor._CELL_SIZE;
+        const centerX = BoatModel.x + Math.sin(BoatModel.heading) * WaterThreeActor._FORWARD_OFFSET;
+        const centerZ = BoatModel.z + Math.cos(BoatModel.heading) * WaterThreeActor._FORWARD_OFFSET;
         this._mesh.position.set(
-            Math.round(BoatModel.x / cellSize) * cellSize,
+            Math.round(centerX / cellSize) * cellSize,
             0,
-            Math.round(BoatModel.z / cellSize) * cellSize
+            Math.round(centerZ / cellSize) * cellSize
         );
     }
 
