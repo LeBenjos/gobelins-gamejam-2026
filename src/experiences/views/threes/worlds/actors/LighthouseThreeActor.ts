@@ -1,3 +1,5 @@
+import SpatialSoundThreeBehavior from '@/behaviors/threes/SpatialSoundThreeBehavior';
+import { SoundId } from '@/constants/SoundId';
 import SpinThreeBehavior from '@/behaviors/threes/SpinThreeBehavior';
 import BeamThreeMaterial, { type BeamThreeMaterialParameters } from '@/materials/threes/beams/BeamThreeMaterial';
 import BoatModel from '@/models/BoatModel';
@@ -75,6 +77,7 @@ export default class LighthouseThreeActor extends ThreeActorBase {
     private readonly _lanternGeometry: CylinderGeometry;
     private readonly _lanternMaterial: MeshBasicMaterial;
     private readonly _lantern: Mesh;
+    private readonly _beaconSoundBehavior: SpatialSoundThreeBehavior;
     private readonly _haloTexture: CanvasTexture;
     private readonly _haloMaterial: SpriteMaterial;
     private readonly _halo: Sprite;
@@ -94,6 +97,7 @@ export default class LighthouseThreeActor extends ThreeActorBase {
         this._lanternGeometry = this._generateLanternGeometry();
         this._lanternMaterial = this._generateLanternMaterial();
         this._lantern = this._generateLantern();
+        this._beaconSoundBehavior = this._addBehavior(new SpatialSoundThreeBehavior(this, SoundId.LIGHTHOUSE_BEACON));
         this._haloTexture = this._generateHaloTexture();
         this._haloMaterial = this._generateHaloMaterial();
         this._halo = this._generateHalo();
@@ -149,6 +153,11 @@ export default class LighthouseThreeActor extends ThreeActorBase {
         return lantern;
     }
 
+    public override setupDebug(folder: FolderApi): void {
+        const lighthouseFolder = folder.addFolder({ title: 'Lighthouse', expanded: false });
+        super.setupDebug(lighthouseFolder);
+    }
+  
     private _generateHaloTexture(): CanvasTexture {
         const size = LighthouseThreeActor._HALO_TEXTURE_SIZE;
         const canvas = document.createElement('canvas');

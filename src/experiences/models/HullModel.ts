@@ -54,6 +54,10 @@ class HullModel {
         return this._points;
     }
 
+    public get maxPoints(): number {
+        return this._params.points;
+    }
+
     public get invincibilityTime(): number {
         return this._invincibilityTime;
     }
