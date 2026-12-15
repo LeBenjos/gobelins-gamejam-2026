@@ -18,6 +18,7 @@ import RocksThreeActor from './actors/RocksThreeActor';
 import RoutesThreeActor from './actors/RoutesThreeActor';
 import SkyThreeActor from './actors/SkyThreeActor';
 import WaterThreeActor from './actors/WaterThreeActor';
+import ZonesThreeActor from './actors/ZonesThreeActor';
 
 export default class GameThreeView extends ThreeViewBase {
     private static readonly _STATE_HTML_VIEW_IDS: ReadonlyMap<GameState, HTMLViewId> = new Map<GameState, HTMLViewId>([
@@ -83,7 +84,7 @@ export default class GameThreeView extends ThreeViewBase {
             boat,
         ];
         if (DebugManager.isActive) {
-            actors.push(new GridThreeActor(), new HitboxesThreeActor(), new RoutesThreeActor());
+            actors.push(new GridThreeActor(), new HitboxesThreeActor(), new RoutesThreeActor(), new ZonesThreeActor());
         }
         for (const actor of actors) this.add(actor);
         return actors;

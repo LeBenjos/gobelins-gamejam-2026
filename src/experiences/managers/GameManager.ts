@@ -8,10 +8,11 @@ import BoatModel from '@/models/BoatModel';
 import GameModel from '@/models/GameModel';
 import HullModel from '@/models/HullModel';
 import LampModel from '@/models/LampModel';
-import LevelModel from '@/models/LevelModel';
+import LevelModel, { type LevelPoint } from '@/models/LevelModel';
 import LighthouseModel from '@/models/LighthouseModel';
 import RocksModel from '@/models/RocksModel';
 import StormModel from '@/models/StormModel';
+import ZoneModel from '@/models/ZoneModel';
 
 interface GameParams {
     menuInputDelay: number;
@@ -64,13 +65,16 @@ class GameManager {
     }
 
     private _resetModels(): void {
-        LevelModel.generate(this._getRunSeed());
+        const seed = this._getRunSeed();
+        LevelModel.generate(seed);
+        ZoneModel.generate(seed, LevelModel.radius, LevelModel.startX, LevelModel.startZ, this._sampleLevelPath);
         BoatModel.reset(LevelModel.startX, LevelModel.startZ, LevelModel.startHeading);
         HullModel.reset();
         LampModel.reset();
         RocksModel.reset();
         LighthouseModel.reset();
         StormModel.reset();
+        ZoneModel.reset();
         GameModel.reset();
     }
 
@@ -95,6 +99,7 @@ class GameManager {
         HullModel.update(dt);
         BoatModel.update(dt, throttle, steer);
         StormModel.update(dt);
+        ZoneModel.update();
         LevelModel.update();
         RocksModel.update();
         LighthouseModel.update();
@@ -114,6 +119,10 @@ class GameManager {
     private _updateGameOver(): void {
         if (GameModel.stateTime >= this._params.gameOverDuration) this._resetModels();
     }
+
+    private readonly _sampleLevelPath = (progress: number, out: LevelPoint): void => {
+        LevelModel.getPathPoint(progress, out);
+    };
 
     private readonly _onButtonDown = (): void => {
         if (!this._isRunning || GameModel.state !== GameState.MENU) return;
@@ -137,6 +146,7 @@ class GameManager {
         RocksModel.setupDebug(debugFolder);
         LighthouseModel.setupDebug(debugFolder);
         StormModel.setupDebug(debugFolder);
+        ZoneModel.setupDebug(debugFolder);
         LampModel.setupDebug(debugFolder);
     }
 }

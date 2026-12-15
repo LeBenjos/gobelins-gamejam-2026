@@ -1,5 +1,6 @@
 import BoatModel from '@/models/BoatModel';
 import LighthouseModel from '@/models/LighthouseModel';
+import ZoneModel from '@/models/ZoneModel';
 import Rng from '@/tools/Rng';
 import { Action } from '@benjos/cookware';
 import { MathUtils } from 'three';
@@ -412,6 +413,7 @@ class LevelModel {
 
     public generateCellRocks(cellX: number, cellZ: number, hitboxFactor: number): number {
         const { rocksPerCell, rockAttempts, minRockSize, maxRockSize } = this._params;
+        const maxDensity = ZoneModel.maxRockDensity;
         const cellSeed = Rng.DeriveSeed(this._seed, LevelModel._ROCK_SEED_INDEX);
         this._rng.reset(Rng.DeriveSeed(cellSeed, cellX * LevelModel._CELL_INDEX_STRIDE + cellZ));
         const cellStartX = cellX * LevelModel._CELL_SIZE;
@@ -420,12 +422,14 @@ class LevelModel {
         for (let section = 0; section < LevelModel._SECTION_COUNT; section++) {
             count = this._addDeadEndRocks(section, cellStartX, cellStartZ, hitboxFactor, count);
         }
-        const randomCount = Math.min(LevelModel._MAX_ROCKS_PER_CELL, count + rocksPerCell);
-        for (let attempt = 0; attempt < rockAttempts && count < randomCount; attempt++) {
+        const randomCount = Math.min(LevelModel._MAX_ROCKS_PER_CELL, count + Math.round(rocksPerCell * maxDensity));
+        const attempts = Math.round(rockAttempts * maxDensity);
+        for (let attempt = 0; attempt < attempts && count < randomCount; attempt++) {
             const size = this._rng.range(minRockSize, maxRockSize);
             const reach = size * Math.SQRT1_2;
             const x = cellStartX + this._rng.range(0, LevelModel._CELL_SIZE);
             const z = cellStartZ + this._rng.range(0, LevelModel._CELL_SIZE);
+            if (this._rng.next() * maxDensity > ZoneModel.getRockDensityAt(x, z)) continue;
             if (!this._isRockAllowed(x, z, reach, (size / 2) * hitboxFactor)) continue;
             if (this._overlapsCellRock(x, z, reach, count)) continue;
             count = this._pushCellRock(count, x, z, size);
