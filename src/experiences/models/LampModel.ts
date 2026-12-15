@@ -1,5 +1,7 @@
+import { ZoneId } from '@/constants/ZoneId';
 import BoatModel from '@/models/BoatModel';
 import StormModel from '@/models/StormModel';
+import ZoneModel from '@/models/ZoneModel';
 import AngleUtils from '@/utils/AngleUtils';
 import HarmonicUtils, { type Harmonic } from '@/utils/HarmonicUtils';
 import { Action } from '@benjos/cookware';
@@ -10,6 +12,7 @@ interface LampParams {
     pivotForward: number;
     minTargetDistance: number;
     maxTargetDistance: number;
+    fogMaxTargetDistance: number;
     maxAngleFromHeading: number;
     minPitch: number;
     maxPitch: number;
@@ -59,6 +62,7 @@ class LampModel {
         pivotForward: 0.52,
         minTargetDistance: 5,
         maxTargetDistance: 50,
+        fogMaxTargetDistance: 25,
         maxAngleFromHeading: 100,
         minPitch: -30,
         maxPitch: 30,
@@ -173,14 +177,19 @@ class LampModel {
         this._pivotZ = BoatModel.z + Math.cos(BoatModel.heading) * this._params.pivotForward;
     }
 
+    private _getMaxTargetDistance(): number {
+        const { maxTargetDistance, fogMaxTargetDistance } = this._params;
+        return MathUtils.lerp(maxTargetDistance, fogMaxTargetDistance, ZoneModel.getBoatWeight(ZoneId.FOG));
+    }
+
     private _getAimDistance(pitch: number): number {
-        const { minPitch, maxPitch, minTargetDistance, maxTargetDistance } = this._params;
+        const { minPitch, maxPitch, minTargetDistance } = this._params;
         const pitchRatio = MathUtils.clamp(
             (pitch - minPitch * MathUtils.DEG2RAD) / ((maxPitch - minPitch) * MathUtils.DEG2RAD),
             0,
             1
         );
-        return MathUtils.lerp(minTargetDistance, maxTargetDistance, pitchRatio);
+        return MathUtils.lerp(minTargetDistance, this._getMaxTargetDistance(), pitchRatio);
     }
 
     private _getRelativeAngle(angle: number): number {
@@ -257,6 +266,7 @@ class LampModel {
         lampFolder.addBinding(this, 'distance', { readonly: true });
         lampFolder.addBinding(this._params, 'minTargetDistance', { min: 0, max: 20, step: 0.5 });
         lampFolder.addBinding(this._params, 'maxTargetDistance', { min: 10, max: 150, step: 1 });
+        lampFolder.addBinding(this._params, 'fogMaxTargetDistance', { min: 10, max: 150, step: 1 });
         lampFolder.addBinding(this._params, 'maxAngleFromHeading', { min: 10, max: 180, step: 1 });
         lampFolder.addBinding(this._params, 'minPitch', { min: -90, max: 0, step: 1 });
         lampFolder.addBinding(this._params, 'maxPitch', { min: 0, max: 90, step: 1 });
@@ -337,8 +347,8 @@ class LampModel {
     }
 
     public get focus(): number {
-        const { minTargetDistance, maxTargetDistance } = this._params;
-        const span = maxTargetDistance - minTargetDistance;
+        const { minTargetDistance } = this._params;
+        const span = this._getMaxTargetDistance() - minTargetDistance;
         return span > 0 ? MathUtils.clamp((this._distance - minTargetDistance) / span, 0, 1) : 1;
     }
 
