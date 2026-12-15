@@ -50,10 +50,12 @@ class GameModel {
     }
 
     private readonly _onHullBreak = (): void => {
+        if (this._state !== GameState.SAILING) return;
         this._setState(GameState.GAME_OVER);
     };
 
     private readonly _onLighthouseReach = (): void => {
+        if (this._state !== GameState.SAILING) return;
         this.next();
     };
 
