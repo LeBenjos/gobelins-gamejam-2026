@@ -461,9 +461,9 @@ One USB or Bluetooth gamepad plugged into the development computer stands in for
 - LB and RB: W1 and W2;
 - right stick, RT and LT: the gyro-dynamo controller (orientation, crank clockwise and counter-clockwise).
 
-Press one of its buttons once so the browser detects it. `Escape` plays the machine's Home button.
+Press one of its buttons once so the browser detects it.
 
-The exit overlay (Home) and the machine's sleep pause `TickerManager`; canceling and waking up resume it.
+On the machine, the exit overlay (Home) and the machine's sleep pause `TickerManager`; canceling and waking up resume it. Off the machine the exit overlay is disabled: `Escape` (which `axis-api` treats as Home) neither shows it nor pauses the game. The check runs when Home is pressed, since the launcher may hand over its IPC after the page has started.
 
 #### External controller (gyro-dynamo)
 
