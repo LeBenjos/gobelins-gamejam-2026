@@ -50,6 +50,7 @@ export default class BeamThreeMaterial extends MeshBasicNodeMaterial {
             depthWrite: false,
             blending: AdditiveBlending,
             side: DoubleSide,
+            forceSinglePass: true,
             fog: parameters.fog,
         });
         this._beamColor = uniform(new Color(parameters.color));
