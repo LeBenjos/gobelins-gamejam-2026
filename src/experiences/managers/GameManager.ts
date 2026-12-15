@@ -11,6 +11,7 @@ import LampModel from '@/models/LampModel';
 import LevelModel from '@/models/LevelModel';
 import LighthouseModel from '@/models/LighthouseModel';
 import RocksModel from '@/models/RocksModel';
+import StormModel from '@/models/StormModel';
 
 interface GameParams {
     menuInputDelay: number;
@@ -69,6 +70,7 @@ class GameManager {
         LampModel.reset();
         RocksModel.reset();
         LighthouseModel.reset();
+        StormModel.reset();
         GameModel.reset();
     }
 
@@ -92,6 +94,7 @@ class GameManager {
         const steer = AxisManager.getJoystickPosition(GameManager._STEER_GAMEPAD_ID).x;
         HullModel.update(dt);
         BoatModel.update(dt, throttle, steer);
+        StormModel.update(dt);
         LevelModel.update();
         RocksModel.update();
         LighthouseModel.update();
@@ -133,6 +136,7 @@ class GameManager {
         LevelModel.setupDebug(debugFolder);
         RocksModel.setupDebug(debugFolder);
         LighthouseModel.setupDebug(debugFolder);
+        StormModel.setupDebug(debugFolder);
         LampModel.setupDebug(debugFolder);
     }
 }

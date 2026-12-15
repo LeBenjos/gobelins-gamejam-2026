@@ -87,6 +87,13 @@ class BoatModel {
         this._velocityZ *= keptRatio;
     }
 
+    public drift(velocityX: number, velocityZ: number, angularVelocity: number, dt: number): void {
+        this._x += velocityX * dt;
+        this._z += velocityZ * dt;
+        this._heading += angularVelocity * dt;
+        this._updateHitbox();
+    }
+
     private _updateSpeed(dt: number, throttle: number): void {
         const targetSpeed = this._getTargetSpeed(throttle);
         const change = this._getSpeedRate(throttle, targetSpeed) * dt;

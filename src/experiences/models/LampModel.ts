@@ -1,14 +1,10 @@
 import BoatModel from '@/models/BoatModel';
+import StormModel from '@/models/StormModel';
 import AngleUtils from '@/utils/AngleUtils';
+import HarmonicUtils, { type Harmonic } from '@/utils/HarmonicUtils';
 import { Action } from '@benjos/cookware';
 import { MathUtils } from 'three';
 import type { FolderApi } from 'tweakpane';
-
-interface SwayHarmonic {
-    rate: number;
-    phase: number;
-    weight: number;
-}
 
 interface LampParams {
     pivotForward: number;
@@ -27,6 +23,7 @@ interface LampParams {
     swayDepth: number;
     swaySpeed: number;
     crankShake: number;
+    stormSway: number;
     drainRate: number;
     nearDrainFactor: number;
     farDrainFactor: number;
@@ -49,12 +46,12 @@ class LampModel {
     private static readonly _SHAKE_RESPONSE: number = 4;
     private static readonly _FLICKER_SECOND_RATE: number = 0.37;
     private static readonly _FLICKER_SECOND_PHASE: number = 1.3;
-    private static readonly _ANGLE_HARMONICS: readonly SwayHarmonic[] = [
+    private static readonly _ANGLE_HARMONICS: readonly Harmonic[] = [
         { rate: 1, phase: 0, weight: 0.6 },
         { rate: 2.3, phase: 1.7, weight: 0.3 },
         { rate: 5.1, phase: 0.4, weight: 0.1 },
     ];
-    private static readonly _DEPTH_HARMONICS: readonly SwayHarmonic[] = [
+    private static readonly _DEPTH_HARMONICS: readonly Harmonic[] = [
         { rate: 1.3, phase: 2.1, weight: 0.6 },
         { rate: 3.7, phase: 0.9, weight: 0.4 },
     ];
@@ -75,6 +72,7 @@ class LampModel {
         swayDepth: 0.03,
         swaySpeed: 1.1,
         crankShake: 0.25,
+        stormSway: 2,
         drainRate: 0.025,
         nearDrainFactor: 0.6,
         farDrainFactor: 1.8,
@@ -109,12 +107,6 @@ class LampModel {
     private _dropoutTime = 0;
     public readonly onOverload = new Action();
     public readonly onRecover = new Action();
-
-    private static _SumHarmonics(time: number, harmonics: readonly SwayHarmonic[]): number {
-        let sum = 0;
-        for (const { rate, phase, weight } of harmonics) sum += Math.sin(time * rate + phase) * weight;
-        return sum;
-    }
 
     public reset(): void {
         this._charge = LampModel._FULL_CHARGE;
@@ -219,12 +211,13 @@ class LampModel {
     }
 
     private _updateSway(dt: number, crankSpeed: number): void {
-        const { swayAngle, swayDepth, swaySpeed, crankShake } = this._params;
+        const { swayAngle, swayDepth, swaySpeed, crankShake, stormSway } = this._params;
         this._shake = MathUtils.damp(this._shake, Math.abs(crankSpeed), LampModel._SHAKE_RESPONSE, dt);
-        const amplitude = 1 + crankShake * this._shake;
-        this._swayTime += dt * swaySpeed * amplitude;
-        const angleWave = LampModel._SumHarmonics(this._swayTime, LampModel._ANGLE_HARMONICS);
-        const depthWave = LampModel._SumHarmonics(this._swayTime, LampModel._DEPTH_HARMONICS);
+        const shake = 1 + crankShake * this._shake;
+        this._swayTime += dt * swaySpeed * shake;
+        const amplitude = shake * (1 + stormSway * StormModel.intensity);
+        const angleWave = HarmonicUtils.Sum(this._swayTime, LampModel._ANGLE_HARMONICS);
+        const depthWave = HarmonicUtils.Sum(this._swayTime, LampModel._DEPTH_HARMONICS);
         this._swayAngle = swayAngle * MathUtils.DEG2RAD * amplitude * angleWave;
         this._swayFactor = 1 + swayDepth * amplitude * depthWave;
     }
@@ -273,6 +266,7 @@ class LampModel {
         lampFolder.addBinding(this._params, 'swayDepth', { min: 0, max: 0.2, step: 0.005 });
         lampFolder.addBinding(this._params, 'swaySpeed', { min: 0, max: 5, step: 0.05 });
         lampFolder.addBinding(this._params, 'crankShake', { min: 0, max: 1, step: 0.01 });
+        lampFolder.addBinding(this._params, 'stormSway', { min: 0, max: 5, step: 0.1 });
         lampFolder.addBinding(this._params, 'drainRate', { min: 0, max: 0.2, step: 0.005 });
         lampFolder.addBinding(this._params, 'nearDrainFactor', { min: 0, max: 3, step: 0.05 });
         lampFolder.addBinding(this._params, 'farDrainFactor', { min: 0, max: 3, step: 0.05 });

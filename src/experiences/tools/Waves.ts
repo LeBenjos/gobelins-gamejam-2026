@@ -28,6 +28,7 @@ export default class Waves {
         omega: uniform(0),
     }));
     private readonly _time = uniform(0);
+    private readonly _swell = uniform(1);
 
     constructor() {
         this._applyParams();
@@ -58,7 +59,7 @@ export default class Waves {
         for (const waveUniforms of this._waveUniforms) {
             height = height.add(waveUniforms.shape.z.mul(sin(this._getPhaseNode(waveUniforms, positionXZ))));
         }
-        return height;
+        return height.mul(this._swell);
     }
 
     public getSlopeNode(positionXZ: Node<'vec2'>): Node<'vec2'> {
@@ -69,7 +70,7 @@ export default class Waves {
                 waveUniforms.shape.xy.mul(strength.mul(cos(this._getPhaseNode(waveUniforms, positionXZ))))
             );
         }
-        return slope;
+        return slope.mul(this._swell);
     }
 
     public getHeightAt(x: number, z: number, time: number): number {
@@ -78,11 +79,12 @@ export default class Waves {
             const phase = shape.value.w * (shape.value.x * x + shape.value.y * z) - omega.value * time;
             height += shape.value.z * Math.sin(phase);
         }
-        return height;
+        return height * this._swell.value;
     }
 
-    public update(time: number): void {
+    public update(time: number, swell: number): void {
         this._time.value = time;
+        this._swell.value = swell;
     }
 
     public setupDebug(folder: FolderApi): void {

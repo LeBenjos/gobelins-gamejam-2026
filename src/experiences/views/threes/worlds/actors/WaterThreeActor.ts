@@ -1,6 +1,7 @@
 import WaterThreeMaterial from '@/materials/threes/waters/WaterThreeMaterial';
 import TickerManager from '@/managers/TickerManager';
 import BoatModel from '@/models/BoatModel';
+import StormModel from '@/models/StormModel';
 import type Waves from '@/tools/Waves';
 import NoiseTextureUtils from '@/utils/NoiseTextureUtils';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
@@ -63,7 +64,7 @@ export default class WaterThreeActor extends ThreeActorBase {
 
     public override update(dt: number): void {
         super.update(dt);
-        this._waves.update(TickerManager.elapsedTime);
+        this._waves.update(TickerManager.elapsedTime, StormModel.swell);
         const cellSize = WaterThreeActor._CELL_SIZE;
         this._mesh.position.set(
             Math.round(BoatModel.x / cellSize) * cellSize,
