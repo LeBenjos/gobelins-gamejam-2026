@@ -422,16 +422,19 @@ class LevelModel {
         for (let section = 0; section < LevelModel._SECTION_COUNT; section++) {
             count = this._addDeadEndRocks(section, cellStartX, cellStartZ, hitboxFactor, count);
         }
-        const randomCount = Math.min(LevelModel._MAX_ROCKS_PER_CELL, count + Math.round(rocksPerCell * maxDensity));
+        const slotCount = Math.round(rocksPerCell * maxDensity);
         const attempts = Math.round(rockAttempts * maxDensity);
-        for (let attempt = 0; attempt < attempts && count < randomCount; attempt++) {
+        let slots = 0;
+        for (let attempt = 0; attempt < attempts && slots < slotCount; attempt++) {
+            if (count >= LevelModel._MAX_ROCKS_PER_CELL) break;
             const size = this._rng.range(minRockSize, maxRockSize);
             const reach = size * Math.SQRT1_2;
             const x = cellStartX + this._rng.range(0, LevelModel._CELL_SIZE);
             const z = cellStartZ + this._rng.range(0, LevelModel._CELL_SIZE);
-            if (this._rng.next() * maxDensity > ZoneModel.getRockDensityAt(x, z)) continue;
             if (!this._isRockAllowed(x, z, reach, (size / 2) * hitboxFactor)) continue;
             if (this._overlapsCellRock(x, z, reach, count)) continue;
+            slots++;
+            if (this._rng.next() * maxDensity > ZoneModel.getRockDensityAt(x, z)) continue;
             count = this._pushCellRock(count, x, z, size);
         }
         return count;

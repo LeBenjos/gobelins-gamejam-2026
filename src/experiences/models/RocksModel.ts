@@ -11,7 +11,7 @@ interface RocksParams {
 }
 
 class RocksModel {
-    private static readonly _MAX_COUNT: number = 1024;
+    private static readonly _MAX_COUNT: number = 2048;
     private static readonly _CELL_WINDOW_RADIUS: number = 2;
     private static readonly _MAX_LOADED_CELL_COUNT: number = (2 * RocksModel._CELL_WINDOW_RADIUS + 1) ** 2;
     private static readonly _MIN_CONTACT_DISTANCE: number = 1e-6;
