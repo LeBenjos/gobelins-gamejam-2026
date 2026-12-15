@@ -1,5 +1,5 @@
 import { AdditiveBlending, Color, ConeGeometry, DoubleSide } from 'three';
-import { float, normalView, positionGeometry, positionView, uniform } from 'three/tsl';
+import { float, positionGeometry, positionView, transformNormalToView, uniform, vec3 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node, type UniformNode } from 'three/webgpu';
 
 export interface BeamThreeMaterialParameters {
@@ -41,7 +41,9 @@ export default class BeamThreeMaterial extends MeshBasicNodeMaterial {
 
     private _generateOpacityNode(): Node<'float'> {
         const along = float(1).sub(positionGeometry.z).clamp(0, 1).pow(this._lengthFalloff);
-        const facing = normalView.dot(positionView.normalize().negate()).abs();
+        const coneNormal = vec3(positionGeometry.xy, positionGeometry.xy.length().negate());
+        const viewNormal = transformNormalToView(coneNormal).normalize();
+        const facing = viewNormal.dot(positionView.normalize().negate()).abs();
         return this._intensity.mul(along).mul(facing.pow(this._edgeFalloff));
     }
 

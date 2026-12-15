@@ -94,6 +94,7 @@ export default class AtmosphereThreeActor extends ThreeActorBase {
 
     public override dispose(): void {
         this._noisyFog.dispose();
+        this._lampBeam.dispose();
         this._light.dispose();
         this._debugLights?.traverse((object) => {
             if (object instanceof HemisphereLight || object instanceof DirectionalLight) object.dispose();

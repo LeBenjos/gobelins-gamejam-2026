@@ -5,6 +5,7 @@ import LampAimThreeBehavior from '@/behaviors/threes/LampAimThreeBehavior';
 import LampPowerThreeBehavior from '@/behaviors/threes/LampPowerThreeBehavior';
 import BeamThreeMaterial, { type BeamThreeMaterialParameters } from '@/materials/threes/beams/BeamThreeMaterial';
 import LampModel from '@/models/LampModel';
+import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
 import type Waves from '@/tools/Waves';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import {
@@ -18,7 +19,7 @@ import {
     Vector3,
     type MeshStandardMaterialParameters,
 } from 'three';
-import { shadow } from 'three/tsl';
+import { positionWorld, shadow } from 'three/tsl';
 import type { Node, ShadowNode } from 'three/webgpu';
 import type { FolderApi } from 'tweakpane';
 
@@ -30,7 +31,6 @@ export default class BoatThreeActor extends ThreeActorBase {
         roughness: 0.6,
         emissive: 0x1a1a1a,
     };
-    private static readonly _LAMP_HEIGHT_ABOVE_DECK: number = 0.3;
     private static readonly _LAMP_RADIUS: number = 0.15;
     private static readonly _LAMP_LENGTH: number = 0.35;
     private static readonly _LAMP_RADIAL_SEGMENTS: number = 12;
@@ -40,7 +40,7 @@ export default class BoatThreeActor extends ThreeActorBase {
         roughness: 0.5,
     };
     private static readonly _LAMP_LIGHT_COLOR: number = 0xf4f4f4;
-    private static readonly _LAMP_LIGHT_PENUMBRA: number = 0.4;
+    private static readonly _LAMP_LIGHT_PENUMBRA: number = 0;
     private static readonly _LAMP_LIGHT_DECAY: number = 1;
     private static readonly _LAMP_LIGHT_MAX_INTENSITY: number = 500;
     private static readonly _LAMP_SHADOW_MAP_SIZE: number = 512;
@@ -57,6 +57,7 @@ export default class BoatThreeActor extends ThreeActorBase {
     };
 
     private readonly _waves: Waves;
+    private readonly _lampBeamShader: LampBeamThreeShader;
     private readonly _floatGroup: Group;
     private readonly _geometry: BoxGeometry;
     private readonly _material: MeshStandardMaterial;
@@ -76,9 +77,10 @@ export default class BoatThreeActor extends ThreeActorBase {
     private readonly _lampAimBehavior: LampAimThreeBehavior;
     private readonly _lampPowerBehavior: LampPowerThreeBehavior;
 
-    constructor(waves: Waves) {
+    constructor(waves: Waves, lampBeamShader: LampBeamThreeShader) {
         super();
         this._waves = waves;
+        this._lampBeamShader = lampBeamShader;
         this._floatGroup = this._generateFloatGroup();
         this._geometry = this._generateGeometry();
         this._material = this._generateMaterial();
@@ -117,17 +119,14 @@ export default class BoatThreeActor extends ThreeActorBase {
     private _generateMesh(): Mesh {
         const mesh = new Mesh(this._geometry, this._material);
         mesh.position.y = BoatThreeActor._SIZE.y / 2 - BoatThreeActor._DRAFT;
+        mesh.receiveShadow = true;
         this._floatGroup.add(mesh);
         return mesh;
     }
 
     private _generateLampHead(): Group {
         const lampHead = new Group();
-        lampHead.position.set(
-            0,
-            BoatThreeActor._SIZE.y - BoatThreeActor._DRAFT + BoatThreeActor._LAMP_HEIGHT_ABOVE_DECK,
-            LampModel.pivotForward
-        );
+        lampHead.position.set(0, LampModel.pivotHeight, LampModel.pivotForward);
         this._floatGroup.add(lampHead);
         return lampHead;
     }
@@ -174,7 +173,8 @@ export default class BoatThreeActor extends ThreeActorBase {
 
     private _generateLampShadow(): ShadowNode {
         const lampShadow = shadow(this._lampLight, this._lampLight.shadow);
-        this._lampLight.shadow.shadowNode = lampShadow;
+        const occlusion = lampShadow as unknown as Node<'vec3'>;
+        this._lampLight.shadow.shadowNode = occlusion.mul(this._lampBeamShader.getLightMaskNode(positionWorld));
         return lampShadow;
     }
 

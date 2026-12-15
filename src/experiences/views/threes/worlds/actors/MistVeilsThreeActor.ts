@@ -9,6 +9,7 @@ import {
     cameraNear,
     cameraWorldMatrix,
     densityFogFactor,
+    float,
     instancedBufferAttribute,
     instancedDynamicBufferAttribute,
     linearDepth,
@@ -51,6 +52,8 @@ export default class MistVeilsThreeActor extends ThreeActorBase {
     private static readonly _DEFAULT_NEAR_FADE_START: number = 3;
     private static readonly _DEFAULT_NEAR_FADE_END: number = 14;
     private static readonly _DEFAULT_SOFT_DISTANCE: number = 2.5;
+    private static readonly _DEFAULT_GLARE_STRENGTH: number = 3;
+    private static readonly _DEFAULT_GLARE_DISTANCE: number = 12;
     private static readonly _DEFAULT_PARAMS: MistVeilsParams = {
         minSize: 8,
         maxSize: 22,
@@ -78,6 +81,12 @@ export default class MistVeilsThreeActor extends ThreeActorBase {
     );
     private readonly _nearFadeEnd: UniformNode<'float', number> = uniform(MistVeilsThreeActor._DEFAULT_NEAR_FADE_END);
     private readonly _softDistance: UniformNode<'float', number> = uniform(MistVeilsThreeActor._DEFAULT_SOFT_DISTANCE);
+    private readonly _glareStrength: UniformNode<'float', number> = uniform(
+        MistVeilsThreeActor._DEFAULT_GLARE_STRENGTH
+    );
+    private readonly _glareDistance: UniformNode<'float', number> = uniform(
+        MistVeilsThreeActor._DEFAULT_GLARE_DISTANCE
+    );
     private readonly _positions = new InstancedBufferAttribute(new Float32Array(MistVeilsThreeActor._COUNT * 3), 3);
     private readonly _scales = new InstancedBufferAttribute(new Float32Array(MistVeilsThreeActor._COUNT), 1);
     private readonly _rotations = new InstancedBufferAttribute(
@@ -116,20 +125,31 @@ export default class MistVeilsThreeActor extends ThreeActorBase {
         material.positionNode = center;
         material.scaleNode = size.mul(this._lampBeam.getReachNode(center.xz, size.mul(0.5)));
         material.rotationNode = instancedBufferAttribute(this._rotations);
-        material.colorNode = mix(this._color, this._noisyFog.colorNode, densityFogFactor(this._noisyFog.densityNode));
         const worldPosition = cameraWorldMatrix.mul(vec4(positionView, 1)).xyz;
+        const glare = float(1).sub(
+            smoothstep(0, this._glareDistance, this._lampBeam.getLampDistanceNode(worldPosition))
+        );
+        const fogAmount = densityFogFactor(this._noisyFog.densityNode).mul(float(1).sub(glare));
+        material.colorNode = mix(this._color, this._noisyFog.colorNode, fogAmount);
         material.receivedShadowPositionNode = worldPosition;
-        material.opacityNode = this._generateOpacityNode(worldPosition);
+        material.opacityNode = this._generateOpacityNode(worldPosition, glare);
         return material;
     }
 
-    private _generateOpacityNode(worldPosition: Node<'vec3'>): Node<'float'> {
+    private _generateOpacityNode(worldPosition: Node<'vec3'>, glare: Node<'float'>): Node<'float'> {
         const occlusion = this._lampShadow.x;
-        const light = this._lampBeam.getLightNode(worldPosition).mul(occlusion).add(this._ambientVisibility).min(1);
+        const light = this._lampBeam.getGlowNode(worldPosition).mul(occlusion).add(this._ambientVisibility).min(1);
         const nearFade = smoothstep(this._nearFadeStart, this._nearFadeEnd, positionView.z.negate());
         const depthGap = viewportLinearDepth.sub(linearDepth()).mul(cameraFar.sub(cameraNear));
         const softness = depthGap.div(this._softDistance).clamp(0, 1);
-        return texture(this._texture, uv()).a.mul(this._opacity).mul(light).mul(nearFade).mul(softness);
+        const glareBoost = float(1).add(this._glareStrength.mul(glare));
+        return texture(this._texture, uv())
+            .a.mul(this._opacity)
+            .mul(light)
+            .mul(glareBoost)
+            .mul(nearFade)
+            .mul(softness)
+            .min(1);
     }
 
     private _generateSprite(): Sprite {
@@ -205,6 +225,8 @@ export default class MistVeilsThreeActor extends ThreeActorBase {
         veilsFolder.addBinding(this._nearFadeStart, 'value', { label: 'nearFadeStart', min: 0, max: 30, step: 0.5 });
         veilsFolder.addBinding(this._nearFadeEnd, 'value', { label: 'nearFadeEnd', min: 0, max: 60, step: 0.5 });
         veilsFolder.addBinding(this._softDistance, 'value', { label: 'softDistance', min: 0.1, max: 10, step: 0.1 });
+        veilsFolder.addBinding(this._glareStrength, 'value', { label: 'glareStrength', min: 0, max: 10, step: 0.1 });
+        veilsFolder.addBinding(this._glareDistance, 'value', { label: 'glareDistance', min: 1, max: 40, step: 0.5 });
         veilsFolder.addBinding(this._params, 'minSize', { min: 1, max: 80, step: 1 });
         veilsFolder.addBinding(this._params, 'maxSize', { min: 1, max: 80, step: 1 });
         veilsFolder.addBinding(this._params, 'ahead', { min: 0, max: 80, step: 1 });

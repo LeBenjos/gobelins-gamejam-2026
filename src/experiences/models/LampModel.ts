@@ -1,7 +1,14 @@
 import BoatModel from '@/models/BoatModel';
 import AngleUtils from '@/utils/AngleUtils';
+import { Action } from '@benjos/cookware';
 import { MathUtils } from 'three';
 import type { FolderApi } from 'tweakpane';
+
+interface SwayHarmonic {
+    rate: number;
+    phase: number;
+    weight: number;
+}
 
 interface LampParams {
     pivotForward: number;
@@ -14,14 +21,43 @@ interface LampParams {
     distanceResponse: number;
     nearSpotRadius: number;
     farSpotRadius: number;
-    falloff: number;
+    reachMargin: number;
+    spillRatio: number;
+    swayAngle: number;
+    swayDepth: number;
+    swaySpeed: number;
+    crankShake: number;
     drainRate: number;
+    nearDrainFactor: number;
+    farDrainFactor: number;
     rechargeRate: number;
+    overloadRate: number;
+    overloadCooling: number;
     lowCharge: number;
+    flickerSpeed: number;
+    flickerAmount: number;
+    dropoutRate: number;
+    unstableDropoutRate: number;
+    minDropoutDuration: number;
+    maxDropoutDuration: number;
+    dropoutLevel: number;
 }
 
 class LampModel {
     private static readonly _FULL_CHARGE: number = 1;
+    private static readonly _PIVOT_HEIGHT: number = 0.65;
+    private static readonly _SHAKE_RESPONSE: number = 4;
+    private static readonly _FLICKER_SECOND_RATE: number = 0.37;
+    private static readonly _FLICKER_SECOND_PHASE: number = 1.3;
+    private static readonly _ANGLE_HARMONICS: readonly SwayHarmonic[] = [
+        { rate: 1, phase: 0, weight: 0.6 },
+        { rate: 2.3, phase: 1.7, weight: 0.3 },
+        { rate: 5.1, phase: 0.4, weight: 0.1 },
+    ];
+    private static readonly _DEPTH_HARMONICS: readonly SwayHarmonic[] = [
+        { rate: 1.3, phase: 2.1, weight: 0.6 },
+        { rate: 3.7, phase: 0.9, weight: 0.4 },
+    ];
     private static readonly _DEFAULT_PARAMS: LampParams = {
         pivotForward: 0.52,
         minTargetDistance: 5,
@@ -29,14 +65,30 @@ class LampModel {
         maxAngleFromHeading: 100,
         minPitch: -30,
         maxPitch: 30,
-        turnRate: 120,
-        distanceResponse: 6,
+        turnRate: 60,
+        distanceResponse: 3,
         nearSpotRadius: 6,
         farSpotRadius: 6,
-        falloff: 20,
+        reachMargin: 0.4,
+        spillRatio: 1.8,
+        swayAngle: 0.7,
+        swayDepth: 0.03,
+        swaySpeed: 1.1,
+        crankShake: 0.25,
         drainRate: 0.025,
+        nearDrainFactor: 0.6,
+        farDrainFactor: 1.8,
         rechargeRate: 0.03,
+        overloadRate: 0.07,
+        overloadCooling: 0.15,
         lowCharge: 0.3,
+        flickerSpeed: 23,
+        flickerAmount: 0.5,
+        dropoutRate: 0.03,
+        unstableDropoutRate: 2.5,
+        minDropoutDuration: 0.05,
+        maxDropoutDuration: 0.2,
+        dropoutLevel: 0.12,
     };
 
     private readonly _params: LampParams = { ...LampModel._DEFAULT_PARAMS };
@@ -46,18 +98,78 @@ class LampModel {
     private _angle = 0;
     private _distance = 0;
     private _isAimed = false;
+    private _overload = 0;
+    private _isOverloaded = false;
+    private _hasRecalibrationStarted = false;
+    private _shake = 0;
+    private _swayTime = 0;
+    private _swayAngle = 0;
+    private _swayFactor = 1;
+    private _flickerTime = 0;
+    private _dropoutTime = 0;
+    public readonly onOverload = new Action();
+    public readonly onRecover = new Action();
+
+    private static _SumHarmonics(time: number, harmonics: readonly SwayHarmonic[]): number {
+        let sum = 0;
+        for (const { rate, phase, weight } of harmonics) sum += Math.sin(time * rate + phase) * weight;
+        return sum;
+    }
 
     public reset(): void {
         this._charge = LampModel._FULL_CHARGE;
         this._isAimed = false;
+        this._overload = 0;
+        this._isOverloaded = false;
+        this._hasRecalibrationStarted = false;
+        this._shake = 0;
+        this._swayTime = 0;
+        this._swayAngle = 0;
+        this._swayFactor = 1;
+        this._flickerTime = 0;
+        this._dropoutTime = 0;
         this._updatePivot();
         this._angle = BoatModel.heading;
         this._distance = MathUtils.lerp(this._params.minTargetDistance, this._params.maxTargetDistance, 0.5);
     }
 
     public updateCharge(dt: number, crankSpeed: number): void {
-        const change = this._params.rechargeRate * Math.abs(crankSpeed) - this._params.drainRate;
+        if (this._isOverloaded) return;
+        const { rechargeRate, drainRate, nearDrainFactor, farDrainFactor } = this._params;
+        const crank = Math.abs(crankSpeed);
+        const drain = drainRate * MathUtils.lerp(nearDrainFactor, farDrainFactor, this.focus);
+        const change = rechargeRate * crank - drain;
         this._charge = MathUtils.clamp(this._charge + change * dt, 0, LampModel._FULL_CHARGE);
+        this._updateOverload(dt, crank);
+    }
+
+    private _updateOverload(dt: number, crank: number): void {
+        const { overloadRate, overloadCooling } = this._params;
+        const heating = this._charge >= LampModel._FULL_CHARGE ? overloadRate * crank : 0;
+        this._overload = MathUtils.clamp(this._overload + (heating - overloadCooling) * dt, 0, 1);
+        if (this._overload >= 1) this._overloadLamp();
+    }
+
+    private _overloadLamp(): void {
+        this._isOverloaded = true;
+        this._hasRecalibrationStarted = false;
+        this.onOverload.execute();
+    }
+
+    private _updateRecalibration(isCalibrating: boolean): void {
+        if (!this._isOverloaded) return;
+        if (isCalibrating) {
+            this._hasRecalibrationStarted = true;
+            return;
+        }
+        if (this._hasRecalibrationStarted) this._recover();
+    }
+
+    private _recover(): void {
+        this._isOverloaded = false;
+        this._overload = 0;
+        this._charge = LampModel._FULL_CHARGE;
+        this.onRecover.execute();
     }
 
     private _updatePivot(): void {
@@ -97,16 +209,54 @@ class LampModel {
         this._angle = BoatModel.heading + this._getRelativeAngle(this._angle);
     }
 
-    public update(dt: number, yaw: number, pitch: number, crankSpeed: number): void {
+    public update(dt: number, yaw: number, pitch: number, crankSpeed: number, isCalibrating: boolean): void {
         this.updateCharge(dt, crankSpeed);
+        this._updateRecalibration(isCalibrating);
         this._updatePivot();
         this._updateAim(dt, yaw, pitch);
+        this._updateSway(dt, crankSpeed);
+        this._updateFlicker(dt);
+    }
+
+    private _updateSway(dt: number, crankSpeed: number): void {
+        const { swayAngle, swayDepth, swaySpeed, crankShake } = this._params;
+        this._shake = MathUtils.damp(this._shake, Math.abs(crankSpeed), LampModel._SHAKE_RESPONSE, dt);
+        const amplitude = 1 + crankShake * this._shake;
+        this._swayTime += dt * swaySpeed * amplitude;
+        const angleWave = LampModel._SumHarmonics(this._swayTime, LampModel._ANGLE_HARMONICS);
+        const depthWave = LampModel._SumHarmonics(this._swayTime, LampModel._DEPTH_HARMONICS);
+        this._swayAngle = swayAngle * MathUtils.DEG2RAD * amplitude * angleWave;
+        this._swayFactor = 1 + swayDepth * amplitude * depthWave;
+    }
+
+    private _updateFlicker(dt: number): void {
+        const { dropoutRate, unstableDropoutRate, minDropoutDuration, maxDropoutDuration } = this._params;
+        this._flickerTime += dt;
+        if (this._dropoutTime > 0) {
+            this._dropoutTime -= dt;
+            return;
+        }
+        const chance = (dropoutRate + unstableDropoutRate * this._getInstability()) * dt;
+        if (Math.random() < chance) this._dropoutTime = MathUtils.randFloat(minDropoutDuration, maxDropoutDuration);
+    }
+
+    private _getSteadyPower(): number {
+        if (this._isOverloaded) return 0;
+        const { lowCharge } = this._params;
+        if (lowCharge <= 0) return this._charge > 0 ? 1 : 0;
+        const ratio = Math.min(1, this._charge / lowCharge);
+        return ratio * ratio * (3 - 2 * ratio);
+    }
+
+    private _getInstability(): number {
+        return Math.max(1 - this._getSteadyPower(), this._overload);
     }
 
     public setupDebug(folder: FolderApi): void {
         const lampFolder = folder.addFolder({ title: 'Lamp Model', expanded: false });
         lampFolder.addBinding(this, 'charge', { readonly: true });
         lampFolder.addBinding(this, 'power', { readonly: true });
+        lampFolder.addBinding(this, 'overload', { readonly: true });
         lampFolder.addBinding(this, 'distance', { readonly: true });
         lampFolder.addBinding(this._params, 'minTargetDistance', { min: 0, max: 20, step: 0.5 });
         lampFolder.addBinding(this._params, 'maxTargetDistance', { min: 10, max: 150, step: 1 });
@@ -117,10 +267,24 @@ class LampModel {
         lampFolder.addBinding(this._params, 'distanceResponse', { min: 0.5, max: 30, step: 0.5 });
         lampFolder.addBinding(this._params, 'nearSpotRadius', { min: 0.5, max: 20, step: 0.5 });
         lampFolder.addBinding(this._params, 'farSpotRadius', { min: 0.5, max: 20, step: 0.5 });
-        lampFolder.addBinding(this._params, 'falloff', { min: 1, max: 60, step: 1 });
+        lampFolder.addBinding(this._params, 'reachMargin', { min: 0, max: 2, step: 0.05 });
+        lampFolder.addBinding(this._params, 'spillRatio', { min: 1, max: 4, step: 0.05 });
+        lampFolder.addBinding(this._params, 'swayAngle', { min: 0, max: 5, step: 0.05 });
+        lampFolder.addBinding(this._params, 'swayDepth', { min: 0, max: 0.2, step: 0.005 });
+        lampFolder.addBinding(this._params, 'swaySpeed', { min: 0, max: 5, step: 0.05 });
+        lampFolder.addBinding(this._params, 'crankShake', { min: 0, max: 1, step: 0.01 });
         lampFolder.addBinding(this._params, 'drainRate', { min: 0, max: 0.2, step: 0.005 });
+        lampFolder.addBinding(this._params, 'nearDrainFactor', { min: 0, max: 3, step: 0.05 });
+        lampFolder.addBinding(this._params, 'farDrainFactor', { min: 0, max: 3, step: 0.05 });
         lampFolder.addBinding(this._params, 'rechargeRate', { min: 0, max: 0.2, step: 0.005 });
         lampFolder.addBinding(this._params, 'lowCharge', { min: 0, max: 1, step: 0.01 });
+        lampFolder.addBinding(this._params, 'flickerSpeed', { min: 1, max: 60, step: 1 });
+        lampFolder.addBinding(this._params, 'flickerAmount', { min: 0, max: 1, step: 0.05 });
+        lampFolder.addBinding(this._params, 'dropoutRate', { min: 0, max: 1, step: 0.01 });
+        lampFolder.addBinding(this._params, 'unstableDropoutRate', { min: 0, max: 10, step: 0.1 });
+        lampFolder.addBinding(this._params, 'dropoutLevel', { min: 0, max: 1, step: 0.01 });
+        lampFolder.addBinding(this._params, 'overloadRate', { min: 0, max: 0.5, step: 0.005 });
+        lampFolder.addBinding(this._params, 'overloadCooling', { min: 0, max: 1, step: 0.01 });
     }
 
     public get charge(): number {
@@ -128,10 +292,22 @@ class LampModel {
     }
 
     public get power(): number {
-        const { lowCharge } = this._params;
-        if (lowCharge <= 0) return this._charge > 0 ? 1 : 0;
-        const ratio = Math.min(1, this._charge / lowCharge);
-        return ratio * ratio * (3 - 2 * ratio);
+        const { flickerSpeed, flickerAmount, dropoutLevel } = this._params;
+        const phase = this._flickerTime * flickerSpeed;
+        const wobble =
+            0.5 +
+            0.5 * Math.sin(phase) * Math.sin(phase * LampModel._FLICKER_SECOND_RATE + LampModel._FLICKER_SECOND_PHASE);
+        const flicker = 1 - flickerAmount * this._getInstability() * wobble;
+        const dropout = this._dropoutTime > 0 ? dropoutLevel : 1;
+        return this._getSteadyPower() * flicker * dropout;
+    }
+
+    public get overload(): number {
+        return this._overload;
+    }
+
+    public get isOverloaded(): boolean {
+        return this._isOverloaded;
     }
 
     public get isLowCharge(): boolean {
@@ -150,27 +326,42 @@ class LampModel {
         return this._params.pivotForward;
     }
 
+    public get pivotHeight(): number {
+        return LampModel._PIVOT_HEIGHT;
+    }
+
     public get angle(): number {
-        return this._angle;
+        return this._angle + this._swayAngle;
     }
 
     public get distance(): number {
-        return this._distance;
+        return this._distance * this._swayFactor;
+    }
+
+    public get focus(): number {
+        const { minTargetDistance, maxTargetDistance } = this._params;
+        const span = maxTargetDistance - minTargetDistance;
+        return span > 0 ? MathUtils.clamp((this._distance - minTargetDistance) / span, 0, 1) : 1;
     }
 
     public get spotRadius(): number {
-        const { minTargetDistance, maxTargetDistance, nearSpotRadius, farSpotRadius } = this._params;
-        const span = maxTargetDistance - minTargetDistance;
-        const focus = span > 0 ? MathUtils.clamp((this._distance - minTargetDistance) / span, 0, 1) : 1;
-        return MathUtils.lerp(nearSpotRadius, farSpotRadius, focus);
+        return MathUtils.lerp(this._params.nearSpotRadius, this._params.farSpotRadius, this.focus);
     }
 
     public get reach(): number {
-        return this._distance + this._params.falloff;
+        return this.distance * (1 + this._params.reachMargin) + this.spotRadius;
     }
 
     public get coneAngle(): number {
-        return Math.atan2(this.spotRadius, this._distance);
+        return Math.atan2(this.spotRadius, this.distance);
+    }
+
+    public get spillRatio(): number {
+        return this._params.spillRatio;
+    }
+
+    public get spillAngle(): number {
+        return Math.atan(Math.tan(this.coneAngle) * this._params.spillRatio);
     }
 }
 

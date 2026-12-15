@@ -72,7 +72,7 @@ export default class GameThreeView extends ThreeViewBase {
     protected override _generateActors(): ThreeActorBase[] {
         const waves = new Waves();
         const atmosphere = new AtmosphereThreeActor(this._scene);
-        const boat = new BoatThreeActor(waves);
+        const boat = new BoatThreeActor(waves, atmosphere.lampBeam);
         const actors: ThreeActorBase[] = [
             atmosphere,
             new SkyThreeActor(atmosphere.noisyFog),

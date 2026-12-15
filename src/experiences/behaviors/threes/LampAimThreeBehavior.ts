@@ -3,7 +3,8 @@ import LampModel from '@/models/LampModel';
 import { Quaternion, Vector3, type Mesh, type Object3D, type SpotLight } from 'three';
 
 export default class LampAimThreeBehavior extends ThreeBehaviorBase {
-    private static readonly _LIGHT_CUTOFF_FACTOR: number = 1.25;
+    private static readonly _LIGHT_CUTOFF_FACTOR: number = 1.5;
+    private static readonly _LIGHT_CONE_MARGIN: number = 1.1;
     private static readonly _UP: Vector3 = new Vector3(0, 1, 0);
 
     private readonly _light: SpotLight;
@@ -44,7 +45,7 @@ export default class LampAimThreeBehavior extends ThreeBehaviorBase {
     public override update(): void {
         this._aimLevel();
         this._light.target.position.set(0, -this._target.position.y, LampModel.distance);
-        this._light.angle = LampModel.coneAngle;
+        this._light.angle = Math.atan(Math.tan(LampModel.spillAngle) * LampAimThreeBehavior._LIGHT_CONE_MARGIN);
         this._light.distance = LampModel.reach * LampAimThreeBehavior._LIGHT_CUTOFF_FACTOR;
         this._updateBeam();
     }

@@ -3,6 +3,7 @@ import {
     CanvasTexture,
     Data3DTexture,
     LinearFilter,
+    NoColorSpace,
     RedFormat,
     RepeatWrapping,
     SRGBColorSpace,
@@ -76,6 +77,21 @@ export default class NoiseTextureUtils {
             },
             seed
         );
+        texture.wrapS = RepeatWrapping;
+        texture.wrapT = RepeatWrapping;
+        return texture;
+    }
+
+    public static CreateNoise(size: number, scale: number, seed: number): CanvasTexture {
+        const texture = NoiseTextureUtils._CreateTexture(
+            size,
+            (x, y, noise) => [
+                noise(x * scale, y * scale) * NoiseTextureUtils._CHANNEL_MAX,
+                NoiseTextureUtils._CHANNEL_MAX,
+            ],
+            seed
+        );
+        texture.colorSpace = NoColorSpace;
         texture.wrapS = RepeatWrapping;
         texture.wrapT = RepeatWrapping;
         return texture;

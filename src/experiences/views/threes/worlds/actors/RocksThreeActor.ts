@@ -4,8 +4,8 @@ import { BoxGeometry, InstancedMesh, MeshStandardMaterial, Object3D, type MeshSt
 
 export default class RocksThreeActor extends ThreeActorBase {
     private static readonly _DEFAULT_MATERIAL_OPTIONS: MeshStandardMaterialParameters = {
-        color: 0x2b2e33,
-        roughness: 1,
+        color: 0x5c6068,
+        roughness: 0.85,
     };
 
     private static readonly _SINK: number = 0.6;

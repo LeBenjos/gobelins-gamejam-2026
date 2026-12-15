@@ -95,7 +95,13 @@ class GameManager {
         LevelModel.update();
         RocksModel.update();
         LighthouseModel.update();
-        LampModel.update(dt, GyroDynamoManager.yaw, GyroDynamoManager.pitch, GyroDynamoManager.dynamoSpeed);
+        LampModel.update(
+            dt,
+            GyroDynamoManager.yaw,
+            GyroDynamoManager.pitch,
+            GyroDynamoManager.dynamoSpeed,
+            GyroDynamoManager.isCalibrating
+        );
     }
 
     private _updateRepair(): void {
