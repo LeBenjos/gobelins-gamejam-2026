@@ -121,6 +121,7 @@ class LevelModel {
     private _seed = 0;
     private _startAngle = 0;
     public readonly onGenerate = new Action();
+    public readonly onGenerationChange = new Action();
 
     private static _Read(values: Float64Array | Int8Array, index: number): number {
         const value = values[index];
@@ -534,7 +535,10 @@ class LevelModel {
         const levelFolder = folder.addFolder({ title: 'Level Model', expanded: false });
         levelFolder.addBinding(this, 'seed', { readonly: true, format: (value: number) => value.toFixed(0) });
         levelFolder.addBinding(this._params, 'maxHeadingAngle', { min: 0, max: 180, step: 1 });
-        const generationFolder = levelFolder.addFolder({ title: 'Generation (next run)', expanded: false });
+        const generationFolder = levelFolder.addFolder({ title: 'Generation', expanded: false });
+        generationFolder.on('change', (event) => {
+            if (event.last) this.onGenerationChange.execute();
+        });
         generationFolder.addBinding(this._params, 'corridorWidth', { min: 1, max: 10, step: 0.1 });
         generationFolder.addBinding(this._params, 'pathMaxSlope', { min: 0, max: 15, step: 0.1 });
         generationFolder.addBinding(this._params, 'pathTurn', { min: 0, max: 10, step: 0.1 });

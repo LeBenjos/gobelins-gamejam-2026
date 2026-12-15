@@ -109,7 +109,9 @@ export default class ZonesThreeActor extends ThreeActorBase {
 
     private _updateOutlines(): void {
         this._vertexCount = 0;
-        this._writeCircle(LighthouseModel.x, LighthouseModel.z, ZoneModel.krakenRadius, ZoneId.KRAKEN);
+        if (ZoneModel.forcedZone === null) {
+            this._writeCircle(LighthouseModel.x, LighthouseModel.z, ZoneModel.krakenRadius, ZoneId.KRAKEN);
+        }
         for (let index = 0; index < ZoneModel.patchCount; index++) {
             this._writeCircle(
                 ZoneModel.getPatchX(index),

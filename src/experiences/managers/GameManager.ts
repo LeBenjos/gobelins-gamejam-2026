@@ -44,11 +44,14 @@ class GameManager {
         this._urlSeed = this._readUrlSeed();
         TickerManager.add(this._update);
         AxisManager.onButtonDown.add(this._onButtonDown);
+        ZoneModel.onForcedZoneChange.add(this._onForcedZoneChange);
+        LevelModel.onGenerationChange.add(this._onGenerationChange);
+        ZoneModel.onGenerationChange.add(this._onGenerationChange);
         if (DebugManager.isActive) this._setupDebug();
     }
 
     public start(): void {
-        this._resetModels();
+        this._resetModels(this._getRunSeed());
         this._isRunning = true;
     }
 
@@ -68,10 +71,9 @@ class GameManager {
         return this._urlSeed ?? Math.floor(Math.random() * GameManager._SEED_RANGE);
     }
 
-    private _resetModels(): void {
-        const seed = this._getRunSeed();
+    private _resetModels(seed: number): void {
         LevelModel.generate(seed);
-        ZoneModel.generate(seed, LevelModel.radius, LevelModel.startX, LevelModel.startZ, this._sampleLevelPath);
+        this._generateZones(seed);
         BoatModel.reset(LevelModel.startX, LevelModel.startZ, LevelModel.startHeading);
         HullModel.reset();
         LampModel.reset();
@@ -119,12 +121,27 @@ class GameManager {
     }
 
     private _updateRepair(): void {
-        if (GameModel.stateTime >= this._params.repairDuration) this._resetModels();
+        if (GameModel.stateTime >= this._params.repairDuration) this._resetModels(this._getRunSeed());
     }
 
     private _updateGameOver(): void {
-        if (GameModel.stateTime >= this._params.gameOverDuration) this._resetModels();
+        if (GameModel.stateTime >= this._params.gameOverDuration) this._resetModels(this._getRunSeed());
     }
+
+    private _generateZones(seed: number): void {
+        ZoneModel.generate(seed, LevelModel.radius, LevelModel.startX, LevelModel.startZ, this._sampleLevelPath);
+    }
+
+    private readonly _onForcedZoneChange = (): void => {
+        this._generateZones(LevelModel.seed);
+        RocksModel.reset();
+    };
+
+    private readonly _onGenerationChange = (): void => {
+        const isSailing = GameModel.state === GameState.SAILING;
+        this._resetModels(LevelModel.seed);
+        if (isSailing) GameModel.next();
+    };
 
     private readonly _sampleLevelPath = (progress: number, out: LevelPoint): void => {
         LevelModel.getPathPoint(progress, out);
