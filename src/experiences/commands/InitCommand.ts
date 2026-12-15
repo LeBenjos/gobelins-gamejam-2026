@@ -1,4 +1,3 @@
-import { AssetId } from '@/constants/AssetId';
 import HTMLEngine from '@/engines/htmls/HTMLEngine';
 import ThreeEngine from '@/engines/threes/ThreeEngine';
 import AxisManager from '@/managers/AxisManager';
@@ -16,7 +15,6 @@ import ThreeRaycasterManager from '@/managers/threes/ThreeRaycasterManager';
 import TickerManager from '@/managers/TickerManager';
 import { AssetUtils } from '@benjos/cookware';
 import gsap from 'gsap';
-import { NoColorSpace } from 'three';
 
 class InitCommand {
     public async load(): Promise<void> {
@@ -86,12 +84,7 @@ class InitCommand {
     }
 
     private _initThreeSharedAssets(): void {
-        ThreeAssetManager.addHDR(AssetId.THREE_HDR_TEMPLATE, AssetUtils.GetPath('hdrs/template.hdr'));
-        ThreeAssetManager.addGltf(AssetId.THREE_GLTF_TEMPLATE, AssetUtils.GetPath('gltfs/template.glb'));
-        ThreeAssetManager.addTexture(AssetId.THREE_TEXTURE_TEMPLATE, AssetUtils.GetPath('textures/template.jpg'), {
-            colorSpace: NoColorSpace,
-        });
-        ThreeAssetManager.addFont(AssetId.THREE_FONT_TEMPLATE, AssetUtils.GetPath('fonts/template.typeface.json'));
+        //
     }
 
     private _initEngines(): void {

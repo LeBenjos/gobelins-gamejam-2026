@@ -90,7 +90,7 @@ src/experiences/
 Everything named `Template*` is an example to replace or delete:
 
 - the loader's visual: `TemplateLoaderThreeActor` with `LoaderThreeMaterial`, and the HTML loading screen (`index.html`, `LoaderHTMLView.scss`);
-- the assets `public/assets/*/template.*` and their `AssetId.*_TEMPLATE`, declared in `InitCommand._initThreeSharedAssets()`;
+- the assets `public/assets/*/template.*`: only `template.hdr` is still declared (`AssetId.THREE_HDR_TEMPLATE`, in `InputsThreeView.declareAssets()`), the others are files left to reuse or delete;
 - the input test world `InputsThreeView` (cube, floor, `AxisInputThreeBehavior`) and its HTML view `InputsHTMLView`;
 - the favicon, in `public/assets/icons/`.
 

@@ -1,7 +1,10 @@
+import { AssetId } from '@/constants/AssetId';
 import { ViewId } from '@/constants/ViewId';
 import HTMLEngine from '@/engines/htmls/HTMLEngine';
+import ThreeAssetManager from '@/managers/threes/ThreeAssetManager';
 import type ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import ThreeViewBase from '@/views/threes/bases/ThreeViewBase';
+import { AssetUtils } from '@benjos/cookware';
 import type { Scene } from 'three';
 import CubeThreeActor from './actors/CubeThreeActor';
 import EnvironmentThreeActor from './actors/EnvironmentThreeActor';
@@ -11,6 +14,10 @@ import LampThreeActor from './actors/LampThreeActor';
 export default class InputsThreeView extends ThreeViewBase {
     constructor(scene: Scene) {
         super(ViewId.THREE_INPUTS, scene);
+    }
+
+    public override declareAssets(): void {
+        ThreeAssetManager.addHDR(AssetId.THREE_HDR_TEMPLATE, AssetUtils.GetPath('hdrs/template.hdr'));
     }
 
     public override init(): void {
