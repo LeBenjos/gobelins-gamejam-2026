@@ -1,5 +1,7 @@
 import { HTMLLayerId } from '@/constants/HTMLLayerId';
+import type { InputDevice } from '@/constants/InputDevice';
 import { ViewId } from '@/constants/ViewId';
+import GyroDynamoManager from '@/managers/GyroDynamoManager';
 import ThreeCameraManager from '@/managers/threes/ThreeCameraManager';
 import TickerManager from '@/managers/TickerManager';
 import BoatModel from '@/models/BoatModel';
@@ -19,6 +21,7 @@ export default class HudHTMLView extends HTMLViewBase {
     private static readonly _HULL_SELECTOR: string = '.hud-hull';
     private static readonly _CHARGE_SELECTOR: string = '.hud-charge';
     private static readonly _CHARGE_FILL_SELECTOR: string = '.hud-charge-fill';
+    private static readonly _ALERT_SELECTOR: string = '.hud-alert';
     private static readonly _DISTANCE_SELECTOR: string = '.hud-distance';
     private static readonly _TIMER_SELECTOR: string = '.hud-timer';
     private static readonly _LIGHTHOUSE_LEFT_SELECTOR: string = '.hud-lighthouse-left';
@@ -28,6 +31,10 @@ export default class HudHTMLView extends HTMLViewBase {
     private static readonly _LOST_CLASS_NAME: string = 'is-lost';
     private static readonly _LOW_CLASS_NAME: string = 'is-low';
     private static readonly _VISIBLE_CLASS_NAME: string = 'is-visible';
+    private static readonly _HEATING_CLASS_NAME: string = 'is-heating';
+    private static readonly _OVERLOADED_CLASS_NAME: string = 'is-overloaded';
+    private static readonly _CALIBRATING_CLASS_NAME: string = 'is-calibrating';
+    private static readonly _HEATING_THRESHOLD: number = 0.05;
     private static readonly _LIGHTHOUSE_TOP_PROPERTY: string = '--lighthouse-top';
     private static readonly _LIGHTHOUSE_MIN_TOP: number = 12;
     private static readonly _LIGHTHOUSE_MAX_TOP: number = 88;
@@ -46,6 +53,7 @@ export default class HudHTMLView extends HTMLViewBase {
     private readonly _hull: HTMLDivElement;
     private readonly _charge: HTMLDivElement;
     private readonly _chargeFill: HTMLSpanElement;
+    private readonly _alert: HTMLParagraphElement;
     private readonly _distance: HTMLSpanElement;
     private readonly _timer: HTMLSpanElement;
     private readonly _lighthouseLeft: HTMLParagraphElement;
@@ -56,6 +64,10 @@ export default class HudHTMLView extends HTMLViewBase {
     private _shownTenths = -1;
     private _shownChargeStep = -1;
     private _isChargeShownLow = false;
+    private _isChargeShownHeating = false;
+    private _isAlertShownOverloaded = false;
+    private _isAlertShownCalibrating = false;
+    private _shownDevice: InputDevice | null = null;
     private _shownLighthouseSide = 0;
     private _shownLighthouseTop = -1;
 
@@ -65,6 +77,7 @@ export default class HudHTMLView extends HTMLViewBase {
         this._hull = DomUtils.GetElement(this._htmlElement, HudHTMLView._HULL_SELECTOR, HTMLDivElement);
         this._charge = DomUtils.GetElement(this._htmlElement, HudHTMLView._CHARGE_SELECTOR, HTMLDivElement);
         this._chargeFill = DomUtils.GetElement(this._htmlElement, HudHTMLView._CHARGE_FILL_SELECTOR, HTMLSpanElement);
+        this._alert = DomUtils.GetElement(this._htmlElement, HudHTMLView._ALERT_SELECTOR, HTMLParagraphElement);
         this._distance = DomUtils.GetElement(this._htmlElement, HudHTMLView._DISTANCE_SELECTOR, HTMLSpanElement);
         this._timer = DomUtils.GetElement(this._htmlElement, HudHTMLView._TIMER_SELECTOR, HTMLSpanElement);
         this._lighthouseLeft = DomUtils.GetElement(
@@ -97,6 +110,12 @@ export default class HudHTMLView extends HTMLViewBase {
         this._shownChargeStep = -1;
         this._isChargeShownLow = false;
         this._charge.classList.remove(HudHTMLView._LOW_CLASS_NAME);
+        this._isChargeShownHeating = false;
+        this._charge.classList.remove(HudHTMLView._HEATING_CLASS_NAME);
+        this._isAlertShownOverloaded = false;
+        this._isAlertShownCalibrating = false;
+        this._shownDevice = null;
+        this._alert.classList.remove(HudHTMLView._OVERLOADED_CLASS_NAME, HudHTMLView._CALIBRATING_CLASS_NAME);
         this._shownLighthouseSide = 0;
         this._shownLighthouseTop = -1;
         this._lighthouseLeft.classList.remove(HudHTMLView._VISIBLE_CLASS_NAME);
@@ -167,9 +186,34 @@ export default class HudHTMLView extends HTMLViewBase {
             this._shownChargeStep = step;
             this._chargeFill.style.setProperty(HudHTMLView._CHARGE_PROPERTY, String(step / HudHTMLView._CHARGE_STEPS));
         }
-        if (LampModel.isLowCharge === this._isChargeShownLow) return;
-        this._isChargeShownLow = LampModel.isLowCharge;
-        this._charge.classList.toggle(HudHTMLView._LOW_CLASS_NAME, this._isChargeShownLow);
+        if (LampModel.isLowCharge !== this._isChargeShownLow) {
+            this._isChargeShownLow = LampModel.isLowCharge;
+            this._charge.classList.toggle(HudHTMLView._LOW_CLASS_NAME, this._isChargeShownLow);
+        }
+        const isHeating = LampModel.overload > HudHTMLView._HEATING_THRESHOLD;
+        if (isHeating === this._isChargeShownHeating) return;
+        this._isChargeShownHeating = isHeating;
+        this._charge.classList.toggle(HudHTMLView._HEATING_CLASS_NAME, isHeating);
+    }
+
+    private _updateAlert(): void {
+        const isOverloaded = LampModel.isOverloaded;
+        if (isOverloaded) this._updateAlertDevice();
+        const isCalibrating = isOverloaded && GyroDynamoManager.isCalibrating;
+        if (isOverloaded !== this._isAlertShownOverloaded) {
+            this._isAlertShownOverloaded = isOverloaded;
+            this._alert.classList.toggle(HudHTMLView._OVERLOADED_CLASS_NAME, isOverloaded);
+        }
+        if (isCalibrating === this._isAlertShownCalibrating) return;
+        this._isAlertShownCalibrating = isCalibrating;
+        this._alert.classList.toggle(HudHTMLView._CALIBRATING_CLASS_NAME, isCalibrating);
+    }
+
+    private _updateAlertDevice(): void {
+        const device = GyroDynamoManager.device;
+        if (device === this._shownDevice) return;
+        this._shownDevice = device;
+        this._alert.dataset.device = device;
     }
 
     private _updateLighthouse(): void {
@@ -203,5 +247,6 @@ export default class HudHTMLView extends HTMLViewBase {
         this._updateDistance();
         this._updateTimer();
         this._updateCharge();
+        this._updateAlert();
     };
 }

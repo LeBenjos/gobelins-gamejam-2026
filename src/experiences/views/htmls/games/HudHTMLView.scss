@@ -59,6 +59,12 @@ body {
                 height: $chargeHeight;
                 background: rgba(255, 255, 255, 0.1);
 
+                &.is-heating .hud-charge-fill {
+                    background: $hudRed;
+                    opacity: 1;
+                    animation: hud-charge-low 0.15s ease-in-out infinite alternate;
+                }
+
                 &.is-low .hud-charge-fill {
                     background: $hudRed;
                     opacity: 1;
@@ -116,6 +122,50 @@ body {
 
             .hud-lighthouse-right {
                 right: $hudMargin;
+            }
+
+            .hud-alert {
+                position: absolute;
+                top: 30%;
+                left: 50%;
+                margin: 0;
+                color: $hudRed;
+                font-size: 1.1rem;
+                letter-spacing: 0.2em;
+                text-align: center;
+                text-shadow: 0 0 0.75rem rgba($hudRed, 0.6);
+                text-transform: uppercase;
+                opacity: 0;
+                transform: translateX(-50%);
+                transition: opacity 0.2s ease;
+
+                &.is-overloaded {
+                    opacity: 1;
+                    animation: hud-charge-low 0.5s ease-in-out infinite alternate;
+                }
+
+                .hud-alert-calibrating,
+                .hud-alert-hint {
+                    display: none;
+                }
+
+                @each $device in CONTROLLER, GAMEPAD, KEYBOARD {
+                    &[data-device='#{$device}'] .hud-alert-hint[data-device='#{$device}'] {
+                        display: inline;
+                    }
+                }
+
+                &.is-calibrating {
+                    animation: none;
+
+                    .hud-alert-overload {
+                        display: none;
+                    }
+
+                    .hud-alert-calibrating {
+                        display: inline;
+                    }
+                }
             }
 
             .hud-stats {
