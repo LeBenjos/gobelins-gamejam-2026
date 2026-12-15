@@ -10,6 +10,7 @@ interface BoatParams {
     acceleration: number;
     brakeDeceleration: number;
     coastDeceleration: number;
+    throttleThreshold: number;
     turnRate: number;
     turnSpeedReference: number;
     turnResponse: number;
@@ -28,6 +29,7 @@ class BoatModel {
         acceleration: 5,
         brakeDeceleration: 6,
         coastDeceleration: 1.5,
+        throttleThreshold: 0.5,
         turnRate: 70,
         turnSpeedReference: 3,
         turnResponse: 4,
@@ -101,14 +103,14 @@ class BoatModel {
     }
 
     private _getTargetSpeed(throttle: number): number {
-        if (throttle > 0) return this._params.maxSpeed;
-        if (throttle < 0) return this._params.minSpeed;
+        if (throttle > this._params.throttleThreshold) return this._params.maxSpeed;
+        if (throttle < -this._params.throttleThreshold) return this._params.minSpeed;
         return this._params.cruiseSpeed;
     }
 
     private _getSpeedRate(throttle: number, targetSpeed: number): number {
         if (this._speed <= targetSpeed) return this._params.acceleration;
-        if (throttle < 0) return this._params.brakeDeceleration;
+        if (throttle < -this._params.throttleThreshold) return this._params.brakeDeceleration;
         return this._params.coastDeceleration;
     }
 
@@ -159,6 +161,7 @@ class BoatModel {
         boatFolder.addBinding(this._params, 'acceleration', { min: 0.1, max: 20, step: 0.1 });
         boatFolder.addBinding(this._params, 'brakeDeceleration', { min: 0.1, max: 20, step: 0.1 });
         boatFolder.addBinding(this._params, 'coastDeceleration', { min: 0.1, max: 20, step: 0.1 });
+        boatFolder.addBinding(this._params, 'throttleThreshold', { min: 0, max: 0.95, step: 0.05 });
         boatFolder.addBinding(this._params, 'turnRate', { min: 0, max: 180, step: 1 });
         boatFolder.addBinding(this._params, 'turnSpeedReference', { min: 0.1, max: 10, step: 0.1 });
         boatFolder.addBinding(this._params, 'turnResponse', { min: 0.1, max: 20, step: 0.1 });
