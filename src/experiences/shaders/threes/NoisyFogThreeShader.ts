@@ -1,7 +1,9 @@
+import { ZoneId } from '@/constants/ZoneId';
 import LighthouseModel from '@/models/LighthouseModel';
+import ZoneModel from '@/models/ZoneModel';
 import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
 import NoiseTextureUtils from '@/utils/NoiseTextureUtils';
-import { Color, Vector3, type Data3DTexture } from 'three';
+import { Color, MathUtils, Vector3, type Data3DTexture } from 'three';
 import {
     cameraPosition,
     dot,
@@ -32,6 +34,8 @@ interface NoisyFogParams {
     haze: number;
     hazeFalloff: number;
     beamClear: number;
+    fogZoneDensity: number;
+    fogZoneBeamClear: number;
     glowStrength: number;
     glowSharpness: number;
     glowHeight: number;
@@ -62,6 +66,8 @@ export default class NoisyFogThreeShader {
         haze: 0.22,
         hazeFalloff: 0.2,
         beamClear: 0.88,
+        fogZoneDensity: 1.8,
+        fogZoneBeamClear: 0.7,
         glowStrength: 0.3,
         glowSharpness: 40,
         glowHeight: 30,
@@ -99,14 +105,12 @@ export default class NoisyFogThreeShader {
 
     private _applyParams(): void {
         const params = this._params;
-        this._density.value = params.density;
         this._noiseScale.value.set(params.noiseScale, params.noiseScale * params.verticalScale, params.noiseScale);
         this._drift.value.set(params.driftX, params.driftY, params.driftZ);
         this._noiseStrength.value = params.noiseStrength;
         this._colorVariation.value = params.colorVariation;
         this._haze.value = params.haze;
         this._hazeFalloff.value = params.hazeFalloff;
-        this._beamClear.value = params.beamClear;
         this._glowStrength.value = params.glowStrength;
         this._glowSharpness.value = params.glowSharpness;
         this._glowCenter.value.set(LighthouseModel.x, params.glowHeight, LighthouseModel.z);
@@ -177,7 +181,11 @@ export default class NoisyFogThreeShader {
     }
 
     public update(time: number): void {
+        const { density, beamClear, fogZoneDensity, fogZoneBeamClear } = this._params;
+        const fogWeight = ZoneModel.getBoatWeight(ZoneId.FOG);
         this._time.value = time;
+        this._density.value = density * MathUtils.lerp(1, fogZoneDensity, fogWeight);
+        this._beamClear.value = MathUtils.lerp(beamClear, fogZoneBeamClear, fogWeight);
     }
 
     public dispose(): void {
@@ -195,6 +203,8 @@ export default class NoisyFogThreeShader {
         fogFolder.addBinding(this._params, 'haze', { min: 0, max: 1, step: 0.01 });
         fogFolder.addBinding(this._params, 'hazeFalloff', { min: 0, max: 2, step: 0.01 });
         fogFolder.addBinding(this._params, 'beamClear', { min: 0, max: 1, step: 0.01 });
+        fogFolder.addBinding(this._params, 'fogZoneDensity', { min: 1, max: 5, step: 0.05 });
+        fogFolder.addBinding(this._params, 'fogZoneBeamClear', { min: 0, max: 1, step: 0.01 });
         fogFolder.addBinding(this._glowColor, 'value', { label: 'glowColor', color: { type: 'float' } });
         fogFolder.addBinding(this._params, 'glowStrength', { min: 0, max: 2, step: 0.01 });
         fogFolder.addBinding(this._params, 'glowSharpness', { min: 1, max: 200, step: 1 });
