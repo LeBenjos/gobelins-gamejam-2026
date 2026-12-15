@@ -5,6 +5,7 @@ import type { FolderApi } from 'tweakpane';
 
 export default abstract class ThreeWebGPURendererBase extends WebGPURenderer {
     protected readonly _maxPixelRatio: number = 2;
+    protected _renderScale = 1;
     private readonly _scene: Scene;
     private _camera: Camera;
     private readonly _size = new Vector2();
@@ -21,7 +22,7 @@ export default abstract class ThreeWebGPURendererBase extends WebGPURenderer {
     }
 
     public resize(width: number, height: number): void {
-        const pixelRatio = Math.min(DomResizeManager.pixelRatio, this._maxPixelRatio);
+        const pixelRatio = Math.min(DomResizeManager.pixelRatio, this._maxPixelRatio) * this._renderScale;
         this.getSize(this._size);
         if (this._size.x === width && this._size.y === height && this.getPixelRatio() === pixelRatio) return;
         this.setSize(width, height, false);

@@ -44,8 +44,9 @@ class GyroDynamoManager {
     private static readonly _EULER_ORDER: EulerOrder = 'YXZ';
     private static readonly _PITCH_SIGN: number = -1;
     private static readonly _ROLL_SIGN: number = -1;
-    private static readonly _REFERENCE_STABLE_ANGLE: number = MathUtils.degToRad(0.5);
+    private static readonly _REFERENCE_STABLE_ANGLE: number = MathUtils.degToRad(3);
     private static readonly _REFERENCE_STABLE_DURATION: number = 1;
+    private static readonly _REFERENCE_MAX_WAIT: number = 3;
     private static readonly _EMULATED_CRANK_IMPULSE: number = 3.5;
     private static readonly _EMULATED_CRANK_DECAY: number = 4;
     private static readonly _EMULATED_CALIBRATION_DURATION: number = 3;
@@ -74,6 +75,8 @@ class GyroDynamoManager {
     private _isCalibrating = false;
     private _isWaitingForReference = false;
     private _stableDuration = 0;
+    private _referenceWait = 0;
+    private readonly _debugCounts = { connections: 0, calibrations: 0 };
     declare private _controller: AxisAlternativeController;
     public readonly onCalibrating = new Action();
     public readonly onCalibrated = new Action();
@@ -109,12 +112,17 @@ class GyroDynamoManager {
         return Axis.getAlternativeController(GyroDynamoManager._CONTROLLER_NAME);
     }
 
+    public recalibrate(): void {
+        if (!this.isEmulated) this._waitForReference();
+    }
+
     public resetOrientation(): void {
         this._referenceInverse.copy(this._rawOrientation).invert();
         this._updateOrientation();
     }
 
     private readonly _onConnect = (): void => {
+        this._debugCounts.connections++;
         this._referenceInverse.identity();
         if (!this.isEmulated) this._waitForReference();
     };
@@ -170,6 +178,7 @@ class GyroDynamoManager {
 
     private _readCalibration(event: string | undefined): void {
         if (event === GyroDynamoManager._CALIBRATING_EVENT) {
+            this._debugCounts.calibrations++;
             this._isCalibrating = true;
             this.onCalibrating.execute();
         } else if (event === GyroDynamoManager._CALIBRATED_EVENT) {
@@ -190,10 +199,16 @@ class GyroDynamoManager {
     private _waitForReference(): void {
         this._isWaitingForReference = true;
         this._stableDuration = 0;
+        this._referenceWait = 0;
         this._stabilityAnchor.copy(this._rawOrientation);
     }
 
     private _settleReference(dt: number): void {
+        this._referenceWait += dt;
+        if (this._referenceWait >= GyroDynamoManager._REFERENCE_MAX_WAIT) {
+            this._isWaitingForReference = false;
+            return;
+        }
         if (this._stabilityAnchor.angleTo(this._rawOrientation) > GyroDynamoManager._REFERENCE_STABLE_ANGLE) {
             this._stabilityAnchor.copy(this._rawOrientation);
             this._stableDuration = 0;
@@ -312,6 +327,14 @@ class GyroDynamoManager {
         gyroDynamoFolder.addBinding(this._dynamoParams, 'deadzone', { min: 0, max: 5, step: 0.05 });
         gyroDynamoFolder.addBinding(this._dynamoParams, 'smoothing', { min: 0, max: 30, step: 0.1 });
         gyroDynamoFolder.addButton({ title: 'resetOrientation' }).on('click', () => this.resetOrientation());
+        gyroDynamoFolder.addBinding(this._debugCounts, 'connections', {
+            readonly: true,
+            format: (value: number) => value.toFixed(0),
+        });
+        gyroDynamoFolder.addBinding(this._debugCounts, 'calibrations', {
+            readonly: true,
+            format: (value: number) => value.toFixed(0),
+        });
     }
 
     public get yaw(): number {
@@ -346,7 +369,7 @@ class GyroDynamoManager {
     }
 
     public get isCalibrating(): boolean {
-        return this._isCalibrating || this._isWaitingForReference;
+        return this._isCalibrating;
     }
 
     public get crankCounterClockwiseKeyboardCode(): string {

@@ -1,6 +1,7 @@
 import TickerManager from '@/managers/TickerManager';
 import HornThreeShader from '@/shaders/threes/HornThreeShader';
 import LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
+import LanternThreeShader from '@/shaders/threes/LanternThreeShader';
 import NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import { DirectionalLight, Group, HemisphereLight, type Scene } from 'three';
@@ -20,6 +21,7 @@ export default class AtmosphereThreeActor extends ThreeActorBase {
 
     private readonly _scene: Scene;
     private readonly _lampBeam: LampBeamThreeShader;
+    private readonly _lantern: LanternThreeShader;
     private readonly _noisyFog: NoisyFogThreeShader;
     private readonly _horn: HornThreeShader;
     private readonly _light: HemisphereLight;
@@ -29,6 +31,7 @@ export default class AtmosphereThreeActor extends ThreeActorBase {
         super();
         this._scene = scene;
         this._lampBeam = this._generateLampBeam();
+        this._lantern = this._generateLantern();
         this._noisyFog = this._generateNoisyFog();
         this._horn = this._generateHorn();
         this._light = this._generateLight();
@@ -38,8 +41,12 @@ export default class AtmosphereThreeActor extends ThreeActorBase {
         return new LampBeamThreeShader();
     }
 
+    private _generateLantern(): LanternThreeShader {
+        return new LanternThreeShader();
+    }
+
     private _generateNoisyFog(): NoisyFogThreeShader {
-        return new NoisyFogThreeShader(this._lampBeam);
+        return new NoisyFogThreeShader(this._lampBeam, this._lantern);
     }
 
     private _generateHorn(): HornThreeShader {
@@ -96,6 +103,7 @@ export default class AtmosphereThreeActor extends ThreeActorBase {
     public override update(dt: number): void {
         super.update(dt);
         this._lampBeam.update();
+        this._lantern.update();
         this._noisyFog.update(TickerManager.elapsedTime);
         this._horn.update();
     }
@@ -120,11 +128,16 @@ export default class AtmosphereThreeActor extends ThreeActorBase {
             .on('change', () => this._applyDebugLights());
         this._noisyFog.setupDebug(atmosphereFolder);
         this._lampBeam.setupDebug(atmosphereFolder);
+        this._lantern.setupDebug(atmosphereFolder);
         this._horn.setupDebug(atmosphereFolder);
     }
 
     public get lampBeam(): LampBeamThreeShader {
         return this._lampBeam;
+    }
+
+    public get lantern(): LanternThreeShader {
+        return this._lantern;
     }
 
     public get noisyFog(): NoisyFogThreeShader {

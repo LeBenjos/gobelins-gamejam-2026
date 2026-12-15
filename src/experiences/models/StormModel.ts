@@ -8,6 +8,7 @@ import type { FolderApi } from 'tweakpane';
 interface StormParams {
     calmIntensity: number;
     rampExponent: number;
+    shelterBlend: number;
     maxSwell: number;
     windDrift: number;
     gustStrength: number;
@@ -34,6 +35,7 @@ class StormModel {
     private static readonly _DEFAULT_PARAMS: StormParams = {
         calmIntensity: 0.1,
         rampExponent: 1.5,
+        shelterBlend: 40,
         maxSwell: 3,
         windDrift: 2,
         gustStrength: 0.6,
@@ -63,9 +65,13 @@ class StormModel {
     }
 
     private _updateIntensity(): void {
-        const { calmIntensity, rampExponent } = this._params;
-        const progress = MathUtils.clamp(1 - this._getLighthouseDistance() / this._startDistance, 0, 1);
-        this._intensity = MathUtils.lerp(calmIntensity, 1, Math.pow(progress, rampExponent));
+        const { calmIntensity, rampExponent, shelterBlend } = this._params;
+        const distance = this._getLighthouseDistance();
+        const progress = MathUtils.clamp(1 - distance / this._startDistance, 0, 1);
+        const shelterRadius = LevelModel.lighthouseClearRadius;
+        const shelter = 1 - MathUtils.smoothstep(distance, shelterRadius, shelterRadius + shelterBlend);
+        const rising = MathUtils.lerp(calmIntensity, 1, Math.pow(progress, rampExponent));
+        this._intensity = MathUtils.lerp(rising, calmIntensity, shelter);
     }
 
     private _updateWind(): void {
@@ -96,6 +102,7 @@ class StormModel {
         stormFolder.addBinding(this, 'intensity', { readonly: true });
         stormFolder.addBinding(this._params, 'calmIntensity', { min: 0, max: 1, step: 0.01 });
         stormFolder.addBinding(this._params, 'rampExponent', { min: 0.2, max: 5, step: 0.1 });
+        stormFolder.addBinding(this._params, 'shelterBlend', { min: 0, max: 200, step: 1 });
         stormFolder.addBinding(this._params, 'maxSwell', { min: 1, max: 6, step: 0.1 });
         stormFolder.addBinding(this._params, 'windDrift', { min: 0, max: 8, step: 0.1 });
         stormFolder.addBinding(this._params, 'gustStrength', { min: 0, max: 1, step: 0.05 });

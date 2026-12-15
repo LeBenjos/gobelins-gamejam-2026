@@ -9,6 +9,7 @@ import { Color, InstancedBufferAttribute, MathUtils, Sprite, type CanvasTexture 
 import {
     cameraFar,
     cameraNear,
+    cameraViewMatrix,
     cameraWorldMatrix,
     densityFogFactor,
     float,
@@ -18,6 +19,7 @@ import {
     mix,
     positionView,
     smoothstep,
+    step,
     texture,
     uniform,
     uv,
@@ -54,6 +56,7 @@ export default class MistVeilsThreeActor extends ThreeActorBase {
     private static readonly _DEFAULT_AMBIENT_VISIBILITY: number = 0;
     private static readonly _DEFAULT_NEAR_FADE_START: number = 3;
     private static readonly _DEFAULT_NEAR_FADE_END: number = 14;
+    private static readonly _NEAR_CULL_RATIO: number = 0.25;
     private static readonly _DEFAULT_SOFT_DISTANCE: number = 2.5;
     private static readonly _DEFAULT_GLARE_STRENGTH: number = 3;
     private static readonly _DEFAULT_GLARE_DISTANCE: number = 12;
@@ -128,7 +131,12 @@ export default class MistVeilsThreeActor extends ThreeActorBase {
         const center = instancedDynamicBufferAttribute<'vec3'>(this._positions, 'vec3');
         const size = instancedDynamicBufferAttribute<'float'>(this._scales, 'float');
         material.positionNode = center;
-        material.scaleNode = size.mul(this._lampBeam.getReachNode(center.xz, size.mul(0.5)));
+        const centerDepth = cameraViewMatrix.mul(vec4(center, 1)).z.negate();
+        const visible = step(
+            mix(this._nearFadeStart, this._nearFadeEnd, MistVeilsThreeActor._NEAR_CULL_RATIO),
+            centerDepth
+        );
+        material.scaleNode = size.mul(this._lampBeam.getReachNode(center.xz, size.mul(0.5))).mul(visible);
         material.rotationNode = instancedBufferAttribute(this._rotations);
         const worldPosition = cameraWorldMatrix.mul(vec4(positionView, 1)).xyz;
         const glare = float(1).sub(

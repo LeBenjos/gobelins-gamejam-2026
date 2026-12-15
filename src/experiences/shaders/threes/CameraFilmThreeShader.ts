@@ -5,8 +5,7 @@ import type { Node, PassNode, UniformNode } from 'three/webgpu';
 import type { FolderApi } from 'tweakpane';
 
 interface CameraFilmParams {
-    nearExposure: number;
-    farExposure: number;
+    litExposure: number;
     darkExposure: number;
     brightenResponse: number;
     darkenResponse: number;
@@ -23,8 +22,7 @@ interface CameraFilmParams {
 export default class CameraFilmThreeShader {
     private static readonly _SCREEN_CENTER: number = 0.5;
     private static readonly _DEFAULT_PARAMS: CameraFilmParams = {
-        nearExposure: 0.75,
-        farExposure: 1.5,
+        litExposure: 1.1,
         darkExposure: 2.5,
         brightenResponse: 0.6,
         darkenResponse: 4,
@@ -94,8 +92,7 @@ export default class CameraFilmThreeShader {
     }
 
     public update(dt: number): void {
-        const { nearExposure, farExposure, darkExposure, brightenResponse, darkenResponse } = this._params;
-        const litExposure = MathUtils.lerp(nearExposure, farExposure, LampModel.focus);
+        const { litExposure, darkExposure, brightenResponse, darkenResponse } = this._params;
         const target = MathUtils.lerp(darkExposure, litExposure, LampModel.power);
         const current = this._exposure.value;
         const response = target > current ? brightenResponse : darkenResponse;
@@ -105,8 +102,7 @@ export default class CameraFilmThreeShader {
     public setupDebug(folder: FolderApi): void {
         const filmFolder = folder.addFolder({ title: 'Camera Film', expanded: false });
         filmFolder.addBinding(this._exposure, 'value', { label: 'exposure', readonly: true });
-        filmFolder.addBinding(this._params, 'nearExposure', { min: 0, max: 5, step: 0.05 });
-        filmFolder.addBinding(this._params, 'farExposure', { min: 0, max: 5, step: 0.05 });
+        filmFolder.addBinding(this._params, 'litExposure', { min: 0, max: 5, step: 0.05 });
         filmFolder.addBinding(this._params, 'darkExposure', { min: 0, max: 10, step: 0.05 });
         filmFolder.addBinding(this._params, 'brightenResponse', { min: 0.05, max: 10, step: 0.05 });
         filmFolder.addBinding(this._params, 'darkenResponse', { min: 0.05, max: 20, step: 0.05 });

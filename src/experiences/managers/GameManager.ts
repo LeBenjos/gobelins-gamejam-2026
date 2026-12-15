@@ -150,6 +150,7 @@ class GameManager {
     private _leaveMenu(): void {
         if (GameModel.stateTime < this._params.menuInputDelay) return;
         GameModel.next();
+        GyroDynamoManager.recalibrate();
     }
 
     private _usePilotButton(buttonKey: AxisButtonKey): void {
