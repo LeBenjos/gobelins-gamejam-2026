@@ -1,6 +1,8 @@
 import WaterThreeMaterial from '@/materials/threes/waters/WaterThreeMaterial';
 import TickerManager from '@/managers/TickerManager';
 import BoatModel from '@/models/BoatModel';
+import LevelModel from '@/models/LevelModel';
+import LighthouseModel from '@/models/LighthouseModel';
 import StormModel from '@/models/StormModel';
 import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
 import type LanternThreeShader from '@/shaders/threes/LanternThreeShader';
@@ -27,6 +29,7 @@ export default class WaterThreeActor extends ThreeActorBase {
     private readonly _geometry: PlaneGeometry;
     private readonly _texture: CanvasTexture;
     private readonly _bands: OceanBand[];
+    private _windSeed = Number.NaN;
     private readonly _material: WaterThreeMaterial;
     private readonly _mesh: Mesh;
 
@@ -62,7 +65,7 @@ export default class WaterThreeActor extends ThreeActorBase {
     }
 
     private _generateBands(): OceanBand[] {
-        return OceanSpectrumUtils.CreateBands(WaterThreeActor._SPECTRUM_TEXTURE_SIZE, this._waves.windAngle);
+        return OceanSpectrumUtils.CreateBands(WaterThreeActor._SPECTRUM_TEXTURE_SIZE);
     }
 
     private _generateMaterial(): WaterThreeMaterial {
@@ -77,8 +80,17 @@ export default class WaterThreeActor extends ThreeActorBase {
         return mesh;
     }
 
+    private _updateWind(): void {
+        if (LevelModel.seed === this._windSeed) return;
+        this._windSeed = LevelModel.seed;
+        this._waves.setWindAngle(
+            Math.atan2(LevelModel.startX - LighthouseModel.x, LevelModel.startZ - LighthouseModel.z)
+        );
+    }
+
     public override update(dt: number): void {
         super.update(dt);
+        this._updateWind();
         this._waves.update(TickerManager.elapsedTime, StormModel.swell);
         const cellSize = WaterThreeActor._CELL_SIZE;
         const centerX = BoatModel.x + Math.sin(BoatModel.heading) * WaterThreeActor._FORWARD_OFFSET;
@@ -102,6 +114,7 @@ export default class WaterThreeActor extends ThreeActorBase {
         const waterFolder = folder.addFolder({ title: 'Water', expanded: false });
         super.setupDebug(waterFolder);
         waterFolder.addBinding(this._material, 'deepColor', { color: { type: 'float' } });
+        waterFolder.addBinding(this._material, 'scatterColor', { color: { type: 'float' } });
         waterFolder.addBinding(this._material, 'foamColor', { color: { type: 'float' } });
         waterFolder.addBinding(this._material.foamThreshold, 'value', {
             label: 'foamThreshold',
@@ -109,19 +122,33 @@ export default class WaterThreeActor extends ThreeActorBase {
             max: 1,
             step: 0.01,
         });
+        waterFolder.addBinding(this._material.streakFoam, 'value', { label: 'streakFoam', min: 0, max: 1, step: 0.01 });
         waterFolder.addBinding(this._material.rippleStrength, 'value', {
             label: 'rippleStrength',
             min: 0,
             max: 3,
             step: 0.01,
         });
-        waterFolder.addBinding(this._material.baseRoughness, 'value', {
-            label: 'baseRoughness',
+        waterFolder.addBinding(this._material.rippleSpeed, 'value', {
+            label: 'rippleSpeed',
+            min: 0,
+            max: 2,
+            step: 0.01,
+        });
+        waterFolder.addBinding(this._material, 'roughness', { min: 0, max: 1, step: 0.01 });
+        waterFolder.addBinding(this._material.farRoughness, 'value', {
+            label: 'farRoughness',
             min: 0,
             max: 1,
             step: 0.01,
         });
-        waterFolder.addBinding(this._material.toksvig, 'value', { label: 'toksvig', min: 0, max: 2, step: 0.01 });
+        waterFolder.addBinding(this._material.scatter, 'value', { label: 'scatter', min: 0, max: 1, step: 0.01 });
+        waterFolder.addBinding(this._material.lanternScatter, 'value', {
+            label: 'lanternScatter',
+            min: 0,
+            max: 0.5,
+            step: 0.005,
+        });
         waterFolder.addBinding(this._material.mistLobe, 'value', { label: 'mistLobe', min: 0, max: 10, step: 0.05 });
         waterFolder.addBinding(this._material.streakLobe, 'value', {
             label: 'streakLobe',
@@ -135,14 +162,6 @@ export default class WaterThreeActor extends ThreeActorBase {
             max: 2,
             step: 0.01,
         });
-        waterFolder.addBinding(this._material.translucency, 'value', {
-            label: 'translucency',
-            min: 0,
-            max: 2,
-            step: 0.01,
-        });
-        waterFolder.addBinding(this._material.sky, 'value', { label: 'sky', min: 0, max: 0.1, step: 0.001 });
-        waterFolder.addBinding(this._material.speedScale, 'value', { label: 'speedScale', min: 0, max: 4, step: 0.05 });
         waterFolder.addBinding(this._material, 'wireframe');
         this._waves.setupDebug(waterFolder);
     }

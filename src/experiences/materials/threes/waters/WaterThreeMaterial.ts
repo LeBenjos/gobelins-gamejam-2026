@@ -7,13 +7,16 @@ import { Color, type Texture } from 'three';
 import {
     cameraPosition,
     color,
+    cos,
     float,
     Fn,
     If,
+    materialRoughness,
     mix,
     modelWorldMatrix,
     positionGeometry,
     positionWorld,
+    sin,
     smoothstep,
     texture,
     transformNormalToView,
@@ -30,36 +33,26 @@ import {
     type UniformNode,
 } from 'three/webgpu';
 
-interface RippleSample {
-    slope: Node<'vec2'>;
-    length: Node<'float'>;
-    crest: Node<'float'>;
-}
-
 interface Lobe {
     position: Node<'vec3'>;
     radius: Node<'float'>;
     strength: Node<'float'>;
 }
 
-interface RippleTap {
-    angle: number;
-    scale: number;
-}
-
 export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
-    private static readonly _DEFAULT_DEEP_COLOR: number = 0x050505;
+    private static readonly _DEFAULT_DEEP_COLOR: number = 0x040506;
+    private static readonly _DEFAULT_SCATTER_COLOR: number = 0x5d6a6c;
     private static readonly _DEFAULT_FOAM_COLOR: number = 0xd0d0d0;
     private static readonly _DEFAULT_FOAM_THRESHOLD: number = 0.55;
-    private static readonly _DEFAULT_RIPPLE_STRENGTH: number = 0.6;
-    private static readonly _DEFAULT_BASE_ROUGHNESS: number = 0.07;
-    private static readonly _DEFAULT_TOKSVIG: number = 0.4;
+    private static readonly _DEFAULT_STREAK_FOAM: number = 0.55;
+    private static readonly _DEFAULT_RIPPLE_STRENGTH: number = 1;
+    private static readonly _DEFAULT_RIPPLE_SPEED: number = 0.35;
+    private static readonly _DEFAULT_FAR_ROUGHNESS: number = 0.3;
+    private static readonly _DEFAULT_SCATTER: number = 0.3;
+    private static readonly _DEFAULT_LANTERN_SCATTER: number = 0.08;
     private static readonly _DEFAULT_MIST_LOBE: number = 0.8;
     private static readonly _DEFAULT_STREAK_LOBE: number = 1.5;
-    private static readonly _DEFAULT_LANTERN_LOBE: number = 0.04;
-    private static readonly _DEFAULT_TRANSLUCENCY: number = 0.35;
-    private static readonly _DEFAULT_SKY: number = 0.006;
-    private static readonly _DEFAULT_SPEED_SCALE: number = 1;
+    private static readonly _DEFAULT_LANTERN_LOBE: number = 0.05;
     private static readonly _LAMP_COLOR: number = 0xf4f4f4;
     private static readonly _MIST_SOURCE_RATIO: number = 0.8;
     private static readonly _STREAK_HEIGHT: number = 3;
@@ -67,52 +60,65 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
     private static readonly _LANTERN_SOURCE_RADIUS: number = 0.35;
     private static readonly _MIN_LIGHT_DISTANCE: number = 0.5;
     private static readonly _MIN_LIT: number = 0.001;
-    private static readonly _MIN_ALPHA: number = 0.002;
-    private static readonly _MIN_NORMAL_LENGTH: number = 0.05;
     private static readonly _MIN_VIEW_HALF_SQUARED: number = 0.05;
     private static readonly _VISIBILITY_FACTOR: number = 0.25;
     private static readonly _FRESNEL_BASE: number = 0.02;
     private static readonly _FRESNEL_POWER: number = 5;
-    private static readonly _TRANSLUCENCY_POWER: number = 3;
+    private static readonly _THICKNESS_BASE: number = 0.6;
+    private static readonly _RIPPLE_FADE_START: number = 30;
+    private static readonly _RIPPLE_FADE_END: number = 90;
+    private static readonly _STORM_RIPPLE_BOOST: number = 0.6;
+    private static readonly _STORM_SWELL_START: number = 1.3;
+    private static readonly _STORM_SWELL_END: number = 2.6;
+    private static readonly _ROUGHNESS_FADE_START: number = 10;
+    private static readonly _ROUGHNESS_FADE_END: number = 60;
     private static readonly _FOAM_SOFTNESS: number = 0.25;
     private static readonly _FOAM_TILES_PER_METER: number = 0.3;
     private static readonly _FOAM_DRIFT_SPEED: number = 0.15;
     private static readonly _FOAM_BREAKUP: number = 0.5;
+    private static readonly _STREAK_ACROSS_TILES: number = 0.09;
+    private static readonly _STREAK_ALONG_TILES: number = 0.015;
+    private static readonly _STREAK_DRIFT_SPEED: number = 0.004;
+    private static readonly _STREAK_START: number = 0.62;
+    private static readonly _STREAK_SOFTNESS: number = 0.12;
     private static readonly _CREST_START: number = -0.2;
     private static readonly _CREST_END: number = 0.8;
-    private static readonly _RIPPLE_CREST_GAIN: number = 3;
-    private static readonly _TAP_ANGLE: number = 0.4;
-    private static readonly _TAP_SCALE: number = 1.31;
     private static readonly _DEFAULT_PARAMETERS: MeshStandardNodeMaterialParameters = {
-        roughness: 0.1,
+        roughness: 0.06,
         metalness: 0,
     };
 
     private readonly _deepColor: UniformNode<'color', Color> = uniform(
         new Color(WaterThreeMaterial._DEFAULT_DEEP_COLOR)
     );
+    private readonly _scatterColor: UniformNode<'color', Color> = uniform(
+        new Color(WaterThreeMaterial._DEFAULT_SCATTER_COLOR)
+    );
     private readonly _foamColor: UniformNode<'color', Color> = uniform(
         new Color(WaterThreeMaterial._DEFAULT_FOAM_COLOR)
     );
     private readonly _foamThreshold: UniformNode<'float', number> = uniform(WaterThreeMaterial._DEFAULT_FOAM_THRESHOLD);
+    private readonly _streakFoam: UniformNode<'float', number> = uniform(WaterThreeMaterial._DEFAULT_STREAK_FOAM);
     private readonly _rippleStrength: UniformNode<'float', number> = uniform(
         WaterThreeMaterial._DEFAULT_RIPPLE_STRENGTH
     );
-    private readonly _baseRoughness: UniformNode<'float', number> = uniform(WaterThreeMaterial._DEFAULT_BASE_ROUGHNESS);
-    private readonly _toksvig: UniformNode<'float', number> = uniform(WaterThreeMaterial._DEFAULT_TOKSVIG);
+    private readonly _rippleSpeed: UniformNode<'float', number> = uniform(WaterThreeMaterial._DEFAULT_RIPPLE_SPEED);
+    private readonly _farRoughness: UniformNode<'float', number> = uniform(WaterThreeMaterial._DEFAULT_FAR_ROUGHNESS);
+    private readonly _scatter: UniformNode<'float', number> = uniform(WaterThreeMaterial._DEFAULT_SCATTER);
+    private readonly _lanternScatter: UniformNode<'float', number> = uniform(
+        WaterThreeMaterial._DEFAULT_LANTERN_SCATTER
+    );
     private readonly _mistLobe: UniformNode<'float', number> = uniform(WaterThreeMaterial._DEFAULT_MIST_LOBE);
     private readonly _streakLobe: UniformNode<'float', number> = uniform(WaterThreeMaterial._DEFAULT_STREAK_LOBE);
     private readonly _lanternLobe: UniformNode<'float', number> = uniform(WaterThreeMaterial._DEFAULT_LANTERN_LOBE);
-    private readonly _translucency: UniformNode<'float', number> = uniform(WaterThreeMaterial._DEFAULT_TRANSLUCENCY);
-    private readonly _sky: UniformNode<'float', number> = uniform(WaterThreeMaterial._DEFAULT_SKY);
-    private readonly _speedScale: UniformNode<'float', number> = uniform(WaterThreeMaterial._DEFAULT_SPEED_SCALE);
     private readonly _waves: Waves;
     private readonly _waveSurface: WaveSurface;
     private readonly _gridXZ: Node<'vec2'>;
     private readonly _viewDirection: Node<'vec3'>;
+    private readonly _cameraDistance: Node<'float'>;
+    private readonly _storm: Node<'float'>;
     private readonly _crest: Node<'float'>;
     private readonly _foam: Node<'float'>;
-    private readonly _ripple: RippleSample;
     private readonly _surfaceNormal: Node<'vec3'>;
     private readonly _alpha: Node<'float'>;
 
@@ -128,10 +134,15 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
         this._waveSurface = waves.getSurface(this._generateGridNode());
         this._gridXZ = vertexStage(this._generateGridNode());
         this._viewDirection = cameraPosition.sub(positionWorld).normalize();
+        this._cameraDistance = positionWorld.distance(cameraPosition);
+        this._storm = smoothstep(
+            WaterThreeMaterial._STORM_SWELL_START,
+            WaterThreeMaterial._STORM_SWELL_END,
+            waves.swellNode
+        );
         this._crest = this._generateCrestNode();
         this._foam = this._generateFoamNode(foamMap);
-        this._ripple = this._generateRipple(bands);
-        this._surfaceNormal = this._generateSurfaceNormalNode();
+        this._surfaceNormal = this._generateSurfaceNormalNode(bands);
         this._alpha = this._generateAlphaNode();
         this.positionNode = positionGeometry.add(this._waveSurface.displacement);
         this.colorNode = mix(this._deepColor, this._foamColor, this._foam);
@@ -153,56 +164,78 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
     }
 
     private _generateFoamNode(foamMap: Texture): Node<'float'> {
-        const drift = vec2(0, this._waves.timeNode.mul(WaterThreeMaterial._FOAM_DRIFT_SPEED));
+        const time = this._waves.timeNode;
+        const drift = vec2(0, time.mul(WaterThreeMaterial._FOAM_DRIFT_SPEED));
         const breakup = texture(foamMap, this._gridXZ.mul(WaterThreeMaterial._FOAM_TILES_PER_METER).add(drift)).r;
         const fold = vertexStage(this._waveSurface.fold).add(breakup.sub(0.5).mul(WaterThreeMaterial._FOAM_BREAKUP));
-        return smoothstep(this._foamThreshold, this._foamThreshold.add(WaterThreeMaterial._FOAM_SOFTNESS), fold);
+        const crestFoam = smoothstep(
+            this._foamThreshold,
+            this._foamThreshold.add(WaterThreeMaterial._FOAM_SOFTNESS),
+            fold
+        );
+        const wind = this._waves.windAngleNode;
+        const along = this._gridXZ.x.mul(sin(wind)).add(this._gridXZ.y.mul(cos(wind)));
+        const across = this._gridXZ.x.mul(cos(wind)).sub(this._gridXZ.y.mul(sin(wind)));
+        const streakCoordinates = vec2(
+            across.mul(WaterThreeMaterial._STREAK_ACROSS_TILES),
+            along.mul(WaterThreeMaterial._STREAK_ALONG_TILES).sub(time.mul(WaterThreeMaterial._STREAK_DRIFT_SPEED))
+        );
+        const streak = smoothstep(
+            WaterThreeMaterial._STREAK_START,
+            WaterThreeMaterial._STREAK_START + WaterThreeMaterial._STREAK_SOFTNESS,
+            texture(foamMap, streakCoordinates).r
+        );
+        const streakFoam = streak.mul(this._storm).mul(this._streakFoam).mul(this._crest.mul(0.5).add(0.5));
+        return crestFoam.max(streakFoam);
     }
 
-    private _generateRipple(bands: OceanBand[]): RippleSample {
-        const time = this._waves.timeNode.mul(this._speedScale);
-        const wind = this._waves.windAngle;
-        const taps: RippleTap[] = [
-            { angle: wind - WaterThreeMaterial._TAP_ANGLE, scale: 1 },
-            { angle: wind + WaterThreeMaterial._TAP_ANGLE, scale: WaterThreeMaterial._TAP_SCALE },
-        ];
-        const share = 1 / (bands.length * taps.length - 1);
+    private _getRippleSlopeNode(band: OceanBand): Node<'vec2'> {
+        const angle = this._waves.windAngleNode.add(band.rotation);
+        const rotationCosine = cos(angle);
+        const rotationSine = sin(angle);
+        const local = vec2(
+            this._gridXZ.x.mul(rotationCosine).sub(this._gridXZ.y.mul(rotationSine)),
+            this._gridXZ.x.mul(rotationSine).add(this._gridXZ.y.mul(rotationCosine))
+        ).div(band.worldSize);
+        const sample = texture(band.texture, local);
+        const phase = this._waves.timeNode.mul(this._rippleSpeed).mul(band.angularFrequency);
+        const slope = sample.rg
+            .mul(2)
+            .sub(1)
+            .mul(cos(phase))
+            .add(sample.ba.mul(2).sub(1).mul(sin(phase)))
+            .mul(band.slopeScale);
+        return vec2(
+            slope.x.mul(rotationCosine).add(slope.y.mul(rotationSine)),
+            slope.y.mul(rotationCosine).sub(slope.x.mul(rotationSine))
+        );
+    }
+
+    private _generateSurfaceNormalNode(bands: OceanBand[]): Node<'vec3'> {
         let slope: Node<'vec2'> = vec2(0, 0);
-        let length: Node<'float'> = float(0);
-        let crest: Node<'float'> = float(0);
-        bands.forEach((band, index) => {
-            const bandTaps = index === bands.length - 1 ? taps.slice(0, 1) : taps;
-            const weight = Math.sqrt(1 / bandTaps.length);
-            bandTaps.forEach((tap) => {
-                const direction = vec2(Math.sin(tap.angle), Math.cos(tap.angle));
-                const coordinates = this._gridXZ
-                    .mul(tap.scale)
-                    .sub(direction.mul(time.mul(band.speed * tap.scale)))
-                    .div(band.worldSize);
-                const sample = texture(band.texture, coordinates);
-                const normal = vec3(sample.r.mul(2).sub(1), sample.b, sample.g.mul(2).sub(1));
-                slope = slope.add(normal.xz.mul(weight));
-                length = length.add(normal.length().mul(share));
-                crest = crest.add(sample.a.mul(share));
-            });
-        });
-        return { slope, length, crest: crest.mul(WaterThreeMaterial._RIPPLE_CREST_GAIN).clamp(0, 1) };
-    }
-
-    private _generateSurfaceNormalNode(): Node<'vec3'> {
-        const slope = this._ripple.slope.mul(this._rippleStrength).mul(float(1).sub(this._foam));
+        for (const band of bands) slope = slope.add(this._getRippleSlopeNode(band));
+        const fade = float(1).sub(
+            smoothstep(WaterThreeMaterial._RIPPLE_FADE_START, WaterThreeMaterial._RIPPLE_FADE_END, this._cameraDistance)
+        );
+        const strength = this._rippleStrength
+            .mul(this._storm.mul(WaterThreeMaterial._STORM_RIPPLE_BOOST).add(1))
+            .mul(fade)
+            .mul(float(1).sub(this._foam));
+        const ripple = slope.mul(strength);
         return vertexStage(this._waveSurface.normal)
             .normalize()
-            .add(vec3(slope.x, 0, slope.y))
+            .add(vec3(ripple.x.negate(), 0, ripple.y.negate()))
             .normalize();
     }
 
     private _generateAlphaNode(): Node<'float'> {
-        const length = this._ripple.length.max(WaterThreeMaterial._MIN_NORMAL_LENGTH);
-        const variance = float(1).sub(length).div(length).mul(this._toksvig);
-        const base = this._baseRoughness.mul(this._baseRoughness);
-        const alpha = base.mul(base).add(variance).sqrt().max(WaterThreeMaterial._MIN_ALPHA).min(1);
-        return mix(alpha, float(1), this._foam);
+        const distance = smoothstep(
+            WaterThreeMaterial._ROUGHNESS_FADE_START,
+            WaterThreeMaterial._ROUGHNESS_FADE_END,
+            this._cameraDistance
+        );
+        const roughness = mix(materialRoughness, this._farRoughness, distance);
+        return mix(roughness.mul(roughness), float(1), this._foam);
     }
 
     private _getFresnelNode(cosine: Node<'float'>): Node<'float'> {
@@ -235,17 +268,7 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
             .mul(lobe.strength);
     }
 
-    private _getTranslucencyNode(lightPosition: Node<'vec3'>, lit: Node<'float'>, thin: Node<'float'>): Node<'float'> {
-        const lightDirection = lightPosition.sub(positionWorld).normalize();
-        const through = this._viewDirection
-            .negate()
-            .dot(lightDirection)
-            .max(0)
-            .pow(WaterThreeMaterial._TRANSLUCENCY_POWER);
-        return thin.mul(through).mul(lit).mul(this._translucency);
-    }
-
-    private _generateSpecularNode(
+    private _generateReflectionNode(
         lantern: LanternThreeShader,
         lampBeam: LampBeamThreeShader,
         beamLit: Node<'float'>,
@@ -254,9 +277,8 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
         return Fn(() => {
             const normal = this._surfaceNormal.toVar();
             const alpha = this._alpha.toVar();
-            const thin = this._crest.max(this._ripple.crest).pow(2).toVar();
             const lit = beamLit.max(lanternFalloff).toVar();
-            const specular = float(0).toVar();
+            const reflection = float(0).toVar();
             If(lit.greaterThan(WaterThreeMaterial._MIN_LIT), () => {
                 const mist = this._getLobeNode(
                     {
@@ -289,12 +311,9 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
                     normal,
                     alpha
                 );
-                const translucency = this._getTranslucencyNode(lampBeam.glowCenter, beamLit, thin).add(
-                    this._getTranslucencyNode(lantern.position, lanternFalloff, thin)
-                );
-                specular.assign(mist.add(streak).add(lanternSpecular).add(translucency));
+                reflection.assign(mist.add(streak).add(lanternSpecular));
             });
-            return specular;
+            return reflection;
         })();
     }
 
@@ -302,14 +321,23 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
         const notFoam = float(1).sub(this._foam);
         const beamLit = lampBeam.getShapeNode(positionWorld);
         const lanternFalloff = lantern.getFalloffNode(positionWorld);
-        const specular = this._generateSpecularNode(lantern, lampBeam, beamLit, lanternFalloff);
-        const sky = this._getFresnelNode(this._surfaceNormal.dot(this._viewDirection).max(0)).mul(this._sky);
+        const thickness = this._crest
+            .mul(1 - WaterThreeMaterial._THICKNESS_BASE)
+            .add(WaterThreeMaterial._THICKNESS_BASE);
+        const volume = this._scatterColor
+            .mul(lampBeam.power.mul(beamLit).mul(this._scatter).add(lanternFalloff.mul(this._lanternScatter)))
+            .mul(thickness);
+        const reflection = this._generateReflectionNode(lantern, lampBeam, beamLit, lanternFalloff);
         const foamLit = this._foamColor.mul(this._foam).mul(lantern.getLightNode(positionWorld, this._surfaceNormal));
-        return color(WaterThreeMaterial._LAMP_COLOR).mul(specular.mul(notFoam)).add(sky.mul(notFoam)).add(foamLit);
+        return color(WaterThreeMaterial._LAMP_COLOR).mul(reflection).add(volume).mul(notFoam).add(foamLit);
     }
 
     public get deepColor(): Color {
         return this._deepColor.value;
+    }
+
+    public get scatterColor(): Color {
+        return this._scatterColor.value;
     }
 
     public get foamColor(): Color {
@@ -320,16 +348,28 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
         return this._foamThreshold;
     }
 
+    public get streakFoam(): UniformNode<'float', number> {
+        return this._streakFoam;
+    }
+
     public get rippleStrength(): UniformNode<'float', number> {
         return this._rippleStrength;
     }
 
-    public get baseRoughness(): UniformNode<'float', number> {
-        return this._baseRoughness;
+    public get rippleSpeed(): UniformNode<'float', number> {
+        return this._rippleSpeed;
     }
 
-    public get toksvig(): UniformNode<'float', number> {
-        return this._toksvig;
+    public get farRoughness(): UniformNode<'float', number> {
+        return this._farRoughness;
+    }
+
+    public get scatter(): UniformNode<'float', number> {
+        return this._scatter;
+    }
+
+    public get lanternScatter(): UniformNode<'float', number> {
+        return this._lanternScatter;
     }
 
     public get mistLobe(): UniformNode<'float', number> {
@@ -342,17 +382,5 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
 
     public get lanternLobe(): UniformNode<'float', number> {
         return this._lanternLobe;
-    }
-
-    public get translucency(): UniformNode<'float', number> {
-        return this._translucency;
-    }
-
-    public get sky(): UniformNode<'float', number> {
-        return this._sky;
-    }
-
-    public get speedScale(): UniformNode<'float', number> {
-        return this._speedScale;
     }
 }

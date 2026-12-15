@@ -66,7 +66,7 @@ The sea is neutral (few rocks), scattered with round zone patches of various siz
 - Third-person camera behind the boat.
 - Dark, foggy night at sea; grey palette, the lighthouse is the red accent. The image is black and white except for red, with film grain, a vignette and an exposure that adapts like an eye to the lamp.
 - The lamp lights the mist it crosses; mist drifts in the lighthouse's glow and veils tall rocks.
-- The sea is a dark, choppy swell with sharp crests, foam on the strongest ones and around the rocks, rougher as the storm grows. It is nearly black: it shows as fine glints, stretched by the wind, where it mirrors the mist lit by the searchlight (a glittering trail in the beam that follows the aim and fades when the lamp dims) and around the deck lantern.
+- The sea is a dark, choppy swell with sharp crests, rolling in from the lighthouse so the boat heads into it, foam on the strongest ones and around the rocks, rougher as the storm grows. It is nearly black: under the searchlight and the deck lantern it glows a dim grey from within (light scattered under the surface) and glitters with fine glints that change shape as the ripples cross each other, with a trail in the beam that follows the aim and fades when the lamp dims; in the storm, foam streaks stretch along the wind.
 - Intro and outro cutscenes (being drawn).
 - Sound bank and music in progress; sound is a priority.
 

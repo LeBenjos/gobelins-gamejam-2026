@@ -48,6 +48,7 @@ export default class Waves {
     }));
     private readonly _time = uniform(0);
     private readonly _swell = uniform(1);
+    private readonly _windAngle = uniform(0);
     private readonly _chop = uniform(0);
     private readonly _amplitudeSum = uniform(1);
 
@@ -57,6 +58,7 @@ export default class Waves {
 
     private _applyParams(): void {
         const { windDirection, spread, longestWavelength, shortestWavelength, heightRatio, timeScale } = this._params;
+        this._windAngle.value = windDirection * MathUtils.DEG2RAD;
         const count = this._waveUniforms.length;
         let amplitudeSum = 0;
         this._waveUniforms.forEach((waveUniforms, index) => {
@@ -161,6 +163,11 @@ export default class Waves {
         return height * this._swell.value;
     }
 
+    public setWindAngle(angle: number): void {
+        this._params.windDirection = angle * MathUtils.RAD2DEG;
+        this._applyParams();
+    }
+
     public update(time: number, swell: number): void {
         this._time.value = time;
         this._swell.value = swell;
@@ -183,7 +190,11 @@ export default class Waves {
         return this._time;
     }
 
-    public get windAngle(): number {
-        return this._params.windDirection * MathUtils.DEG2RAD;
+    public get swellNode(): UniformNode<'float', number> {
+        return this._swell;
+    }
+
+    public get windAngleNode(): UniformNode<'float', number> {
+        return this._windAngle;
     }
 }
