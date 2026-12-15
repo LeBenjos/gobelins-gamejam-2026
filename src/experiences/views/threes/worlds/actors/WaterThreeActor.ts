@@ -2,6 +2,7 @@ import WaterThreeMaterial from '@/materials/threes/waters/WaterThreeMaterial';
 import TickerManager from '@/managers/TickerManager';
 import BoatModel from '@/models/BoatModel';
 import StormModel from '@/models/StormModel';
+import type LanternThreeShader from '@/shaders/threes/LanternThreeShader';
 import type Waves from '@/tools/Waves';
 import NoiseTextureUtils from '@/utils/NoiseTextureUtils';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
@@ -17,14 +18,16 @@ export default class WaterThreeActor extends ThreeActorBase {
     private static readonly _TEXTURE_SEED: number = 1;
 
     private readonly _waves: Waves;
+    private readonly _lantern: LanternThreeShader;
     private readonly _geometry: PlaneGeometry;
     private readonly _texture: CanvasTexture;
     private readonly _material: WaterThreeMaterial;
     private readonly _mesh: Mesh;
 
-    constructor(waves: Waves) {
+    constructor(waves: Waves, lantern: LanternThreeShader) {
         super();
         this._waves = waves;
+        this._lantern = lantern;
         this._geometry = this._generateGeometry();
         this._texture = this._generateTexture();
         this._material = this._generateMaterial();
@@ -51,7 +54,7 @@ export default class WaterThreeActor extends ThreeActorBase {
     }
 
     private _generateMaterial(): WaterThreeMaterial {
-        return new WaterThreeMaterial(this._waves, this._texture);
+        return new WaterThreeMaterial(this._waves, this._texture, this._lantern);
     }
 
     private _generateMesh(): Mesh {

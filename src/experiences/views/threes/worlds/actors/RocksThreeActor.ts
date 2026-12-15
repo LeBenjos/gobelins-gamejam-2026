@@ -1,13 +1,16 @@
 import RocksModel from '@/models/RocksModel';
 import type HornThreeShader from '@/shaders/threes/HornThreeShader';
+import type LanternThreeShader from '@/shaders/threes/LanternThreeShader';
 import type NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import { BoxGeometry, InstancedMesh, Object3D, type MeshStandardMaterialParameters } from 'three';
 import {
     color,
+    diffuseColor,
     float,
     interleavedGradientNoise,
     max,
+    normalWorld,
     output,
     positionWorld,
     screenCoordinate,
@@ -33,16 +36,18 @@ export default class RocksThreeActor extends ThreeActorBase {
 
     private readonly _horn: HornThreeShader;
     private readonly _noisyFog: NoisyFogThreeShader;
+    private readonly _lantern: LanternThreeShader;
     private readonly _geometry: BoxGeometry;
     private readonly _material: MeshStandardNodeMaterial;
     private readonly _mesh: InstancedMesh;
     private readonly _instance = new Object3D();
     private _isDirty = true;
 
-    constructor(horn: HornThreeShader, noisyFog: NoisyFogThreeShader) {
+    constructor(horn: HornThreeShader, noisyFog: NoisyFogThreeShader, lantern: LanternThreeShader) {
         super();
         this._horn = horn;
         this._noisyFog = noisyFog;
+        this._lantern = lantern;
         this._geometry = this._generateGeometry();
         this._material = this._generateMaterial();
         this._mesh = this._generateMesh();
@@ -66,6 +71,7 @@ export default class RocksThreeActor extends ThreeActorBase {
         const isRevealed = step(RocksThreeActor._REVEALED_THRESHOLD, revealStrength);
         material.opacityNode = float(1).sub(this._noisyFog.getLostInFogNode().mul(float(1).sub(isRevealed)));
         material.alphaTestNode = interleavedGradientNoise(screenCoordinate.xy);
+        material.emissiveNode = diffuseColor.rgb.mul(this._lantern.getLightNode(positionWorld, normalWorld));
         material.outputNode = output.add(vec4(reveal, 0));
         return material;
     }

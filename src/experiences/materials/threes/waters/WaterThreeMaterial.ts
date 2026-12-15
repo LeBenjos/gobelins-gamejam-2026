@@ -1,6 +1,8 @@
+import type LanternThreeShader from '@/shaders/threes/LanternThreeShader';
 import type Waves from '@/tools/Waves';
 import { Color, type Texture } from 'three';
 import {
+    diffuseColor,
     modelWorldMatrix,
     positionGeometry,
     positionWorld,
@@ -28,12 +30,15 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
     };
 
     private readonly _waterColor: UniformNode<'color', Color> = uniform(new Color(WaterThreeMaterial._DEFAULT_COLOR));
+    private readonly _surfaceNormal: Node<'vec3'>;
 
-    constructor(waves: Waves, map: Texture) {
+    constructor(waves: Waves, map: Texture, lantern: LanternThreeShader) {
         super(WaterThreeMaterial._DEFAULT_PARAMETERS);
+        this._surfaceNormal = this._generateSurfaceNormalNode(waves);
         this.colorNode = this._generateColorNode(waves, map);
         this.positionNode = this._generatePositionNode(waves);
-        this.normalNode = this._generateNormalNode(waves);
+        this.normalNode = transformNormalToView(this._surfaceNormal);
+        this.emissiveNode = diffuseColor.rgb.mul(lantern.getLightNode(positionWorld, this._surfaceNormal));
     }
 
     private _generateColorNode(waves: Waves, map: Texture): Node<'vec3'> {
@@ -49,9 +54,9 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
         return positionGeometry.add(vec3(0, waves.getHeightNode(worldPositionXZ), 0));
     }
 
-    private _generateNormalNode(waves: Waves): Node<'vec3'> {
+    private _generateSurfaceNormalNode(waves: Waves): Node<'vec3'> {
         const slope = waves.getSlopeNode(positionWorld.xz);
-        return transformNormalToView(vec3(slope.x.negate(), 1, slope.y.negate()).normalize());
+        return vec3(slope.x.negate(), 1, slope.y.negate()).normalize();
     }
 
     public get waterColor(): Color {
