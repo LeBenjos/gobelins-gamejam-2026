@@ -26,7 +26,7 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
         type: ThreeCameraType.PERSPECTIVE,
         fov: 35,
         near: 0.1,
-        far: 1500,
+        far: 2000,
     };
     private static readonly _DEFAULT_PARAMS: GameCameraParams = {
         distance: 18,

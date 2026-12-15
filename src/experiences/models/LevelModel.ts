@@ -47,7 +47,7 @@ interface LevelParams {
 }
 
 class LevelModel {
-    private static readonly _RADIUS: number = 700;
+    private static readonly _RADIUS: number = 1500;
     private static readonly _PATH_POINT_SPACING: number = 10;
     private static readonly _SECTION_LENGTH: number = 50;
     private static readonly _SECTION_COUNT: number = LevelModel._RADIUS / LevelModel._SECTION_LENGTH;
