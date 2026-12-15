@@ -77,7 +77,7 @@ export default class GameThreeView extends ThreeViewBase {
         const actors: ThreeActorBase[] = [
             atmosphere,
             new SkyThreeActor(atmosphere.noisyFog),
-            new WaterThreeActor(waves, atmosphere.lantern),
+            new WaterThreeActor(waves, atmosphere.lantern, atmosphere.lampBeam),
             new MistVeilsThreeActor(atmosphere.noisyFog, atmosphere.lampBeam, boat.lampShadow),
             new LighthouseThreeActor(atmosphere.noisyFog),
             new RocksThreeActor(atmosphere.horn, atmosphere.noisyFog, atmosphere.lantern),

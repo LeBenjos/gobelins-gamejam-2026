@@ -35,6 +35,7 @@ export default class LampBeamThreeShader {
     private static readonly _NOISE_TEXTURE_SEED: number = 5;
     private static readonly _NOISE_CENTER: number = 0.5;
     private static readonly _WORLD_UP: Vector3 = new Vector3(0, 1, 0);
+    private static readonly _GLOW_CENTER_RATIO: number = 0.6;
     private static readonly _DEFAULT_PARAMS: LampBeamParams = {
         softness: 0.6,
         edgeNoise: 0.35,
@@ -52,6 +53,7 @@ export default class LampBeamThreeShader {
 
     private readonly _params: LampBeamParams = { ...LampBeamThreeShader._DEFAULT_PARAMS };
     private readonly _pivot: UniformNode<'vec3', Vector3> = uniform(new Vector3()).setGroup(renderGroup);
+    private readonly _glowCenter: UniformNode<'vec3', Vector3> = uniform(new Vector3()).setGroup(renderGroup);
     private readonly _direction: UniformNode<'vec3', Vector3> = uniform(new Vector3(0, 0, 1)).setGroup(renderGroup);
     private readonly _right: UniformNode<'vec3', Vector3> = uniform(new Vector3(1, 0, 0)).setGroup(renderGroup);
     private readonly _up: UniformNode<'vec3', Vector3> = uniform(new Vector3(0, 1, 0)).setGroup(renderGroup);
@@ -181,6 +183,9 @@ export default class LampBeamThreeShader {
         direction.set(forwardX * LampModel.distance, -height, forwardZ * LampModel.distance).normalize();
         this._right.value.crossVectors(direction, LampBeamThreeShader._WORLD_UP).normalize();
         this._up.value.crossVectors(this._right.value, direction);
+        this._glowCenter.value
+            .copy(this._pivot.value)
+            .addScaledVector(direction, LampModel.distance * LampBeamThreeShader._GLOW_CENTER_RATIO);
         this._flatDirection.value.set(forwardX, forwardZ);
         this._coneTan.value = Math.tan(LampModel.coneAngle);
         this._spillRatio.value = LampModel.spillRatio;
@@ -208,5 +213,21 @@ export default class LampBeamThreeShader {
         lampBeamFolder.addBinding(this._params, 'smudgeScale', { min: 0.1, max: 6, step: 0.1 });
         lampBeamFolder.addBinding(this._params, 'smudgeStrength', { min: 0, max: 1, step: 0.01 });
         lampBeamFolder.on('change', () => this._applyParams());
+    }
+
+    public get pivot(): UniformNode<'vec3', Vector3> {
+        return this._pivot;
+    }
+
+    public get glowCenter(): UniformNode<'vec3', Vector3> {
+        return this._glowCenter;
+    }
+
+    public get coneTan(): UniformNode<'float', number> {
+        return this._coneTan;
+    }
+
+    public get power(): UniformNode<'float', number> {
+        return this._power;
     }
 }

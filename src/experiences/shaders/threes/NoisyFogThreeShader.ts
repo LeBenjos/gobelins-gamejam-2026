@@ -56,6 +56,9 @@ export default class NoisyFogThreeShader {
     private static readonly _DEFAULT_GLOW_COLOR: number = 0xff1408;
     private static readonly _NOISE_CENTER: number = 0.5;
     private static readonly _LOST_FADE_START: number = 0.7;
+    private static readonly _WATERLINE_LANTERN_GLOW: number = 0.2;
+    private static readonly _WATERLINE_GLOW_BOTTOM: number = 0.4;
+    private static readonly _WATERLINE_GLOW_TOP: number = 3;
     private static readonly _SKY_NOISE_SPREAD: number = 3;
     private static readonly _SKY_NOISE_HORIZON_FLATTENING: number = 0.25;
     private static readonly _HORIZON_EDGE_BELOW: number = -0.01;
@@ -227,7 +230,20 @@ export default class NoisyFogThreeShader {
         const viewDirection = this.getViewDirectionNode();
         const glowBuildUp = smoothstep(this._glowNear, this._glowFar, positionView.z.negate());
         const glow = this.getGlowNode(viewDirection, this.getSkyNoiseNode(viewDirection)).mul(glowBuildUp);
-        const scatter = light.max(lantern.mul(this._lanternGlow)).mul(this._scatter).mul(noise.mul(2));
+        const lanternGlow = lantern
+            .mul(this._lanternGlow)
+            .mul(
+                mix(
+                    float(NoisyFogThreeShader._WATERLINE_LANTERN_GLOW),
+                    float(1),
+                    smoothstep(
+                        NoisyFogThreeShader._WATERLINE_GLOW_BOTTOM,
+                        NoisyFogThreeShader._WATERLINE_GLOW_TOP,
+                        positionWorld.y
+                    )
+                )
+            );
+        const scatter = light.max(lanternGlow).mul(this._scatter).mul(noise.mul(2));
         return fog(this._color.mul(tint).add(glow).add(scatter), factor);
     }
 

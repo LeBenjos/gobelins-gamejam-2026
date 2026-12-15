@@ -59,4 +59,8 @@ export default class LanternThreeShader {
         lanternFolder.addBinding(this._params, 'height', { min: 0, max: 8, step: 0.1 });
         lanternFolder.on('change', () => this._applyParams());
     }
+
+    public get position(): UniformNode<'vec3', Vector3> {
+        return this._position;
+    }
 }
