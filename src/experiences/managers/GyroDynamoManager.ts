@@ -50,6 +50,7 @@ class GyroDynamoManager {
     private static readonly _EMULATED_CRANK_IMPULSE: number = 3.5;
     private static readonly _EMULATED_CRANK_DECAY: number = 4;
     private static readonly _EMULATED_CALIBRATION_DURATION: number = 3;
+    private static readonly _MOVE_AMOUNT_TIMEOUT: number = 0.25;
     private static readonly _DEFAULT_DYNAMO_PARAMS: DynamoParams = {
         deadzone: 1,
         smoothing: 10,
@@ -67,6 +68,7 @@ class GyroDynamoManager {
     private readonly _downGamepadButtons = new Set<number>();
     private readonly _dynamoParams: DynamoParams = { ...GyroDynamoManager._DEFAULT_DYNAMO_PARAMS };
     private _moveAmount = 0;
+    private _moveAmountAge = 0;
     private _dynamoSpeed = 0;
     private _emulatedMoveAmount = 0;
     private _emulatedCalibrationTime = 0;
@@ -129,6 +131,8 @@ class GyroDynamoManager {
 
     private readonly _onDisconnect = (): void => {
         this._moveAmount = 0;
+        this._isCalibrating = false;
+        this._isWaitingForReference = false;
     };
 
     private readonly _onMessage = (e: AxisAlternativeControllerMessageEvent): void => {
@@ -174,6 +178,7 @@ class GyroDynamoManager {
         const moveAmount = this._parseField(value);
         if (Number.isNaN(moveAmount)) return;
         this._moveAmount = moveAmount * GyroDynamoManager._BOARD_CLOCKWISE_SIGN;
+        this._moveAmountAge = 0;
     }
 
     private _readCalibration(event: string | undefined): void {
@@ -226,6 +231,11 @@ class GyroDynamoManager {
     private _updateOrientation(): void {
         this._orientation.copy(this._referenceInverse).multiply(this._rawOrientation);
         this._euler.setFromQuaternion(this._orientation);
+    }
+
+    private _expireMoveAmount(dt: number): void {
+        this._moveAmountAge += dt;
+        if (this._moveAmountAge > GyroDynamoManager._MOVE_AMOUNT_TIMEOUT) this._moveAmount = 0;
     }
 
     private _smoothDynamoSpeed(dt: number): void {
@@ -319,6 +329,7 @@ class GyroDynamoManager {
     private readonly _update = (dt: number): void => {
         if (this.isEmulated) this._emulate(dt);
         if (this._isWaitingForReference) this._settleReference(dt);
+        this._expireMoveAmount(dt);
         this._smoothDynamoSpeed(dt);
     };
 
