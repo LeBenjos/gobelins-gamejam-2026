@@ -25,7 +25,10 @@ class RocksModel {
     private readonly _xs = new Float64Array(RocksModel._MAX_COUNT);
     private readonly _zs = new Float64Array(RocksModel._MAX_COUNT);
     private readonly _sizes = new Float64Array(RocksModel._MAX_COUNT);
+    private readonly _heights = new Float64Array(RocksModel._MAX_COUNT);
     private readonly _rotations = new Float64Array(RocksModel._MAX_COUNT);
+    private readonly _tiltXs = new Float64Array(RocksModel._MAX_COUNT);
+    private readonly _tiltZs = new Float64Array(RocksModel._MAX_COUNT);
     private readonly _cellXs = new Int32Array(RocksModel._MAX_COUNT);
     private readonly _cellZs = new Int32Array(RocksModel._MAX_COUNT);
     private readonly _loadedCellXs = new Int32Array(RocksModel._MAX_LOADED_CELL_COUNT);
@@ -106,17 +109,8 @@ class RocksModel {
     }
 
     private _loadCell(cellX: number, cellZ: number): void {
-        const count = LevelModel.generateCellRocks(cellX, cellZ, this._params.hitboxFactor);
-        for (let index = 0; index < count; index++) {
-            this._add(
-                LevelModel.getCellRockX(index),
-                LevelModel.getCellRockZ(index),
-                LevelModel.getCellRockSize(index),
-                LevelModel.getCellRockRotation(index),
-                cellX,
-                cellZ
-            );
-        }
+        const count = LevelModel.generateCellRocks(cellX, cellZ);
+        for (let index = 0; index < count; index++) this._addCellRock(index, cellX, cellZ);
         this._loadedCellXs[this._loadedCellCount] = cellX;
         this._loadedCellZs[this._loadedCellCount] = cellZ;
         this._loadedCellCount++;
@@ -133,12 +127,15 @@ class RocksModel {
         }
     }
 
-    private _add(x: number, z: number, size: number, rotation: number, cellX: number, cellZ: number): void {
+    private _addCellRock(cellRockIndex: number, cellX: number, cellZ: number): void {
         if (this._count >= RocksModel._MAX_COUNT) throw new Error('[RocksModel]: the rock pool is full');
-        this._xs[this._count] = x;
-        this._zs[this._count] = z;
-        this._sizes[this._count] = size;
-        this._rotations[this._count] = rotation;
+        this._xs[this._count] = LevelModel.getCellRockX(cellRockIndex);
+        this._zs[this._count] = LevelModel.getCellRockZ(cellRockIndex);
+        this._sizes[this._count] = LevelModel.getCellRockSize(cellRockIndex);
+        this._heights[this._count] = LevelModel.getCellRockHeight(cellRockIndex);
+        this._rotations[this._count] = LevelModel.getCellRockRotation(cellRockIndex);
+        this._tiltXs[this._count] = LevelModel.getCellRockTiltX(cellRockIndex);
+        this._tiltZs[this._count] = LevelModel.getCellRockTiltZ(cellRockIndex);
         this._cellXs[this._count] = cellX;
         this._cellZs[this._count] = cellZ;
         this._count++;
@@ -149,7 +146,10 @@ class RocksModel {
         this._xs[index] = RocksModel._Read(this._xs, lastIndex, lastIndex + 1);
         this._zs[index] = RocksModel._Read(this._zs, lastIndex, lastIndex + 1);
         this._sizes[index] = RocksModel._Read(this._sizes, lastIndex, lastIndex + 1);
+        this._heights[index] = RocksModel._Read(this._heights, lastIndex, lastIndex + 1);
         this._rotations[index] = RocksModel._Read(this._rotations, lastIndex, lastIndex + 1);
+        this._tiltXs[index] = RocksModel._Read(this._tiltXs, lastIndex, lastIndex + 1);
+        this._tiltZs[index] = RocksModel._Read(this._tiltZs, lastIndex, lastIndex + 1);
         this._cellXs[index] = RocksModel._Read(this._cellXs, lastIndex, lastIndex + 1);
         this._cellZs[index] = RocksModel._Read(this._cellZs, lastIndex, lastIndex + 1);
     }
@@ -192,9 +192,7 @@ class RocksModel {
     public setupDebug(folder: FolderApi): void {
         const rocksFolder = folder.addFolder({ title: 'Rocks Model', expanded: false });
         rocksFolder.addBinding(this, 'count', { readonly: true, format: (value: number) => value.toFixed(0) });
-        rocksFolder.addBinding(this._params, 'hitboxFactor', { min: 0.1, max: 2, step: 0.05 }).on('change', (event) => {
-            if (event.last) this.reset();
-        });
+        rocksFolder.addBinding(this._params, 'hitboxFactor', { min: 0.1, max: 2, step: 0.05 });
         rocksFolder.addBinding(this._params, 'bounce', { min: 0, max: 1, step: 0.01 });
         rocksFolder.addBinding(this._params, 'speedKeptRatio', { min: 0, max: 1, step: 0.01 });
     }
@@ -211,8 +209,20 @@ class RocksModel {
         return RocksModel._Read(this._sizes, index, this._count);
     }
 
+    public getHeight(index: number): number {
+        return RocksModel._Read(this._heights, index, this._count);
+    }
+
     public getRotation(index: number): number {
         return RocksModel._Read(this._rotations, index, this._count);
+    }
+
+    public getTiltX(index: number): number {
+        return RocksModel._Read(this._tiltXs, index, this._count);
+    }
+
+    public getTiltZ(index: number): number {
+        return RocksModel._Read(this._tiltZs, index, this._count);
     }
 
     public getRadius(index: number): number {

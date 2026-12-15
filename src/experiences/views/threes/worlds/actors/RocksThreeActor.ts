@@ -88,8 +88,12 @@ export default class RocksThreeActor extends ThreeActorBase {
         for (let index = 0; index < RocksModel.count; index++) {
             const size = RocksModel.getSize(index);
             this._instance.position.set(RocksModel.getX(index), -RocksThreeActor._SINK, RocksModel.getZ(index));
-            this._instance.rotation.y = RocksModel.getRotation(index);
-            this._instance.scale.setScalar(size);
+            this._instance.rotation.set(
+                RocksModel.getTiltX(index),
+                RocksModel.getRotation(index),
+                RocksModel.getTiltZ(index)
+            );
+            this._instance.scale.set(size, RocksModel.getHeight(index) + RocksThreeActor._SINK, size);
             this._instance.updateMatrix();
             this._mesh.setMatrixAt(index, this._instance.matrix);
         }
