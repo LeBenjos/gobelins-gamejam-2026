@@ -44,7 +44,6 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
     private static readonly _DEFAULT_SCATTER_COLOR: number = 0x5d6a6c;
     private static readonly _DEFAULT_FOAM_COLOR: number = 0xd0d0d0;
     private static readonly _DEFAULT_FOAM_THRESHOLD: number = 0.55;
-    private static readonly _DEFAULT_STREAK_FOAM: number = 0.55;
     private static readonly _DEFAULT_RIPPLE_STRENGTH: number = 1;
     private static readonly _DEFAULT_RIPPLE_SPEED: number = 0.35;
     private static readonly _DEFAULT_FAR_ROUGHNESS: number = 0.3;
@@ -76,11 +75,6 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
     private static readonly _FOAM_TILES_PER_METER: number = 0.3;
     private static readonly _FOAM_DRIFT_SPEED: number = 0.15;
     private static readonly _FOAM_BREAKUP: number = 0.5;
-    private static readonly _STREAK_ACROSS_TILES: number = 0.09;
-    private static readonly _STREAK_ALONG_TILES: number = 0.015;
-    private static readonly _STREAK_DRIFT_SPEED: number = 0.004;
-    private static readonly _STREAK_START: number = 0.62;
-    private static readonly _STREAK_SOFTNESS: number = 0.12;
     private static readonly _CREST_START: number = -0.2;
     private static readonly _CREST_END: number = 0.8;
     private static readonly _DEFAULT_PARAMETERS: MeshStandardNodeMaterialParameters = {
@@ -98,7 +92,6 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
         new Color(WaterThreeMaterial._DEFAULT_FOAM_COLOR)
     );
     private readonly _foamThreshold: UniformNode<'float', number> = uniform(WaterThreeMaterial._DEFAULT_FOAM_THRESHOLD);
-    private readonly _streakFoam: UniformNode<'float', number> = uniform(WaterThreeMaterial._DEFAULT_STREAK_FOAM);
     private readonly _rippleStrength: UniformNode<'float', number> = uniform(
         WaterThreeMaterial._DEFAULT_RIPPLE_STRENGTH
     );
@@ -164,29 +157,10 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
     }
 
     private _generateFoamNode(foamMap: Texture): Node<'float'> {
-        const time = this._waves.timeNode;
-        const drift = vec2(0, time.mul(WaterThreeMaterial._FOAM_DRIFT_SPEED));
+        const drift = vec2(0, this._waves.timeNode.mul(WaterThreeMaterial._FOAM_DRIFT_SPEED));
         const breakup = texture(foamMap, this._gridXZ.mul(WaterThreeMaterial._FOAM_TILES_PER_METER).add(drift)).r;
         const fold = vertexStage(this._waveSurface.fold).add(breakup.sub(0.5).mul(WaterThreeMaterial._FOAM_BREAKUP));
-        const crestFoam = smoothstep(
-            this._foamThreshold,
-            this._foamThreshold.add(WaterThreeMaterial._FOAM_SOFTNESS),
-            fold
-        );
-        const wind = this._waves.windAngleNode;
-        const along = this._gridXZ.x.mul(sin(wind)).add(this._gridXZ.y.mul(cos(wind)));
-        const across = this._gridXZ.x.mul(cos(wind)).sub(this._gridXZ.y.mul(sin(wind)));
-        const streakCoordinates = vec2(
-            across.mul(WaterThreeMaterial._STREAK_ACROSS_TILES),
-            along.mul(WaterThreeMaterial._STREAK_ALONG_TILES).sub(time.mul(WaterThreeMaterial._STREAK_DRIFT_SPEED))
-        );
-        const streak = smoothstep(
-            WaterThreeMaterial._STREAK_START,
-            WaterThreeMaterial._STREAK_START + WaterThreeMaterial._STREAK_SOFTNESS,
-            texture(foamMap, streakCoordinates).r
-        );
-        const streakFoam = streak.mul(this._storm).mul(this._streakFoam).mul(this._crest.mul(0.5).add(0.5));
-        return crestFoam.max(streakFoam);
+        return smoothstep(this._foamThreshold, this._foamThreshold.add(WaterThreeMaterial._FOAM_SOFTNESS), fold);
     }
 
     private _getRippleSlopeNode(band: OceanBand): Node<'vec2'> {
@@ -346,10 +320,6 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
 
     public get foamThreshold(): UniformNode<'float', number> {
         return this._foamThreshold;
-    }
-
-    public get streakFoam(): UniformNode<'float', number> {
-        return this._streakFoam;
     }
 
     public get rippleStrength(): UniformNode<'float', number> {

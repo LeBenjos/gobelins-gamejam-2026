@@ -122,7 +122,6 @@ export default class WaterThreeActor extends ThreeActorBase {
             max: 1,
             step: 0.01,
         });
-        waterFolder.addBinding(this._material.streakFoam, 'value', { label: 'streakFoam', min: 0, max: 1, step: 0.01 });
         waterFolder.addBinding(this._material.rippleStrength, 'value', {
             label: 'rippleStrength',
             min: 0,
