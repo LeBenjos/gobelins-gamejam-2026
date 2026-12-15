@@ -5,6 +5,7 @@ import type ThreeEffectComposerBase from '@/composers/threes/bases/ThreeEffectCo
 import MainThreeEffectComposer from '@/composers/threes/MainThreeEffectComposer';
 import { CameraId } from '@/constants/CameraId';
 import { ViewId, type ThreeViewId } from '@/constants/ViewId';
+import AudioManager from '@/managers/AudioManager';
 import DebugManager from '@/managers/DebugManager';
 import DomKeyboardManager from '@/managers/doms/DomKeyboardManager';
 import MainThreeWebGLRenderer from '@/renderers/threes/MainThreeWebGLRenderer';
@@ -44,6 +45,7 @@ class MainThreeApp extends ThreeAppBase {
         super.init();
         this._gameCameraController = this._generateGameCameraController();
         this.setIsPostProcessingActive(MainThreeApp._DEFAULT_IS_POST_PROCESSING_ACTIVE);
+        AudioManager.setListener(this._currentCameraController.camera);
 
         if (DebugManager.isActive) this._setupDebug();
     }
@@ -51,12 +53,14 @@ class MainThreeApp extends ThreeAppBase {
     protected override _addCallbacks(): void {
         super._addCallbacks();
         this.onViewChange.add(this._onViewChange);
+        this.onCameraControllerChange.add(this._onCameraControllerChange);
         if (DebugManager.isActive) DomKeyboardManager.onKeyDown.add(this._onKeyDown);
     }
 
     protected override _removeCallbacks(): void {
         super._removeCallbacks();
         this.onViewChange.remove(this._onViewChange);
+        this.onCameraControllerChange.remove(this._onCameraControllerChange);
         DomKeyboardManager.onKeyDown.remove(this._onKeyDown);
     }
 
@@ -147,6 +151,10 @@ class MainThreeApp extends ThreeAppBase {
         const cameraId = MainThreeApp._VIEW_CAMERA_IDS.get(viewId);
         if (!cameraId) throw new Error(`[MainThreeApp]: no camera declared for view '${viewId}'`);
         this.setCurrentCameraController(cameraId);
+    };
+
+    private readonly _onCameraControllerChange = (): void => {
+        AudioManager.setListener(this._currentCameraController.camera);
     };
 
     private readonly _onKeyDown = (e: KeyboardEvent): void => {

@@ -20,7 +20,6 @@
     "devDependencies": {
         "@eslint/js": "^10.0.1",
         "@tweakpane/core": "^2.0.5",
-        "@types/howler": "^2.2.13",
         "@types/three": "^0.187.0",
         "@types/w3c-web-serial": "^1.0.9",
         "eslint": "^10.16.0",
@@ -38,7 +37,6 @@
         "@dimforge/rapier3d": "^0.21.0",
         "axis-api": "github:gobelins-axis/axis-api",
         "gsap": "^3.15.1",
-        "howler": "^2.2.4",
         "three": "^0.187.0",
         "three-custom-shader-material": "^6.4.0",
         "three-perf": "^1.0.11",

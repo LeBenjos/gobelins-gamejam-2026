@@ -1,3 +1,5 @@
+import SpatialSoundThreeBehavior from '@/behaviors/threes/SpatialSoundThreeBehavior';
+import { SoundId } from '@/constants/SoundId';
 import LighthouseModel from '@/models/LighthouseModel';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import {
@@ -7,6 +9,7 @@ import {
     MeshStandardMaterial,
     type MeshStandardMaterialParameters,
 } from 'three';
+import type { FolderApi } from 'tweakpane';
 
 export default class LighthouseThreeActor extends ThreeActorBase {
     private static readonly _TOWER_RADIUS: number = 4;
@@ -28,6 +31,7 @@ export default class LighthouseThreeActor extends ThreeActorBase {
     private readonly _lanternGeometry: CylinderGeometry;
     private readonly _lanternMaterial: MeshBasicMaterial;
     private readonly _lantern: Mesh;
+    private readonly _beaconSoundBehavior: SpatialSoundThreeBehavior;
 
     constructor() {
         super();
@@ -37,6 +41,7 @@ export default class LighthouseThreeActor extends ThreeActorBase {
         this._lanternGeometry = this._generateLanternGeometry();
         this._lanternMaterial = this._generateLanternMaterial();
         this._lantern = this._generateLantern();
+        this._beaconSoundBehavior = this._addBehavior(new SpatialSoundThreeBehavior(this, SoundId.LIGHTHOUSE_BEACON));
         this.position.set(LighthouseModel.x, 0, LighthouseModel.z);
     }
 
@@ -86,6 +91,11 @@ export default class LighthouseThreeActor extends ThreeActorBase {
         const lantern = new Mesh(this._lanternGeometry, this._lanternMaterial);
         this.add(lantern);
         return lantern;
+    }
+
+    public override setupDebug(folder: FolderApi): void {
+        const lighthouseFolder = folder.addFolder({ title: 'Lighthouse', expanded: false });
+        super.setupDebug(lighthouseFolder);
     }
 
     public override dispose(): void {
