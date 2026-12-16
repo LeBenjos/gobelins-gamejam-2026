@@ -34,6 +34,7 @@ interface LampParams {
     minCrankSpeed: number;
     overloadRate: number;
     overloadCooling: number;
+    recoveredCharge: number;
     lowCharge: number;
     flickerSpeed: number;
     flickerAmount: number;
@@ -85,6 +86,7 @@ class LampModel {
         minCrankSpeed: 1,
         overloadRate: 0.14,
         overloadCooling: 0.3,
+        recoveredCharge: 0.5,
         lowCharge: 0.3,
         flickerSpeed: 23,
         flickerAmount: 0.5,
@@ -170,7 +172,7 @@ class LampModel {
     private _recover(): void {
         this._isOverloaded = false;
         this._overload = 0;
-        this._charge = LampModel._FULL_CHARGE;
+        this._charge = this._params.recoveredCharge;
         this.onRecover.execute();
     }
 
@@ -296,6 +298,7 @@ class LampModel {
         lampFolder.addBinding(this._params, 'dropoutLevel', { min: 0, max: 1, step: 0.01 });
         lampFolder.addBinding(this._params, 'overloadRate', { min: 0, max: 0.5, step: 0.005 });
         lampFolder.addBinding(this._params, 'overloadCooling', { min: 0, max: 1, step: 0.01 });
+        lampFolder.addBinding(this._params, 'recoveredCharge', { min: 0, max: 1, step: 0.05 });
     }
 
     public get charge(): number {
