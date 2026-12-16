@@ -1,4 +1,5 @@
 import { AssetId } from '@/constants/AssetId';
+import ToonThreeMaterial, { type ToonThreeMaterialParameters } from '@/materials/threes/toons/ToonThreeMaterial';
 import ThreeAssetManager from '@/managers/threes/ThreeAssetManager';
 import RocksModel from '@/models/RocksModel';
 import type HornThreeShader from '@/shaders/threes/HornThreeShader';
@@ -6,20 +7,13 @@ import type LanternThreeShader from '@/shaders/threes/LanternThreeShader';
 import type NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
 import Rng from '@/tools/Rng';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
-import {
-    BatchedMesh,
-    Box3,
-    Mesh,
-    Object3D,
-    type BufferGeometry,
-    type Matrix4,
-    type MeshStandardMaterialParameters,
-} from 'three';
+import { BatchedMesh, Box3, Mesh, Object3D, type BufferGeometry, type Matrix4 } from 'three';
 import {
     color,
     diffuseColor,
     float,
     interleavedGradientNoise,
+    mix,
     normalView,
     normalWorld,
     output,
@@ -28,9 +22,11 @@ import {
     screenCoordinate,
     smoothstep,
     step,
+    uniform,
     vec4,
 } from 'three/tsl';
-import { MeshStandardNodeMaterial } from 'three/webgpu';
+import type { UniformNode } from 'three/webgpu';
+import type { FolderApi } from 'tweakpane';
 
 interface RockFootprint {
     x: number;
@@ -39,11 +35,17 @@ interface RockFootprint {
 }
 
 export default class RocksThreeActor extends ThreeActorBase {
-    private static readonly _DEFAULT_MATERIAL_OPTIONS: MeshStandardMaterialParameters = {
-        color: 0x5c6068,
-        roughness: 0.85,
+    private static readonly _DEFAULT_MATERIAL_PARAMETERS: ToonThreeMaterialParameters = {
+        color: 0x0a0a0a,
+        shadowShade: 0.08,
+        midShade: 0.4,
+        midThreshold: 0,
+        litThreshold: 0.5,
+        lightBands: 2,
     };
 
+    private static readonly _DEFAULT_BRIGHTNESS: number = 0.25;
+    private static readonly _DEFAULT_WATERLINE_BLEND: number = 0.7;
     private static readonly _UNIT_RADIUS: number = 0.5;
     private static readonly _FOOTPRINT_X_KEY: string = 'footprintX';
     private static readonly _FOOTPRINT_Z_KEY: string = 'footprintZ';
@@ -61,7 +63,9 @@ export default class RocksThreeActor extends ThreeActorBase {
     private readonly _noisyFog: NoisyFogThreeShader;
     private readonly _lantern: LanternThreeShader;
     private readonly _variantAspects: Float64Array;
-    private readonly _material: MeshStandardNodeMaterial;
+    private readonly _brightness: UniformNode<'float', number> = uniform(RocksThreeActor._DEFAULT_BRIGHTNESS);
+    private readonly _waterlineBlend: UniformNode<'float', number> = uniform(RocksThreeActor._DEFAULT_WATERLINE_BLEND);
+    private readonly _material: ToonThreeMaterial;
     private readonly _mesh: BatchedMesh;
     private readonly _instance = new Object3D();
     private readonly _variantRng = new Rng(0);
@@ -142,8 +146,8 @@ export default class RocksThreeActor extends ThreeActorBase {
         return aspects;
     }
 
-    private _generateMaterial(): MeshStandardNodeMaterial {
-        const material = new MeshStandardNodeMaterial(RocksThreeActor._DEFAULT_MATERIAL_OPTIONS);
+    private _generateMaterial(): ToonThreeMaterial {
+        const material = new ToonThreeMaterial(RocksThreeActor._DEFAULT_MATERIAL_PARAMETERS);
         const grazing = normalView.dot(positionViewDirection).abs().oneMinus();
         const edge = smoothstep(RocksThreeActor._REVEAL_RIM_START, 1, grazing);
         const revealStrength = this._horn.getRevealNode(positionWorld).min(1);
@@ -154,8 +158,11 @@ export default class RocksThreeActor extends ThreeActorBase {
         const isRevealed = step(RocksThreeActor._REVEALED_THRESHOLD, revealStrength);
         material.opacityNode = float(1).sub(this._noisyFog.getLostInFogNode().mul(float(1).sub(isRevealed)));
         material.alphaTestNode = interleavedGradientNoise(screenCoordinate.xy);
-        material.emissiveNode = diffuseColor.rgb.mul(this._lantern.getLightNode(positionWorld, normalWorld));
-        material.outputNode = output.add(vec4(reveal, 0));
+        const lanternLight = this._lantern.getLightNode(positionWorld, normalWorld);
+        material.emissiveNode = diffuseColor.rgb.mul(material.getBandedLightNode(lanternLight));
+        const aboveWaterline = smoothstep(0, this._waterlineBlend, positionWorld.y);
+        const brightness = mix(float(1), this._brightness, aboveWaterline);
+        material.outputNode = vec4(output.rgb.mul(brightness).add(reveal), output.a);
         return material;
     }
 
@@ -280,5 +287,18 @@ export default class RocksThreeActor extends ThreeActorBase {
         this._material.dispose();
         this._mesh.geometry.dispose();
         super.dispose();
+    }
+
+    public override setupDebug(folder: FolderApi): void {
+        const rocksFolder = folder.addFolder({ title: 'Rocks', expanded: false });
+        super.setupDebug(rocksFolder);
+        rocksFolder.addBinding(this._brightness, 'value', { label: 'brightness', min: 0, max: 1, step: 0.01 });
+        rocksFolder.addBinding(this._waterlineBlend, 'value', {
+            label: 'waterlineBlend',
+            min: 0.01,
+            max: 5,
+            step: 0.01,
+        });
+        this._material.setupDebug(rocksFolder, 'Material');
     }
 }

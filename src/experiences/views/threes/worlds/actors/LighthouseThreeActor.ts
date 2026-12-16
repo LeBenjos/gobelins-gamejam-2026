@@ -2,6 +2,7 @@ import SpinThreeBehavior from '@/behaviors/threes/SpinThreeBehavior';
 import { AssetId } from '@/constants/AssetId';
 import { Object3DId } from '@/constants/Object3DId';
 import BeamThreeMaterial, { type BeamThreeMaterialParameters } from '@/materials/threes/beams/BeamThreeMaterial';
+import ToonThreeMaterial, { type ToonThreeMaterialParameters } from '@/materials/threes/toons/ToonThreeMaterial';
 import BoatModel from '@/models/BoatModel';
 import LighthouseModel from '@/models/LighthouseModel';
 import type NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
@@ -14,11 +15,9 @@ import {
     MathUtils,
     Mesh,
     MeshBasicMaterial,
-    MeshStandardMaterial,
     SRGBColorSpace,
     Sprite,
     SpriteMaterial,
-    type MeshStandardMaterialParameters,
 } from 'three';
 import { positionWorld } from 'three/tsl';
 import type { FolderApi } from 'tweakpane';
@@ -60,19 +59,23 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
         halfAngle: 3,
         tilt: -1.5,
     };
-    private static readonly _DEFAULT_TOWER_MATERIAL_OPTIONS: MeshStandardMaterialParameters = {
-        color: 0x8a8a8a,
-        roughness: 0.9,
+    private static readonly _DEFAULT_TOWER_MATERIAL_PARAMETERS: ToonThreeMaterialParameters = {
+        color: 0xd8d2c4,
+        shadowShade: 0.08,
+        midShade: 0.4,
+        midThreshold: 0,
+        litThreshold: 0.5,
+        lightBands: 2,
     };
-    private static readonly _DEFAULT_ROCK_MATERIAL_OPTIONS: MeshStandardMaterialParameters = {
-        color: 0x5c6068,
-        roughness: 0.85,
+    private static readonly _DEFAULT_ROCK_MATERIAL_PARAMETERS: ToonThreeMaterialParameters = {
+        ...LighthouseThreeActor._DEFAULT_TOWER_MATERIAL_PARAMETERS,
+        color: 0x0a0a0a,
     };
 
     private readonly _noisyFog: NoisyFogThreeShader;
-    private readonly _towerMaterial: MeshStandardMaterial;
+    private readonly _towerMaterial: ToonThreeMaterial;
     private readonly _tower: Mesh;
-    private readonly _rockMaterial: MeshStandardMaterial;
+    private readonly _rockMaterial: ToonThreeMaterial;
     private readonly _rock: Mesh;
     private readonly _projectorMaterial: MeshBasicMaterial;
     private readonly _projector: Mesh;
@@ -107,8 +110,8 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
         this.position.set(LighthouseModel.x, 0, LighthouseModel.z);
     }
 
-    private _generateTowerMaterial(): MeshStandardMaterial {
-        return new MeshStandardMaterial(LighthouseThreeActor._DEFAULT_TOWER_MATERIAL_OPTIONS);
+    private _generateTowerMaterial(): ToonThreeMaterial {
+        return new ToonThreeMaterial(LighthouseThreeActor._DEFAULT_TOWER_MATERIAL_PARAMETERS);
     }
 
     private _generateTower(): Mesh {
@@ -117,8 +120,8 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
         return tower;
     }
 
-    private _generateRockMaterial(): MeshStandardMaterial {
-        return new MeshStandardMaterial(LighthouseThreeActor._DEFAULT_ROCK_MATERIAL_OPTIONS);
+    private _generateRockMaterial(): ToonThreeMaterial {
+        return new ToonThreeMaterial(LighthouseThreeActor._DEFAULT_ROCK_MATERIAL_PARAMETERS);
     }
 
     private _generateRock(): Mesh {
@@ -249,6 +252,8 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
     public override setupDebug(folder: FolderApi): void {
         const lighthouseFolder = folder.addFolder({ title: 'Lighthouse', expanded: false });
         super.setupDebug(lighthouseFolder);
+        this._towerMaterial.setupDebug(lighthouseFolder, 'Tower material');
+        this._rockMaterial.setupDebug(lighthouseFolder, 'Rock material');
         lighthouseFolder
             .addBinding({ haloSize: this._halo.scale.x }, 'haloSize', { min: 0.01, max: 0.3, step: 0.005 })
             .on('change', (event) => this._halo.scale.setScalar(event.value));

@@ -7,6 +7,7 @@ import { AssetId } from '@/constants/AssetId';
 import { Object3DId } from '@/constants/Object3DId';
 import { ThreeLayerId } from '@/constants/ThreeLayerId';
 import BeamThreeMaterial, { type BeamThreeMaterialParameters } from '@/materials/threes/beams/BeamThreeMaterial';
+import ToonThreeMaterial, { type ToonThreeMaterialParameters } from '@/materials/threes/toons/ToonThreeMaterial';
 import LampModel from '@/models/LampModel';
 import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
 import type LanternThreeShader from '@/shaders/threes/LanternThreeShader';
@@ -25,13 +26,17 @@ import {
     type MeshStandardMaterialParameters,
 } from 'three';
 import { diffuseColor, normalWorld, positionWorld, shadow } from 'three/tsl';
-import { MeshStandardNodeMaterial, type Node, type ShadowNode } from 'three/webgpu';
+import { type Node, type ShadowNode } from 'three/webgpu';
 import type { FolderApi } from 'tweakpane';
 
 export default class BoatThreeActor extends ThreeGltfActorBase {
-    private static readonly _DEFAULT_MATERIAL_OPTIONS: MeshStandardMaterialParameters = {
-        color: 0xd8d8d8,
-        roughness: 0.6,
+    private static readonly _DEFAULT_MATERIAL_PARAMETERS: ToonThreeMaterialParameters = {
+        color: 0x2a2a2a,
+        shadowShade: 0.08,
+        midShade: 0.4,
+        midThreshold: 0,
+        litThreshold: 0.5,
+        lightBands: 2,
     };
     private static readonly _WATER_MASK_MATERIAL_OPTIONS: MeshBasicMaterialParameters = { colorWrite: false };
     private static readonly _HULL_RENDER_ORDER: number = -2;
@@ -66,7 +71,7 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
     private readonly _lampBeamShader: LampBeamThreeShader;
     private readonly _lantern: LanternThreeShader;
     private readonly _floatGroup: Group;
-    private readonly _material: MeshStandardNodeMaterial;
+    private readonly _material: ToonThreeMaterial;
     private readonly _hull: Mesh;
     private readonly _waterMaskMaterial: MeshBasicMaterial;
     private readonly _waterMask: Mesh;
@@ -115,9 +120,10 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
         return floatGroup;
     }
 
-    private _generateMaterial(): MeshStandardNodeMaterial {
-        const material = new MeshStandardNodeMaterial(BoatThreeActor._DEFAULT_MATERIAL_OPTIONS);
-        material.emissiveNode = diffuseColor.rgb.mul(this._lantern.getLightNode(positionWorld, normalWorld));
+    private _generateMaterial(): ToonThreeMaterial {
+        const material = new ToonThreeMaterial(BoatThreeActor._DEFAULT_MATERIAL_PARAMETERS);
+        const lanternLight = this._lantern.getLightNode(positionWorld, normalWorld);
+        material.emissiveNode = diffuseColor.rgb.mul(material.getBandedLightNode(lanternLight));
         return material;
     }
 
@@ -245,6 +251,7 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
     public override setupDebug(folder: FolderApi): void {
         const boatFolder = folder.addFolder({ title: 'Boat', expanded: false });
         super.setupDebug(boatFolder);
+        this._material.setupDebug(boatFolder, 'Material');
         boatFolder.addBinding(this._lampBeamMaterial.softDistance, 'value', {
             label: 'beamSoftDistance',
             min: 0.1,
