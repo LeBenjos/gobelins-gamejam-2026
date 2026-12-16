@@ -1,6 +1,6 @@
 import WaterThreeMaterial from '@/materials/threes/waters/WaterThreeMaterial';
 import TickerManager from '@/managers/TickerManager';
-import BoatModel from '@/models/BoatModel';
+import ViewpointModel from '@/models/ViewpointModel';
 import LevelModel from '@/models/LevelModel';
 import LighthouseModel from '@/models/LighthouseModel';
 import StormModel from '@/models/StormModel';
@@ -113,8 +113,8 @@ export default class WaterThreeActor extends ThreeActorBase {
         this._waves.update(TickerManager.elapsedTime, StormModel.swell);
         this._rainRipples.update();
         const cellSize = WaterThreeActor._CELL_SIZE;
-        const centerX = BoatModel.x + Math.sin(BoatModel.heading) * WaterThreeActor._FORWARD_OFFSET;
-        const centerZ = BoatModel.z + Math.cos(BoatModel.heading) * WaterThreeActor._FORWARD_OFFSET;
+        const centerX = ViewpointModel.x + Math.sin(ViewpointModel.heading) * WaterThreeActor._FORWARD_OFFSET;
+        const centerZ = ViewpointModel.z + Math.cos(ViewpointModel.heading) * WaterThreeActor._FORWARD_OFFSET;
         this._mesh.position.set(
             Math.round(centerX / cellSize) * cellSize,
             0,

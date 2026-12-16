@@ -15,6 +15,7 @@ import LighthouseModel from '@/models/LighthouseModel';
 import RocksModel from '@/models/RocksModel';
 import StormModel from '@/models/StormModel';
 import TyphoonModel from '@/models/TyphoonModel';
+import ViewpointModel from '@/models/ViewpointModel';
 import ZoneModel from '@/models/ZoneModel';
 
 interface GameParams {
@@ -79,6 +80,7 @@ class GameManager {
         LevelModel.generate(seed);
         this._generateZones(seed);
         BoatModel.reset(LevelModel.startX, LevelModel.startZ, LevelModel.startHeading);
+        ViewpointModel.reset();
         HullModel.reset();
         LampModel.reset();
         RocksModel.reset();
@@ -92,6 +94,9 @@ class GameManager {
     private _updateModels(dt: number): void {
         GameModel.update(dt);
         switch (GameModel.state) {
+            case GameState.MENU:
+                ViewpointModel.update(dt);
+                break;
             case GameState.SAILING:
                 this._updateSailing(dt);
                 break;
@@ -194,6 +199,7 @@ class GameManager {
         debugFolder.addBinding(this._params, 'repairDuration', { min: 0, max: 10, step: 0.1 });
         GameModel.setupDebug(debugFolder);
         BoatModel.setupDebug(debugFolder);
+        ViewpointModel.setupDebug(debugFolder);
         HullModel.setupDebug(debugFolder);
         LevelModel.setupDebug(debugFolder);
         RocksModel.setupDebug(debugFolder);

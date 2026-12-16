@@ -1,4 +1,4 @@
-import BoatModel from '@/models/BoatModel';
+import ViewpointModel from '@/models/ViewpointModel';
 import StormModel from '@/models/StormModel';
 import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
 import type LanternThreeShader from '@/shaders/threes/LanternThreeShader';
@@ -164,9 +164,9 @@ export default class RainThreeActor extends ThreeActorBase {
         const { ahead, fallSpeed, windFactor } = this._params;
         const centerY = RainThreeActor._BOX_BOTTOM + RainThreeActor._BOX_SIZE.y / 2;
         this._center.value.set(
-            BoatModel.x + Math.sin(BoatModel.heading) * ahead,
+            ViewpointModel.x + Math.sin(ViewpointModel.heading) * ahead,
             centerY,
-            BoatModel.z + Math.cos(BoatModel.heading) * ahead
+            ViewpointModel.z + Math.cos(ViewpointModel.heading) * ahead
         );
         this._velocity.value.set(StormModel.windX * windFactor, -fallSpeed, StormModel.windZ * windFactor);
         this._offset.value.addScaledVector(this._velocity.value, dt);

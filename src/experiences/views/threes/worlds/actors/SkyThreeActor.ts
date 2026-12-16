@@ -1,4 +1,4 @@
-import BoatModel from '@/models/BoatModel';
+import ViewpointModel from '@/models/ViewpointModel';
 import type NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import { BackSide, Color, Mesh, SphereGeometry } from 'three';
@@ -63,7 +63,7 @@ export default class SkyThreeActor extends ThreeActorBase {
 
     public override update(dt: number): void {
         super.update(dt);
-        this._mesh.position.set(BoatModel.x, 0, BoatModel.z);
+        this._mesh.position.set(ViewpointModel.x, 0, ViewpointModel.z);
     }
 
     public override dispose(): void {

@@ -1,6 +1,6 @@
 import { ThreeLayerId } from '@/constants/ThreeLayerId';
 import { ZoneId } from '@/constants/ZoneId';
-import BoatModel from '@/models/BoatModel';
+import ViewpointModel from '@/models/ViewpointModel';
 import StormModel from '@/models/StormModel';
 import ZoneModel from '@/models/ZoneModel';
 import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
@@ -192,9 +192,9 @@ export default class MistVeilsThreeActor extends ThreeActorBase {
         const radius = MathUtils.randFloat(minRadius, maxRadius);
         this._positions.setXYZ(
             index,
-            BoatModel.x + forwardX * ahead + Math.cos(angle) * radius,
+            ViewpointModel.x + forwardX * ahead + Math.cos(angle) * radius,
             MathUtils.randFloat(minHeight, maxHeight),
-            BoatModel.z + forwardZ * ahead + Math.sin(angle) * radius
+            ViewpointModel.z + forwardZ * ahead + Math.sin(angle) * radius
         );
         this._scales.setX(index, MathUtils.randFloat(minSize, maxSize));
         this._scales.needsUpdate = true;
@@ -204,13 +204,13 @@ export default class MistVeilsThreeActor extends ThreeActorBase {
         super.update(dt);
         const { recycleDistance, behind, drift, fogZoneOpacity } = this._params;
         this._zoneOpacity.value = MathUtils.lerp(1, fogZoneOpacity, ZoneModel.getBoatWeight(ZoneId.FOG));
-        const forwardX = Math.sin(BoatModel.heading);
-        const forwardZ = Math.cos(BoatModel.heading);
+        const forwardX = Math.sin(ViewpointModel.heading);
+        const forwardZ = Math.cos(ViewpointModel.heading);
         const windX = Math.sin(StormModel.windAngle);
         const windZ = Math.cos(StormModel.windAngle);
         for (let index = 0; index < MistVeilsThreeActor._COUNT; index++) {
-            const deltaX = this._positions.getX(index) - BoatModel.x;
-            const deltaZ = this._positions.getZ(index) - BoatModel.z;
+            const deltaX = this._positions.getX(index) - ViewpointModel.x;
+            const deltaZ = this._positions.getZ(index) - ViewpointModel.z;
             const isFar = deltaX * deltaX + deltaZ * deltaZ > recycleDistance * recycleDistance;
             const isBehind = deltaX * forwardX + deltaZ * forwardZ < -behind;
             if (isFar || isBehind) this._placeAhead(index, forwardX, forwardZ);
