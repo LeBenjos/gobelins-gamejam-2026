@@ -18,6 +18,7 @@ import IconRegistry from '@/registries/IconRegistry';
 import MusicRegistry from '@/registries/MusicRegistry';
 import SoundRegistry from '@/registries/SoundRegistry';
 import ZoneRegistry from '@/registries/ZoneRegistry';
+import VideoRegistry from '@/registries/VideoRegistry';
 import ThreeRaycasterManager from '@/managers/threes/ThreeRaycasterManager';
 import TickerManager from '@/managers/TickerManager';
 import { AssetUtils } from '@benjos/cookware';
@@ -50,6 +51,7 @@ class InitCommand {
         ZoneRegistry.init();
         DebugSectionRegistry.init();
         IconRegistry.init();
+        VideoRegistry.init();
     }
 
     private _initModels(): void {

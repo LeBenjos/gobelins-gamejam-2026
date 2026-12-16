@@ -1,0 +1,12 @@
+body {
+    > #app,
+    > #root {
+        .video {
+            display: block;
+            object-fit: contain;
+            mix-blend-mode: screen;
+            pointer-events: none;
+            user-select: none;
+        }
+    }
+}
