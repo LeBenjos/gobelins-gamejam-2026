@@ -7,6 +7,7 @@ import StormModel from '@/models/StormModel';
 import type HornThreeShader from '@/shaders/threes/HornThreeShader';
 import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
 import type LanternThreeShader from '@/shaders/threes/LanternThreeShader';
+import RainRipplesThreeShader from '@/shaders/threes/RainRipplesThreeShader';
 import type Waves from '@/tools/Waves';
 import NoiseTextureUtils from '@/utils/NoiseTextureUtils';
 import OceanSpectrumUtils, { type OceanBand } from '@/utils/OceanSpectrumUtils';
@@ -31,6 +32,7 @@ export default class WaterThreeActor extends ThreeActorBase {
     private readonly _geometry: PlaneGeometry;
     private readonly _texture: CanvasTexture;
     private readonly _bands: OceanBand[];
+    private readonly _rainRipples: RainRipplesThreeShader;
     private _windSeed = Number.NaN;
     private readonly _material: WaterThreeMaterial;
     private readonly _mesh: Mesh;
@@ -44,6 +46,7 @@ export default class WaterThreeActor extends ThreeActorBase {
         this._geometry = this._generateGeometry();
         this._texture = this._generateTexture();
         this._bands = this._generateBands();
+        this._rainRipples = this._generateRainRipples();
         this._material = this._generateMaterial();
         this._mesh = this._generateMesh();
     }
@@ -71,6 +74,10 @@ export default class WaterThreeActor extends ThreeActorBase {
         return OceanSpectrumUtils.CreateBands(WaterThreeActor._SPECTRUM_TEXTURE_SIZE);
     }
 
+    private _generateRainRipples(): RainRipplesThreeShader {
+        return new RainRipplesThreeShader(this._waves.timeNode);
+    }
+
     private _generateMaterial(): WaterThreeMaterial {
         return new WaterThreeMaterial(
             this._waves,
@@ -79,6 +86,7 @@ export default class WaterThreeActor extends ThreeActorBase {
             this._lantern,
             this._lampBeam,
             this._horn,
+            this._rainRipples,
             WaterThreeActor._SIZE
         );
     }
@@ -103,6 +111,7 @@ export default class WaterThreeActor extends ThreeActorBase {
         super.update(dt);
         this._updateWind();
         this._waves.update(TickerManager.elapsedTime, StormModel.swell);
+        this._rainRipples.update();
         const cellSize = WaterThreeActor._CELL_SIZE;
         const centerX = BoatModel.x + Math.sin(BoatModel.heading) * WaterThreeActor._FORWARD_OFFSET;
         const centerZ = BoatModel.z + Math.cos(BoatModel.heading) * WaterThreeActor._FORWARD_OFFSET;
@@ -173,6 +182,7 @@ export default class WaterThreeActor extends ThreeActorBase {
             step: 0.01,
         });
         waterFolder.addBinding(this._material, 'wireframe');
+        this._rainRipples.setupDebug(waterFolder);
         this._waves.setupDebug(waterFolder);
     }
 }
