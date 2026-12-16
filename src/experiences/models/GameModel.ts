@@ -111,7 +111,7 @@ class GameModel {
     }
 
     public get isLighthouseLit(): boolean {
-        return GameModel._LIGHTHOUSE_LIT_STATES.includes(this._state);
+        return GameModel._LIGHTHOUSE_LIT_STATES.includes(this._state) && !LighthouseModel.isGlitching;
     }
 
     public get stateTime(): number {
