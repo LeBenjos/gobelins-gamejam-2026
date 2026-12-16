@@ -2,6 +2,7 @@ import BoatFloatThreeBehavior from '@/behaviors/threes/BoatFloatThreeBehavior';
 import BoatMotionThreeBehavior from '@/behaviors/threes/BoatMotionThreeBehavior';
 import HullBlinkThreeBehavior from '@/behaviors/threes/HullBlinkThreeBehavior';
 import HullDamageThreeBehavior from '@/behaviors/threes/HullDamageThreeBehavior';
+import HullDebrisThreeBehavior from '@/behaviors/threes/HullDebrisThreeBehavior';
 import LampAimThreeBehavior from '@/behaviors/threes/LampAimThreeBehavior';
 import LampPowerThreeBehavior from '@/behaviors/threes/LampPowerThreeBehavior';
 import { AssetId } from '@/constants/AssetId';
@@ -21,6 +22,7 @@ import {
     Mesh,
     MeshBasicMaterial,
     MeshStandardMaterial,
+    Object3D,
     SpotLight,
     Vector3,
     type MeshBasicMaterialParameters,
@@ -94,6 +96,7 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
     private readonly _floatBehavior: BoatFloatThreeBehavior;
     private readonly _hullBlinkBehavior: HullBlinkThreeBehavior;
     private readonly _hullDamageBehavior: HullDamageThreeBehavior;
+    private readonly _hullDebrisBehavior: HullDebrisThreeBehavior;
     private readonly _lampAimBehavior: LampAimThreeBehavior;
     private readonly _lampPowerBehavior: LampPowerThreeBehavior;
 
@@ -121,6 +124,7 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
         this._floatBehavior = this._generateFloatBehavior();
         this._hullBlinkBehavior = this._generateHullBlinkBehavior();
         this._hullDamageBehavior = this._generateHullDamageBehavior();
+        this._hullDebrisBehavior = this._generateHullDebrisBehavior();
         this._lampAimBehavior = this._generateLampAimBehavior();
         this._lampPowerBehavior = this._generateLampPowerBehavior();
     }
@@ -249,6 +253,26 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
         return this._addBehavior(
             new HullDamageThreeBehavior(this._hull, [this._hull.geometry, damaged.geometry, broken.geometry])
         );
+    }
+
+    private _generateHullDebrisBehavior(): HullDebrisThreeBehavior {
+        const levels = [Object3DId.BOAT_DAMAGED_DEBRIS, Object3DId.BOAT_BROKEN_DEBRIS].map((id) =>
+            this._generateDebris(id)
+        );
+        return this._addBehavior(new HullDebrisThreeBehavior(this._floatGroup, levels));
+    }
+
+    private _generateDebris(id: Object3DId): Mesh[] {
+        const group = this._getObjectByName<Object3D>(id, Object3D);
+        const pieces = group.children.filter((child): child is Mesh => child instanceof Mesh);
+        if (pieces.length === 0) throw new Error(`[BoatThreeActor]: no debris in '${id}'`);
+        for (const piece of pieces) {
+            piece.material = this._material;
+            piece.receiveShadow = true;
+            this._floatGroup.add(piece);
+        }
+        group.removeFromParent();
+        return pieces;
     }
 
     private _generateLampAimBehavior(): LampAimThreeBehavior {

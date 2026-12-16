@@ -3,6 +3,8 @@ export const Object3DId = {
     BOAT: 'Bateau',
     BOAT_DAMAGED: 'BateauAbime',
     BOAT_BROKEN: 'BateauCasse',
+    BOAT_DAMAGED_DEBRIS: 'EclatsAbime',
+    BOAT_BROKEN_DEBRIS: 'EclatsCasse',
     BOAT_LAMP: 'Lampe',
     BOAT_LAMP_GLASS: 'Verre',
     BOAT_WATER_MASK: 'WaterMask',

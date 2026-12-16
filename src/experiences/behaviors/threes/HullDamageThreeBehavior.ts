@@ -21,13 +21,12 @@ export default class HullDamageThreeBehavior extends ThreeBehaviorBase<Mesh> {
     }
 
     private _showDamage(level: number): void {
-        const geometry = this._geometries[Math.min(level, this._geometries.length - 1)];
+        const geometry = this._geometries[level];
         if (!geometry) throw new Error('[HullDamageThreeBehavior]: no geometry to show');
         this._target.geometry = geometry;
     }
 
     public override update(): void {
-        const lostPoints = HullModel.maxPoints - HullModel.points;
-        this._showDamage(Math.floor((lostPoints * this._geometries.length) / HullModel.maxPoints));
+        this._showDamage(HullModel.getDamageLevel(this._geometries.length));
     }
 }

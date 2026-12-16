@@ -120,6 +120,18 @@ def copy_boat(name, asset_from_world):
     return boat
 
 
+def copy_debris(name, asset_from_world):
+    group = bpy.data.objects.new(name, None)
+    pieces = [copy_baked(piece.name, asset_from_world) for piece in get_object(name).children]
+    for piece in pieces:
+        coordinates = get_coordinates(piece.data)
+        center = Vector((coordinates.min(0) + coordinates.max(0)) / 2)
+        piece.data.transform(Matrix.Translation(-center))
+        piece.matrix_world = Matrix.Translation(center)
+        piece.parent = group
+    return [group, *pieces]
+
+
 def get_part_roots(mesh, links=()):
     parents = list(range(len(mesh.vertices)))
 
@@ -354,6 +366,8 @@ export(
         create_water_mask(boats[0]),
         copy_pivot('Lampe', boat_frame, 'Spot.002'),
         copy_pivot('Verre', boat_frame, 'Spot.002'),
+        *copy_debris('EclatsAbime', boat_frame),
+        *copy_debris('EclatsCasse', boat_frame),
     ],
 )
 

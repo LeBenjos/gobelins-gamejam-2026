@@ -1,0 +1,185 @@
+import ThreeBehaviorBase from '@/behaviors/threes/bases/ThreeBehaviorBase';
+import BoatModel from '@/models/BoatModel';
+import HullModel from '@/models/HullModel';
+import { MathUtils, Matrix4, Quaternion, Vector3, type Mesh, type Object3D } from 'three';
+import type { FolderApi } from 'tweakpane';
+
+interface HullDebrisParams {
+    outwardSpeed: number;
+    upwardSpeed: number;
+    boatVelocityShare: number;
+    speedSpread: number;
+    spinSpeed: number;
+    gravity: number;
+    waterDrag: number;
+    lifetime: number;
+}
+
+interface Debris {
+    mesh: Mesh;
+    restPosition: Vector3;
+    restQuaternion: Quaternion;
+    position: Vector3;
+    quaternion: Quaternion;
+    velocity: Vector3;
+    spinAxis: Vector3;
+    spinSpeed: number;
+    age: number;
+}
+
+export default class HullDebrisThreeBehavior extends ThreeBehaviorBase {
+    private static readonly _DEFAULT_PARAMS: HullDebrisParams = {
+        outwardSpeed: 1.5,
+        upwardSpeed: 2.5,
+        boatVelocityShare: 1,
+        speedSpread: 0.4,
+        spinSpeed: 8,
+        gravity: 9.8,
+        waterDrag: 4,
+        lifetime: 3,
+    };
+    private static readonly _UP: Vector3 = new Vector3(0, 1, 0);
+
+    private readonly _levels: readonly (readonly Debris[])[];
+    private readonly _debris: readonly Debris[];
+    private readonly _params: HullDebrisParams = { ...HullDebrisThreeBehavior._DEFAULT_PARAMS };
+    private readonly _targetPosition = new Vector3();
+    private readonly _targetQuaternion = new Quaternion();
+    private readonly _targetScale = new Vector3();
+    private readonly _localFromWorld = new Matrix4();
+    private readonly _localFromWorldQuaternion = new Quaternion();
+    private readonly _spin = new Quaternion();
+    private readonly _outward = new Vector3();
+    private _level = 0;
+    private _flyingCount = 0;
+
+    constructor(target: Object3D, levels: readonly (readonly Mesh[])[]) {
+        super(target);
+        this._levels = levels.map((meshes) => meshes.map((mesh) => HullDebrisThreeBehavior._CreateDebris(mesh)));
+        this._debris = this._levels.flat();
+    }
+
+    private static _CreateDebris(mesh: Mesh): Debris {
+        return {
+            mesh,
+            restPosition: mesh.position.clone(),
+            restQuaternion: mesh.quaternion.clone(),
+            position: new Vector3(),
+            quaternion: new Quaternion(),
+            velocity: new Vector3(),
+            spinAxis: new Vector3(),
+            spinSpeed: 0,
+            age: 0,
+        };
+    }
+
+    public override init(): void {
+        this.reset();
+        super.init();
+    }
+
+    public override reset(): void {
+        super.reset();
+        this._level = this._getLevel();
+        this._hideAll();
+    }
+
+    private _getLevel(): number {
+        return HullModel.getDamageLevel(this._levels.length + 1);
+    }
+
+    private _hideAll(): void {
+        for (const debris of this._debris) {
+            debris.mesh.visible = false;
+            debris.mesh.position.copy(debris.restPosition);
+            debris.mesh.quaternion.copy(debris.restQuaternion);
+        }
+        this._flyingCount = 0;
+    }
+
+    private _updateLevel(): void {
+        const level = this._getLevel();
+        if (level < this._level) {
+            this._level = level;
+            this._hideAll();
+        }
+        while (this._level < level) {
+            const levelDebris = this._levels[this._level];
+            if (!levelDebris) throw new Error('[HullDebrisThreeBehavior]: no debris for this damage level');
+            this._launch(levelDebris);
+            this._level++;
+        }
+    }
+
+    private _readTarget(): void {
+        this._target.updateWorldMatrix(true, false);
+        this._target.matrixWorld.decompose(this._targetPosition, this._targetQuaternion, this._targetScale);
+        this._localFromWorld.copy(this._target.matrixWorld).invert();
+        this._localFromWorldQuaternion.copy(this._targetQuaternion).invert();
+    }
+
+    private _launch(levelDebris: readonly Debris[]): void {
+        this._readTarget();
+        for (const debris of levelDebris) {
+            debris.position.copy(debris.restPosition).applyMatrix4(this._target.matrixWorld);
+            debris.quaternion.multiplyQuaternions(this._targetQuaternion, debris.restQuaternion);
+            this._outward.set(debris.restPosition.x, 0, debris.restPosition.z).normalize();
+            debris.velocity
+                .copy(this._outward)
+                .multiplyScalar(this._params.outwardSpeed * this._getSpread())
+                .addScaledVector(HullDebrisThreeBehavior._UP, this._params.upwardSpeed * this._getSpread())
+                .applyQuaternion(this._targetQuaternion);
+            debris.velocity.x += BoatModel.velocityX * this._params.boatVelocityShare;
+            debris.velocity.z += BoatModel.velocityZ * this._params.boatVelocityShare;
+            debris.spinAxis.randomDirection();
+            debris.spinSpeed = this._params.spinSpeed * this._getSpread();
+            debris.age = 0;
+            if (!debris.mesh.visible) this._flyingCount++;
+            debris.mesh.visible = true;
+        }
+    }
+
+    private _getSpread(): number {
+        return MathUtils.randFloat(1 - this._params.speedSpread, 1 + this._params.speedSpread);
+    }
+
+    private _move(debris: Debris, dt: number): void {
+        debris.age += dt;
+        if (debris.age > this._params.lifetime) {
+            debris.mesh.visible = false;
+            this._flyingCount--;
+            return;
+        }
+        debris.velocity.y -= this._params.gravity * dt;
+        if (debris.position.y < 0) {
+            const drag = Math.exp(-this._params.waterDrag * dt);
+            debris.velocity.multiplyScalar(drag);
+            debris.spinSpeed *= drag;
+        }
+        debris.position.addScaledVector(debris.velocity, dt);
+        this._spin.setFromAxisAngle(debris.spinAxis, debris.spinSpeed * dt);
+        debris.quaternion.premultiply(this._spin);
+        debris.mesh.position.copy(debris.position).applyMatrix4(this._localFromWorld);
+        debris.mesh.quaternion.multiplyQuaternions(this._localFromWorldQuaternion, debris.quaternion);
+    }
+
+    public override update(dt: number): void {
+        this._updateLevel();
+        if (this._flyingCount === 0) return;
+        this._readTarget();
+        for (const debris of this._debris) if (debris.mesh.visible) this._move(debris, dt);
+    }
+
+    public override setupDebug(folder: FolderApi): void {
+        const hullDebrisFolder = folder.addFolder({ title: 'Hull Debris Behavior', expanded: false });
+        hullDebrisFolder.addBinding(this, 'isEnabled');
+        hullDebrisFolder.addBinding(this._params, 'outwardSpeed', { min: 0, max: 6, step: 0.1 });
+        hullDebrisFolder.addBinding(this._params, 'upwardSpeed', { min: 0, max: 8, step: 0.1 });
+        hullDebrisFolder.addBinding(this._params, 'boatVelocityShare', { min: 0, max: 1, step: 0.05 });
+        hullDebrisFolder.addBinding(this._params, 'speedSpread', { min: 0, max: 1, step: 0.05 });
+        hullDebrisFolder.addBinding(this._params, 'spinSpeed', { min: 0, max: 30, step: 0.5 });
+        hullDebrisFolder.addBinding(this._params, 'gravity', { min: 0, max: 30, step: 0.1 });
+        hullDebrisFolder.addBinding(this._params, 'waterDrag', { min: 0, max: 20, step: 0.5 });
+        hullDebrisFolder.addBinding(this._params, 'lifetime', { min: 0.5, max: 8, step: 0.1 });
+    }
+}

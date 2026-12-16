@@ -44,6 +44,11 @@ class HullModel {
         this.onBreak.execute();
     }
 
+    public getDamageLevel(levelCount: number): number {
+        const lostPoints = this.maxPoints - this._points;
+        return Math.min(Math.floor((lostPoints * levelCount) / this.maxPoints), levelCount - 1);
+    }
+
     public update(dt: number): void {
         this._invincibilityTime = Math.max(0, this._invincibilityTime - dt);
     }

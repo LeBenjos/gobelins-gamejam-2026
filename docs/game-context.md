@@ -31,7 +31,7 @@ The boat always moves forward at a gentle speed; there is no auto-scroll, the bo
 - **Calibration:** each run starts with a forced calibration. After the menu, the game waits for the scout to trigger the recalibration by hand (controller button, gamepad right-stick click, keyboard T); the boat sets off once it is done. A calibration triggered in the menu does not count. With the real controller, a calibration during which it turns more than about 10° fails, and the game asks for it again.
 - **Horn (pilot, button A):** a sonar wave that outlines the rocks (and later the monsters) within 160 m for about 4 s, through the fog and the dark. Long cooldown (30 s), shown on the HUD.
 - **Light cut (pilot, button X):** empties the battery at once, to cross the kraken's waters in the dark; cranking brings the light back.
-- **Hull:** collisions and monster attacks wear the hull down. The boat model has 3 versions, more and more damaged.
+- **Hull:** collisions and monster attacks wear the hull down. The boat model has 3 versions, more and more damaged; at each change, the pieces it loses break off, fly and sink.
 - **Storm:** it grows toward the lighthouse: bigger swell, gusts that drift the boat sideways, waves that turn its heading, a wilder lamp. The wind circles the lighthouse, like the typhoon to come. In the safe circle around the lighthouse (the rock-free 50 m) it dies down to the calm of the start.
 - **Storm timer:** time limit before the storm catches the boat and it sinks.
 - **Bonuses (secondary):** pick-ups that repair the boat or the lamp.
@@ -74,6 +74,6 @@ The sea is neutral (few rocks), scattered with round zone patches of various siz
 ## Where things stand
 
 - The jam prototype (separate repo, `gamejam-prototype`) validated the duo; this repo is the real game, rebuilt in the boilerplate's architecture.
-- Built: sailing, rocks as reefs, the hull, the lamp (charge, overload and recalibration, flashlight look), the storm, the zone layout with the neutral, rocks and fog zones, the horn and the light cut, the HUD, the menu, the look (fog, mist, lighthouse, post-processing). In `#debug`, `forcedZone` (Zone Model) turns the whole sea into one zone for testing.
-- To do: the typhoon, ghost and kraken monsters, the storm timer, the final repair, lightning, bonuses, the damaged boat models, tutorial, intro and outro, sound and music.
+- Built: sailing, rocks as reefs, the hull and its damaged boat models, the lamp (charge, overload and recalibration, flashlight look), the storm, the zone layout with the neutral, rocks and fog zones, the horn and the light cut, the HUD, the menu, the look (fog, mist, lighthouse, post-processing). In `#debug`, `forcedZone` (Zone Model) turns the whole sea into one zone for testing.
+- To do: the typhoon, ghost and kraken monsters, the storm timer, the final repair, lightning, bonuses, tutorial, intro and outro, sound and music.
 - Roadmap: GitHub project [specs-gamejam-gobelins-2026](https://github.com/users/ZeToMane/projects/3). Epics are issues labelled `epic` (E0 foundations → E7 climax); open team questions are issues labelled `decision`.

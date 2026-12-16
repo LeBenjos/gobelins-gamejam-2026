@@ -206,6 +206,14 @@ class BoatModel {
         return this._speed;
     }
 
+    public get velocityX(): number {
+        return this._velocityX;
+    }
+
+    public get velocityZ(): number {
+        return this._velocityZ;
+    }
+
     public get angularVelocity(): number {
         return this._angularVelocity;
     }
