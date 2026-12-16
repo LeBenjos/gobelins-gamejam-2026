@@ -1,6 +1,7 @@
 import math
 import os
 
+import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
@@ -13,6 +14,12 @@ FOOTPRINT_RESOLUTION = 256
 WATER_MASK_NAME = 'WaterMask'
 HULL_LENGTH_SHARE = 0.9
 RIM_RADIUS = 0.04
+MAX_ROCK_TRIANGLES = 128
+ROCK_TRIANGLES = 48
+ROCK_VOXELS = 10
+ROCK_DEBRIS_SHARE = 0.35
+ROCK_BASE_SINK = 3
+WELD_DISTANCE = 1e-4
 
 
 def get_object(name):
@@ -103,7 +110,7 @@ def copy_pivot(name, asset_from_world, spot_name):
     return copy
 
 
-def get_loose_parts(mesh):
+def get_part_roots(mesh):
     parents = list(range(len(mesh.vertices)))
 
     def find(index):
@@ -114,8 +121,16 @@ def get_loose_parts(mesh):
 
     for edge in mesh.edges:
         parents[find(edge.vertices[0])] = find(edge.vertices[1])
-    coordinates = np.array([vertex.co[:] for vertex in mesh.vertices])
-    roots = np.array([find(index) for index in range(len(parents))])
+    return np.array([find(index) for index in range(len(parents))])
+
+
+def get_coordinates(mesh):
+    return np.array([vertex.co[:] for vertex in mesh.vertices])
+
+
+def get_loose_parts(mesh):
+    coordinates = get_coordinates(mesh)
+    roots = get_part_roots(mesh)
     return [coordinates[roots == root] for root in np.unique(roots)]
 
 
@@ -174,9 +189,96 @@ def get_footprint(mesh):
     return grid_x[covered].mean(), grid_y[covered].mean(), radius
 
 
+def get_triangle_count(mesh):
+    return sum(len(polygon.vertices) - 2 for polygon in mesh.polygons)
+
+
+def weld(mesh):
+    welded = bmesh.new()
+    welded.from_mesh(mesh)
+    bmesh.ops.remove_doubles(welded, verts=welded.verts, dist=WELD_DISTANCE)
+    welded.to_mesh(mesh)
+    welded.free()
+
+
+def delete_vertices(mesh, indices):
+    trimmed = bmesh.new()
+    trimmed.from_mesh(mesh)
+    trimmed.verts.ensure_lookup_table()
+    bmesh.ops.delete(trimmed, geom=[trimmed.verts[index] for index in indices], context='VERTS')
+    trimmed.to_mesh(mesh)
+    trimmed.free()
+
+
+def remove_debris(mesh):
+    weld(mesh)
+    coordinates = get_coordinates(mesh)
+    roots = get_part_roots(mesh)
+    heights = coordinates[:, 2]
+    lowest_top = heights.min() + ROCK_DEBRIS_SHARE * np.ptp(heights)
+    debris = [root for root in np.unique(roots) if heights[roots == root].max() < lowest_top]
+    delete_vertices(mesh, np.flatnonzero(np.isin(roots, debris)))
+
+
+def keep_largest_part(mesh):
+    roots = get_part_roots(mesh)
+    parts, sizes = np.unique(roots, return_counts=True)
+    delete_vertices(mesh, np.flatnonzero(roots != parts[sizes.argmax()]))
+
+
+def sink_base(mesh, bottom, voxel_size):
+    for vertex in mesh.vertices:
+        if vertex.co.z < bottom + voxel_size / 2:
+            vertex.co.z -= ROCK_BASE_SINK * voxel_size
+
+
+def cut_base(mesh, bottom):
+    cut = bmesh.new()
+    cut.from_mesh(mesh)
+    geometry = cut.verts[:] + cut.edges[:] + cut.faces[:]
+    bmesh.ops.bisect_plane(cut, geom=geometry, plane_co=(0, 0, bottom), plane_no=UP, clear_inner=True)
+    bmesh.ops.holes_fill(cut, edges=[edge for edge in cut.edges if edge.is_boundary])
+    cut.to_mesh(mesh)
+    cut.free()
+
+
+def apply_modifier(blender_object, modifier):
+    scene_objects = bpy.context.scene.collection.objects
+    scene_objects.link(blender_object)
+    evaluated = blender_object.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    mesh = bpy.data.meshes.new_from_object(evaluated)
+    scene_objects.unlink(blender_object)
+    blender_object.modifiers.remove(modifier)
+    previous = blender_object.data
+    blender_object.data = mesh
+    bpy.data.meshes.remove(previous)
+
+
+def simplify_rock(rock):
+    ground = get_coordinates(rock.data)[:, 2].min()
+    remove_debris(rock.data)
+    heights = get_coordinates(rock.data)[:, 2]
+    bottom = heights.min()
+    voxel_size = np.ptp(heights) / ROCK_VOXELS
+    sink_base(rock.data, bottom, voxel_size)
+    remesh = rock.modifiers.new('Remesh', 'REMESH')
+    remesh.mode = 'VOXEL'
+    remesh.voxel_size = voxel_size
+    apply_modifier(rock, remesh)
+    keep_largest_part(rock.data)
+    cut_base(rock.data, bottom)
+    decimate = rock.modifiers.new('Decimate', 'DECIMATE')
+    decimate.ratio = ROCK_TRIANGLES / get_triangle_count(rock.data)
+    apply_modifier(rock, decimate)
+    rock.data.shade_flat()
+    rock.data.transform(Matrix.Translation((0, 0, ground - bottom)))
+
+
 def copy_rock(name):
     source = get_object(name)
     copy = copy_baked(name, Matrix.Translation(-source.matrix_world.translation))
+    if get_triangle_count(copy.data) > MAX_ROCK_TRIANGLES:
+        simplify_rock(copy)
     x, y, radius = get_footprint(copy.data)
     copy['footprintX'] = x
     copy['footprintZ'] = -y
