@@ -14,6 +14,7 @@ FOOTPRINT_RESOLUTION = 256
 WATER_MASK_NAME = 'WaterMask'
 HULL_LENGTH_SHARE = 0.9
 RIM_RADIUS = 0.04
+BOAT_MIN_PART_AREA = 0.1
 MAX_ROCK_TRIANGLES = 128
 ROCK_TRIANGLES = 48
 ROCK_VOXELS = 10
@@ -110,7 +111,13 @@ def copy_pivot(name, asset_from_world, spot_name):
     return copy
 
 
-def get_part_roots(mesh):
+def copy_boat(name, asset_from_world):
+    boat = copy_baked(name, asset_from_world)
+    remove_small_parts(boat.data)
+    return boat
+
+
+def get_part_roots(mesh, links=()):
     parents = list(range(len(mesh.vertices)))
 
     def find(index):
@@ -121,11 +128,24 @@ def get_part_roots(mesh):
 
     for edge in mesh.edges:
         parents[find(edge.vertices[0])] = find(edge.vertices[1])
+    for first, second in links:
+        parents[find(first)] = find(second)
     return np.array([find(index) for index in range(len(parents))])
 
 
 def get_coordinates(mesh):
     return np.array([vertex.co[:] for vertex in mesh.vertices])
+
+
+def get_coincident_links(mesh):
+    keys = np.round(get_coordinates(mesh) / WELD_DISTANCE).astype(np.int64)
+    _, groups = np.unique(keys, axis=0, return_inverse=True)
+    firsts = {}
+    return [(index, firsts.setdefault(group, index)) for index, group in enumerate(groups.ravel().tolist())]
+
+
+def get_welded_part_roots(mesh):
+    return get_part_roots(mesh, get_coincident_links(mesh))
 
 
 def get_loose_parts(mesh):
@@ -193,14 +213,6 @@ def get_triangle_count(mesh):
     return sum(len(polygon.vertices) - 2 for polygon in mesh.polygons)
 
 
-def weld(mesh):
-    welded = bmesh.new()
-    welded.from_mesh(mesh)
-    bmesh.ops.remove_doubles(welded, verts=welded.verts, dist=WELD_DISTANCE)
-    welded.to_mesh(mesh)
-    welded.free()
-
-
 def delete_vertices(mesh, indices):
     trimmed = bmesh.new()
     trimmed.from_mesh(mesh)
@@ -210,10 +222,17 @@ def delete_vertices(mesh, indices):
     trimmed.free()
 
 
+def remove_small_parts(mesh):
+    roots = get_welded_part_roots(mesh)
+    polygon_roots = [roots[polygon.vertices[0]] for polygon in mesh.polygons]
+    polygon_areas = [polygon.area for polygon in mesh.polygons]
+    areas = np.bincount(polygon_roots, weights=polygon_areas, minlength=len(roots))
+    delete_vertices(mesh, np.flatnonzero(areas[roots] < BOAT_MIN_PART_AREA))
+
+
 def remove_debris(mesh):
-    weld(mesh)
     coordinates = get_coordinates(mesh)
-    roots = get_part_roots(mesh)
+    roots = get_welded_part_roots(mesh)
     heights = coordinates[:, 2]
     lowest_top = heights.min() + ROCK_DEBRIS_SHARE * np.ptp(heights)
     debris = [root for root in np.unique(roots) if heights[roots == root].max() < lowest_top]
@@ -321,7 +340,7 @@ def export(file_name, copies, extras=False):
 
 
 boat_frame = get_boat_frame()
-boat = copy_baked('Bateau', boat_frame)
+boat = copy_boat('Bateau', boat_frame)
 export('boat.glb', [boat, create_water_mask(boat), copy_pivot('Lampe', boat_frame, 'Spot.002')])
 
 island_frame = get_island_frame()
