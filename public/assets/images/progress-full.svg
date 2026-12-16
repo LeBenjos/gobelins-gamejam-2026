@@ -1,0 +1,23 @@
+<svg width="1072" height="130" viewBox="0 0 1072 130" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g filter="url(#filter0_dgf_484_1482)">
+<rect x="38.4248" y="28.4453" width="995" height="53" rx="6.5" stroke="#ECEAE4" stroke-width="7" shape-rendering="crispEdges"/>
+</g>
+<defs>
+<filter id="filter0_dgf_484_1482" x="0" y="-0.000976562" width="1071.85" height="129.85" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dy="9.97852"/>
+<feGaussianBlur stdDeviation="17.4624"/>
+<feComposite in2="hardAlpha" operator="out"/>
+<feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.47 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_484_1482"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_484_1482" result="shape"/>
+<feTurbulence type="fractalNoise" baseFrequency="0.014556040987372398 0.014556040987372398" numOctaves="3" seed="7119" />
+<feDisplacementMap in="shape" scale="9.8000001907348633" xChannelSelector="R" yChannelSelector="G" result="displacedImage" width="100%" height="100%" />
+<feMerge result="effect2_texture_484_1482">
+<feMergeNode in="displacedImage"/>
+</feMerge>
+<feGaussianBlur stdDeviation="1.87097" result="effect3_foregroundBlur_484_1482"/>
+</filter>
+</defs>
+</svg>
