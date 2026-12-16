@@ -1,12 +1,15 @@
+import { AssetId } from '@/constants/AssetId';
 import { GameState } from '@/constants/GameState';
 import { ViewId, type HTMLViewId } from '@/constants/ViewId';
 import HTMLEngine from '@/engines/htmls/HTMLEngine';
 import DebugManager from '@/managers/DebugManager';
 import GameManager from '@/managers/GameManager';
+import ThreeAssetManager from '@/managers/threes/ThreeAssetManager';
 import GameModel from '@/models/GameModel';
 import Waves from '@/tools/Waves';
 import type ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import ThreeViewBase from '@/views/threes/bases/ThreeViewBase';
+import { AssetUtils } from '@benjos/cookware';
 import type { Scene } from 'three';
 import AtmosphereThreeActor from './actors/AtmosphereThreeActor';
 import BoatThreeActor from './actors/BoatThreeActor';
@@ -35,6 +38,12 @@ export default class GameThreeView extends ThreeViewBase {
 
     constructor(scene: Scene) {
         super(ViewId.THREE_GAME, scene);
+    }
+
+    public override declareAssets(): void {
+        ThreeAssetManager.addGltf(AssetId.THREE_GLTF_BOAT, AssetUtils.GetPath('gltfs/boat.glb'));
+        ThreeAssetManager.addGltf(AssetId.THREE_GLTF_LIGHTHOUSE, AssetUtils.GetPath('gltfs/lighthouse.glb'));
+        ThreeAssetManager.addGltf(AssetId.THREE_GLTF_ROCKS, AssetUtils.GetPath('gltfs/rocks.glb'));
     }
 
     public override init(): void {

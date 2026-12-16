@@ -237,6 +237,8 @@ public override init(): void {
 
 Compressed glTF works out of the box: Draco and meshopt are plugged in.
 
+The game's 3D files come from `assets_source/assets.blend`. After changing it, export them again with `blender -b assets_source/assets.blend --python assets_source/export_gltfs.py`: it writes `boat.glb`, `lighthouse.glb` and `rocks.glb` to `public/assets/gltfs/`, Draco-compressed, without materials (the actors give their own), UVs or animations. Each object comes out in its asset's frame: the boat centred on its hull with its bow toward +Z and the sea at y = 0, the lamp and the projector at their pivot, facing +Z where their spot points, the lighthouse centred on its island, each rock at its own origin with its footprint seen from above (`footprintX`, `footprintZ`, `footprintRadius`: centre and equal-area radius) in its extras. `RocksThreeActor` fits that footprint onto the rock's hitbox circle, so a rock is solid where it shows: only loose pebbles and corners stick out.
+
 #### Textures
 
 What describes the image (`colorSpace`, `wrapping`) is given when declaring it:
@@ -267,7 +269,7 @@ No special class: an actor like the others.
 - **Different geometries, same material, one draw call**: `BatchedMesh`. It copies the geometries, so the sources can be disposed once added.
 - **Static objects**: merge the geometries.
 
-After `setMatrixAt`, set `instanceMatrix.needsUpdate = true` and call `computeBoundingSphere()`; otherwise frustum culling and raycasting keep the old positions. Use `setUsage(DynamicDrawUsage)` if instances move every frame. Raycasts return an `instanceId`. Geometries and materials taken from a glTF belong to the cache and are not disposed by the actor.
+After `setMatrixAt`, set `instanceMatrix.needsUpdate = true` and call `computeBoundingSphere()`; otherwise frustum culling and raycasting keep the old positions. Use `setUsage(DynamicDrawUsage)` if instances move every frame. Raycasts return an `instanceId`. Geometries and materials taken from a glTF belong to the cache and are not disposed by the actor. A `BatchedMesh` is freed with `mesh.geometry.dispose()`, never `mesh.dispose()`: leaving a world disposes its actors, which come back when it is shown again, and `dispose()` leaves a `BatchedMesh` unusable.
 
 #### Click a 3D object
 

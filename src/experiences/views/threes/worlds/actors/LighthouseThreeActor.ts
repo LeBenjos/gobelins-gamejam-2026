@@ -1,14 +1,15 @@
 import SpinThreeBehavior from '@/behaviors/threes/SpinThreeBehavior';
+import { AssetId } from '@/constants/AssetId';
+import { Object3DId } from '@/constants/Object3DId';
 import BeamThreeMaterial, { type BeamThreeMaterialParameters } from '@/materials/threes/beams/BeamThreeMaterial';
 import BoatModel from '@/models/BoatModel';
 import LighthouseModel from '@/models/LighthouseModel';
 import type NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
-import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
+import ThreeGltfActorBase from '@/views/threes/bases/actors/ThreeGltfActorBase';
 import {
     AdditiveBlending,
     CanvasTexture,
     ConeGeometry,
-    CylinderGeometry,
     Group,
     MathUtils,
     Mesh,
@@ -28,13 +29,8 @@ interface BeamParams {
     tilt: number;
 }
 
-export default class LighthouseThreeActor extends ThreeActorBase {
-    private static readonly _TOWER_RADIUS: number = 4;
-    private static readonly _TOWER_TOP_RATIO: number = 0.7;
-    private static readonly _TOWER_SINK: number = 1;
-    private static readonly _LANTERN_RADIUS: number = 1.8;
-    private static readonly _LANTERN_HEIGHT: number = 2.5;
-    private static readonly _RADIAL_SEGMENTS: number = 24;
+export default class LighthouseThreeActor extends ThreeGltfActorBase {
+    private static readonly _HALO_OFFSET: number = 1.5;
     private static readonly _LIGHT_COLOR: number = 0xff3020;
     private static readonly _HALO_TEXTURE_SIZE: number = 64;
     private static readonly _HALO_GRADIENT_STOPS: readonly [number, string][] = [
@@ -68,14 +64,18 @@ export default class LighthouseThreeActor extends ThreeActorBase {
         color: 0x8a8a8a,
         roughness: 0.9,
     };
+    private static readonly _DEFAULT_ROCK_MATERIAL_OPTIONS: MeshStandardMaterialParameters = {
+        color: 0x5c6068,
+        roughness: 0.85,
+    };
 
     private readonly _noisyFog: NoisyFogThreeShader;
-    private readonly _towerGeometry: CylinderGeometry;
     private readonly _towerMaterial: MeshStandardMaterial;
     private readonly _tower: Mesh;
-    private readonly _lanternGeometry: CylinderGeometry;
-    private readonly _lanternMaterial: MeshBasicMaterial;
-    private readonly _lantern: Mesh;
+    private readonly _rockMaterial: MeshStandardMaterial;
+    private readonly _rock: Mesh;
+    private readonly _projectorMaterial: MeshBasicMaterial;
+    private readonly _projector: Mesh;
     private readonly _haloTexture: CanvasTexture;
     private readonly _haloMaterial: SpriteMaterial;
     private readonly _halo: Sprite;
@@ -87,14 +87,15 @@ export default class LighthouseThreeActor extends ThreeActorBase {
     private readonly _beamSpinBehavior: SpinThreeBehavior;
 
     constructor(noisyFog: NoisyFogThreeShader) {
-        super();
+        super(AssetId.THREE_GLTF_LIGHTHOUSE);
         this._noisyFog = noisyFog;
-        this._towerGeometry = this._generateTowerGeometry();
         this._towerMaterial = this._generateTowerMaterial();
         this._tower = this._generateTower();
-        this._lanternGeometry = this._generateLanternGeometry();
-        this._lanternMaterial = this._generateLanternMaterial();
-        this._lantern = this._generateLantern();
+        this._rockMaterial = this._generateRockMaterial();
+        this._rock = this._generateRock();
+        this._projectorMaterial = this._generateProjectorMaterial();
+        this._projector = this._generateProjector();
+        this._fitToLightHeight();
         this._haloTexture = this._generateHaloTexture();
         this._haloMaterial = this._generateHaloMaterial();
         this._halo = this._generateHalo();
@@ -106,48 +107,34 @@ export default class LighthouseThreeActor extends ThreeActorBase {
         this.position.set(LighthouseModel.x, 0, LighthouseModel.z);
     }
 
-    private _generateTowerGeometry(): CylinderGeometry {
-        const height =
-            LighthouseModel.lightHeight - LighthouseThreeActor._LANTERN_HEIGHT / 2 + LighthouseThreeActor._TOWER_SINK;
-        const geometry = new CylinderGeometry(
-            LighthouseThreeActor._TOWER_RADIUS * LighthouseThreeActor._TOWER_TOP_RATIO,
-            LighthouseThreeActor._TOWER_RADIUS,
-            height,
-            LighthouseThreeActor._RADIAL_SEGMENTS
-        );
-        geometry.translate(0, height / 2 - LighthouseThreeActor._TOWER_SINK, 0);
-        return geometry;
-    }
-
     private _generateTowerMaterial(): MeshStandardMaterial {
         return new MeshStandardMaterial(LighthouseThreeActor._DEFAULT_TOWER_MATERIAL_OPTIONS);
     }
 
     private _generateTower(): Mesh {
-        const tower = new Mesh(this._towerGeometry, this._towerMaterial);
-        this.add(tower);
+        const tower = this._getObjectByName<Mesh>(Object3DId.LIGHTHOUSE_TOWER, Mesh);
+        tower.material = this._towerMaterial;
         return tower;
     }
 
-    private _generateLanternGeometry(): CylinderGeometry {
-        const geometry = new CylinderGeometry(
-            LighthouseThreeActor._LANTERN_RADIUS,
-            LighthouseThreeActor._LANTERN_RADIUS,
-            LighthouseThreeActor._LANTERN_HEIGHT,
-            LighthouseThreeActor._RADIAL_SEGMENTS
-        );
-        geometry.translate(0, LighthouseModel.lightHeight, 0);
-        return geometry;
+    private _generateRockMaterial(): MeshStandardMaterial {
+        return new MeshStandardMaterial(LighthouseThreeActor._DEFAULT_ROCK_MATERIAL_OPTIONS);
     }
 
-    private _generateLanternMaterial(): MeshBasicMaterial {
+    private _generateRock(): Mesh {
+        const rock = this._getObjectByName<Mesh>(Object3DId.LIGHTHOUSE_ROCK, Mesh);
+        rock.material = this._rockMaterial;
+        return rock;
+    }
+
+    private _generateProjectorMaterial(): MeshBasicMaterial {
         return new MeshBasicMaterial({ color: LighthouseThreeActor._LIGHT_COLOR, fog: false });
     }
 
-    private _generateLantern(): Mesh {
-        const lantern = new Mesh(this._lanternGeometry, this._lanternMaterial);
-        this.add(lantern);
-        return lantern;
+    private _generateProjector(): Mesh {
+        const projector = this._getObjectByName<Mesh>(Object3DId.LIGHTHOUSE_PROJECTOR, Mesh);
+        projector.material = this._projectorMaterial;
+        return projector;
     }
 
     private _generateHaloTexture(): CanvasTexture {
@@ -194,9 +181,16 @@ export default class LighthouseThreeActor extends ThreeActorBase {
         return new BeamThreeMaterial(LighthouseThreeActor._BEAM_MATERIAL_PARAMETERS, mistNoise);
     }
 
+    private _fitToLightHeight(): void {
+        this._gltfObject.scale.setScalar(LighthouseModel.lightHeight / this._projector.position.y);
+    }
+
     private _generateBeamPivot(): Group {
         const pivot = new Group();
-        pivot.position.y = LighthouseModel.lightHeight;
+        pivot.position.copy(this._projector.position).multiply(this._gltfObject.scale);
+        pivot.add(this._projector);
+        this._projector.position.setScalar(0);
+        this._projector.scale.copy(this._gltfObject.scale);
         this.add(pivot);
         return pivot;
     }
@@ -228,11 +222,12 @@ export default class LighthouseThreeActor extends ThreeActorBase {
     }
 
     private _placeHaloTowardBoat(): void {
-        const deltaX = BoatModel.x - LighthouseModel.x;
-        const deltaZ = BoatModel.z - LighthouseModel.z;
+        const { x, y, z } = this._beamPivot.position;
+        const deltaX = BoatModel.x - LighthouseModel.x - x;
+        const deltaZ = BoatModel.z - LighthouseModel.z - z;
         const distance = Math.hypot(deltaX, deltaZ);
-        const offset = distance > 0 ? LighthouseThreeActor._TOWER_RADIUS / distance : 0;
-        this._halo.position.set(deltaX * offset, LighthouseModel.lightHeight, deltaZ * offset);
+        const offset = distance > 0 ? LighthouseThreeActor._HALO_OFFSET / distance : 0;
+        this._halo.position.set(x + deltaX * offset, y, z + deltaZ * offset);
     }
 
     public override update(dt: number): void {
@@ -241,10 +236,9 @@ export default class LighthouseThreeActor extends ThreeActorBase {
     }
 
     public override dispose(): void {
-        this._towerGeometry.dispose();
         this._towerMaterial.dispose();
-        this._lanternGeometry.dispose();
-        this._lanternMaterial.dispose();
+        this._rockMaterial.dispose();
+        this._projectorMaterial.dispose();
         this._haloTexture.dispose();
         this._haloMaterial.dispose();
         this._beamGeometry.dispose();

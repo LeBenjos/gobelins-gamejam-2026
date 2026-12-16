@@ -11,7 +11,7 @@ class LighthouseModel {
     private static readonly _Z: number = 0;
     private static readonly _LIGHT_HEIGHT: number = 25;
     private static readonly _DEFAULT_PARAMS: LighthouseParams = {
-        hitboxRadius: 4.6,
+        hitboxRadius: 13.7,
     };
 
     private readonly _params: LighthouseParams = { ...LighthouseModel._DEFAULT_PARAMS };

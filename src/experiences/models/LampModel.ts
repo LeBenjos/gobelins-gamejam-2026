@@ -47,7 +47,7 @@ interface LampParams {
 
 class LampModel {
     private static readonly _FULL_CHARGE: number = 1;
-    private static readonly _PIVOT_HEIGHT: number = 0.65;
+    private static readonly _PIVOT_HEIGHT: number = 1;
     private static readonly _SHAKE_RESPONSE: number = 4;
     private static readonly _FLICKER_SECOND_RATE: number = 0.37;
     private static readonly _FLICKER_SECOND_PHASE: number = 1.3;
@@ -61,7 +61,7 @@ class LampModel {
         { rate: 3.7, phase: 0.9, weight: 0.4 },
     ];
     private static readonly _DEFAULT_PARAMS: LampParams = {
-        pivotForward: 0.52,
+        pivotForward: 0.73,
         minTargetDistance: 5,
         maxTargetDistance: 50,
         fogMaxTargetDistance: 25,
