@@ -8,7 +8,7 @@ import TickerManager from '@/managers/TickerManager';
 import type ThreeWebGPURendererBase from '@/renderers/threes/bases/ThreeWebGPURendererBase';
 import type ThreeViewBase from '@/views/threes/bases/ThreeViewBase';
 import { Action } from '@benjos/cookware';
-import type { Scene } from 'three';
+import type { Object3D, Scene } from 'three';
 import type { FolderApi } from 'tweakpane';
 
 export default abstract class ThreeAppBase {
@@ -107,7 +107,19 @@ export default abstract class ThreeAppBase {
         view.init();
         await this._renderer.compileAsync(view, this._currentCameraController.camera, this._scene);
         this._scene.add(this._currentView);
+        this._warmUpView(view);
         this.onViewChange.execute(view.viewId);
+    }
+
+    private _warmUpView(view: ThreeViewBase): void {
+        const culledObjects: Object3D[] = [];
+        view.traverse((object) => {
+            if (!object.frustumCulled) return;
+            object.frustumCulled = false;
+            culledObjects.push(object);
+        });
+        this._render(0);
+        for (const object of culledObjects) object.frustumCulled = true;
     }
 
     public getViewById(viewId: ThreeViewId): ThreeViewBase | null {

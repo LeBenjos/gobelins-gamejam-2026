@@ -98,9 +98,8 @@ export default class BoatSprayThreeActor extends ThreeActorBase {
 
     private _generateSprite(): Sprite {
         const sprite = new Sprite(this._material);
-        sprite.count = BoatSprayThreeActor._COUNT;
+        sprite.count = 0;
         sprite.frustumCulled = false;
-        sprite.visible = false;
         this.add(sprite);
         return sprite;
     }
@@ -140,7 +139,7 @@ export default class BoatSprayThreeActor extends ThreeActorBase {
         this._material.clear();
         this._bowPending = 0;
         this._sternPending = 0;
-        this._sprite.visible = false;
+        this._sprite.count = 0;
     }
 
     private _emitDrops(dt: number): void {
@@ -204,7 +203,7 @@ export default class BoatSprayThreeActor extends ThreeActorBase {
                 MathUtils.randFloat(splashMinSize, splashMaxSize)
             );
         }
-        this._sprite.visible = true;
+        this._sprite.count = BoatSprayThreeActor._COUNT;
     }
 
     private _emitDrop(
@@ -239,7 +238,7 @@ export default class BoatSprayThreeActor extends ThreeActorBase {
         super.update(dt);
         this._material.update(dt);
         this._emitDrops(dt);
-        this._sprite.visible = this._material.isActive;
+        this._sprite.count = this._material.isActive ? BoatSprayThreeActor._COUNT : 0;
     }
 
     public override dispose(): void {
