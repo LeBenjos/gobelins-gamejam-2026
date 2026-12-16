@@ -1,9 +1,8 @@
-import { AdditiveBlending, Color, ConeGeometry, DoubleSide } from 'three';
+import SceneDepthThreeShader from '@/shaders/threes/SceneDepthThreeShader';
+import { Color, ConeGeometry, CustomBlending, DoubleSide, OneFactor, SrcAlphaFactor, ZeroFactor } from 'three';
 import {
     cameraFar,
-    cameraNear,
     float,
-    linearDepth,
     mix,
     positionGeometry,
     positionView,
@@ -11,7 +10,6 @@ import {
     transformNormalToView,
     uniform,
     vec3,
-    viewportLinearDepth,
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node, type UniformNode } from 'three/webgpu';
 
@@ -48,7 +46,11 @@ export default class BeamThreeMaterial extends MeshBasicNodeMaterial {
         super({
             transparent: true,
             depthWrite: false,
-            blending: AdditiveBlending,
+            blending: CustomBlending,
+            blendSrc: SrcAlphaFactor,
+            blendDst: OneFactor,
+            blendSrcAlpha: ZeroFactor,
+            blendDstAlpha: OneFactor,
             side: DoubleSide,
             forceSinglePass: true,
             fog: parameters.fog,
@@ -93,8 +95,7 @@ export default class BeamThreeMaterial extends MeshBasicNodeMaterial {
     }
 
     private _generateSoftNode(): Node<'float'> {
-        const depthGap = viewportLinearDepth.sub(linearDepth()).mul(cameraFar.sub(cameraNear));
-        return smoothstep(0, this._softDistance, depthGap);
+        return smoothstep(0, this._softDistance, SceneDepthThreeShader.getGapNode());
     }
 
     private _generateMistNode(mistNoiseNode: Node<'float'>): Node<'float'> {

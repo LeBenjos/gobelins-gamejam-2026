@@ -1,7 +1,7 @@
 import LampModel from '@/models/LampModel';
 import { MathUtils } from 'three';
 import { float, luminance, max, mix, rand, renderOutput, smoothstep, time, uniform, uv, vec3, vec4 } from 'three/tsl';
-import type { Node, PassNode, UniformNode } from 'three/webgpu';
+import type { Node, UniformNode } from 'three/webgpu';
 import type { FolderApi } from 'tweakpane';
 
 interface CameraFilmParams {
@@ -63,12 +63,10 @@ export default class CameraFilmThreeShader {
         this._grainRate.value = params.grainRate;
     }
 
-    public getOutputNode(scenePass: PassNode): Node {
-        const sceneTexture = scenePass.getTextureNode();
+    public getOutputNode(sceneColor: Node<'vec4'>): Node {
         const screenUv = uv();
         const fromCenter = screenUv.sub(CameraFilmThreeShader._SCREEN_CENTER);
-        const scene = sceneTexture.sample(screenUv);
-        const display = renderOutput(vec4(scene.rgb.mul(this._exposure), scene.a));
+        const display = renderOutput(vec4(sceneColor.rgb.mul(this._exposure), sceneColor.a));
         const color = display.rgb;
         const grey = luminance(color);
         const redness = smoothstep(

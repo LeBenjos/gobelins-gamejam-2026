@@ -1,21 +1,20 @@
+import { ThreeLayerId } from '@/constants/ThreeLayerId';
 import { ZoneId } from '@/constants/ZoneId';
 import BoatModel from '@/models/BoatModel';
 import ZoneModel from '@/models/ZoneModel';
 import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
 import type NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
+import SceneDepthThreeShader from '@/shaders/threes/SceneDepthThreeShader';
 import NoiseTextureUtils from '@/utils/NoiseTextureUtils';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import { Color, InstancedBufferAttribute, MathUtils, Sprite, type CanvasTexture } from 'three';
 import {
-    cameraFar,
-    cameraNear,
     cameraViewMatrix,
     cameraWorldMatrix,
     densityFogFactor,
     float,
     instancedBufferAttribute,
     instancedDynamicBufferAttribute,
-    linearDepth,
     mix,
     positionView,
     smoothstep,
@@ -24,7 +23,6 @@ import {
     uniform,
     uv,
     vec4,
-    viewportLinearDepth,
 } from 'three/tsl';
 import { SpriteNodeMaterial, type Node, type UniformNode } from 'three/webgpu';
 import type { FolderApi } from 'tweakpane';
@@ -153,8 +151,7 @@ export default class MistVeilsThreeActor extends ThreeActorBase {
         const occlusion = this._lampShadow.x;
         const light = this._lampBeam.getGlowNode(worldPosition).mul(occlusion).add(this._ambientVisibility).min(1);
         const nearFade = smoothstep(this._nearFadeStart, this._nearFadeEnd, positionView.z.negate());
-        const depthGap = viewportLinearDepth.sub(linearDepth()).mul(cameraFar.sub(cameraNear));
-        const softness = depthGap.div(this._softDistance).clamp(0, 1);
+        const softness = SceneDepthThreeShader.getGapNode().div(this._softDistance).clamp(0, 1);
         const glareBoost = float(1).add(this._glareStrength.mul(glare));
         return texture(this._texture, uv())
             .a.mul(this._opacity)
@@ -170,6 +167,7 @@ export default class MistVeilsThreeActor extends ThreeActorBase {
         const sprite = new Sprite(this._material);
         sprite.count = MistVeilsThreeActor._COUNT;
         sprite.frustumCulled = false;
+        sprite.layers.set(ThreeLayerId.SOFT);
         this.add(sprite);
         return sprite;
     }

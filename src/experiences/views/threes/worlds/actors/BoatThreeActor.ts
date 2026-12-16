@@ -3,6 +3,7 @@ import BoatMotionThreeBehavior from '@/behaviors/threes/BoatMotionThreeBehavior'
 import HullBlinkThreeBehavior from '@/behaviors/threes/HullBlinkThreeBehavior';
 import LampAimThreeBehavior from '@/behaviors/threes/LampAimThreeBehavior';
 import LampPowerThreeBehavior from '@/behaviors/threes/LampPowerThreeBehavior';
+import { ThreeLayerId } from '@/constants/ThreeLayerId';
 import BeamThreeMaterial, { type BeamThreeMaterialParameters } from '@/materials/threes/beams/BeamThreeMaterial';
 import LampModel from '@/models/LampModel';
 import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
@@ -197,6 +198,7 @@ export default class BoatThreeActor extends ThreeActorBase {
     private _generateLampBeam(): Mesh {
         const lampBeam = new Mesh(this._lampBeamGeometry, this._lampBeamMaterial);
         lampBeam.frustumCulled = false;
+        lampBeam.layers.set(ThreeLayerId.SOFT);
         this._lampHead.add(lampBeam);
         return lampBeam;
     }
