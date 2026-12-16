@@ -58,7 +58,10 @@ def get_yaw_toward_asset_forward(forward):
 
 
 def get_boat_frame():
-    points = get_world_points(get_object('Bateau'))
+    boat = get_object('Bateau')
+    matrix = np.array(boat.matrix_world)
+    parts = [part @ matrix[:3, :3].T + matrix[:3, 3] for part in get_loose_parts(boat.data)]
+    points = [Vector(point) for point in get_hull_shell(parts)]
     center = sum(points, Vector()) / len(points)
     xx = sum((point.x - center.x) ** 2 for point in points)
     yy = sum((point.y - center.y) ** 2 for point in points)
@@ -154,6 +157,11 @@ def get_loose_parts(mesh):
     return [coordinates[roots == root] for root in np.unique(roots)]
 
 
+def get_hull_shell(parts):
+    sizes = [np.hypot(*np.ptp(part[:, :2], axis=0)) for part in parts]
+    return np.vstack([part for part, size in zip(parts, sizes) if size > HULL_LENGTH_SHARE * max(sizes)])
+
+
 def get_outline(points):
     def turn(origin, a, b):
         return (a[0] - origin[0]) * (b[1] - origin[1]) - (a[1] - origin[1]) * (b[0] - origin[0])
@@ -171,9 +179,7 @@ def get_outline(points):
 
 
 def create_water_mask(hull):
-    parts = get_loose_parts(hull.data)
-    length = max(part[:, 1].max() for part in parts) - min(part[:, 1].min() for part in parts)
-    shell = np.vstack([part for part in parts if np.ptp(part[:, 1]) > HULL_LENGTH_SHARE * length])
+    shell = get_hull_shell(get_loose_parts(hull.data))
     outline = get_outline(shell[:, :2])
     height = min(
         shell[np.hypot(*(shell[:, :2] - corner).T) < RIM_RADIUS, 2].max() for corner in outline
@@ -341,7 +347,15 @@ def export(file_name, copies, extras=False):
 
 boat_frame = get_boat_frame()
 boat = copy_boat('Bateau', boat_frame)
-export('boat.glb', [boat, create_water_mask(boat), copy_pivot('Lampe', boat_frame, 'Spot.002')])
+export(
+    'boat.glb',
+    [
+        boat,
+        create_water_mask(boat),
+        copy_pivot('Lampe', boat_frame, 'Spot.002'),
+        copy_pivot('Verre', boat_frame, 'Spot.002'),
+    ],
+)
 
 island_frame = get_island_frame()
 export(

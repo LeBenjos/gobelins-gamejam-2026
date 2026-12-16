@@ -38,10 +38,14 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
         litThreshold: 0.5,
         lightBands: 2,
     };
+    private static readonly _DEFAULT_LAMP_MATERIAL_PARAMETERS: ToonThreeMaterialParameters = {
+        ...BoatThreeActor._DEFAULT_MATERIAL_PARAMETERS,
+        color: 0x1a1a1a,
+    };
     private static readonly _WATER_MASK_MATERIAL_OPTIONS: MeshBasicMaterialParameters = { colorWrite: false };
     private static readonly _HULL_RENDER_ORDER: number = -2;
     private static readonly _WATER_MASK_RENDER_ORDER: number = -1;
-    private static readonly _DEFAULT_LAMP_MATERIAL_OPTIONS: MeshStandardMaterialParameters = {
+    private static readonly _DEFAULT_LAMP_GLASS_MATERIAL_OPTIONS: MeshStandardMaterialParameters = {
         color: 0x222222,
         emissive: 0xf4f4f4,
         roughness: 0.5,
@@ -76,8 +80,10 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
     private readonly _waterMaskMaterial: MeshBasicMaterial;
     private readonly _waterMask: Mesh;
     private readonly _lampHead: Group;
-    private readonly _lampMaterial: MeshStandardMaterial;
+    private readonly _lampMaterial: ToonThreeMaterial;
     private readonly _lamp: Mesh;
+    private readonly _lampGlassMaterial: MeshStandardMaterial;
+    private readonly _lampGlass: Mesh;
     private readonly _lampLight: SpotLight;
     private readonly _lampShadow: ShadowNode;
     private readonly _lampBeamGeometry: ConeGeometry;
@@ -95,13 +101,15 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
         this._lampBeamShader = lampBeamShader;
         this._lantern = lantern;
         this._floatGroup = this._generateFloatGroup();
-        this._material = this._generateMaterial();
+        this._material = this._generateMaterial(BoatThreeActor._DEFAULT_MATERIAL_PARAMETERS);
         this._hull = this._generateHull();
         this._waterMaskMaterial = this._generateWaterMaskMaterial();
         this._waterMask = this._generateWaterMask();
         this._lampHead = this._generateLampHead();
-        this._lampMaterial = this._generateLampMaterial();
+        this._lampMaterial = this._generateMaterial(BoatThreeActor._DEFAULT_LAMP_MATERIAL_PARAMETERS);
         this._lamp = this._generateLamp();
+        this._lampGlassMaterial = this._generateLampGlassMaterial();
+        this._lampGlass = this._generateLampGlass();
         this._lampLight = this._generateLampLight();
         this._lampShadow = this._generateLampShadow();
         this._lampBeamGeometry = this._generateLampBeamGeometry();
@@ -120,8 +128,8 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
         return floatGroup;
     }
 
-    private _generateMaterial(): ToonThreeMaterial {
-        const material = new ToonThreeMaterial(BoatThreeActor._DEFAULT_MATERIAL_PARAMETERS);
+    private _generateMaterial(parameters: ToonThreeMaterialParameters): ToonThreeMaterial {
+        const material = new ToonThreeMaterial(parameters);
         const lanternLight = this._lantern.getLightNode(positionWorld, normalWorld);
         material.emissiveNode = diffuseColor.rgb.mul(material.getBandedLightNode(lanternLight));
         return material;
@@ -155,16 +163,24 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
         return lampHead;
     }
 
-    private _generateLampMaterial(): MeshStandardMaterial {
-        return new MeshStandardMaterial(BoatThreeActor._DEFAULT_LAMP_MATERIAL_OPTIONS);
-    }
-
     private _generateLamp(): Mesh {
         const lamp = this._getObjectByName<Mesh>(Object3DId.BOAT_LAMP, Mesh);
         lamp.material = this._lampMaterial;
         lamp.position.setScalar(0);
         this._lampHead.add(lamp);
         return lamp;
+    }
+
+    private _generateLampGlassMaterial(): MeshStandardMaterial {
+        return new MeshStandardMaterial(BoatThreeActor._DEFAULT_LAMP_GLASS_MATERIAL_OPTIONS);
+    }
+
+    private _generateLampGlass(): Mesh {
+        const lampGlass = this._getObjectByName<Mesh>(Object3DId.BOAT_LAMP_GLASS, Mesh);
+        lampGlass.material = this._lampGlassMaterial;
+        lampGlass.position.setScalar(0);
+        this._lampHead.add(lampGlass);
+        return lampGlass;
     }
 
     private _generateLampLight(): SpotLight {
@@ -230,7 +246,7 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
         return this._addBehavior(
             new LampPowerThreeBehavior(
                 this._lampLight,
-                this._lampMaterial,
+                this._lampGlassMaterial,
                 BoatThreeActor._LAMP_LIGHT_MAX_INTENSITY,
                 this._lampBeamMaterial
             )
@@ -241,6 +257,7 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
         this._material.dispose();
         this._waterMaskMaterial.dispose();
         this._lampMaterial.dispose();
+        this._lampGlassMaterial.dispose();
         this._lampLight.dispose();
         this._lampShadow.dispose();
         this._lampBeamGeometry.dispose();
@@ -252,6 +269,7 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
         const boatFolder = folder.addFolder({ title: 'Boat', expanded: false });
         super.setupDebug(boatFolder);
         this._material.setupDebug(boatFolder, 'Material');
+        this._lampMaterial.setupDebug(boatFolder, 'Lamp material');
         boatFolder.addBinding(this._lampBeamMaterial.softDistance, 'value', {
             label: 'beamSoftDistance',
             min: 0.1,

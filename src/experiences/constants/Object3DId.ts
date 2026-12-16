@@ -2,6 +2,7 @@ export const Object3DId = {
     NONE: 'None',
     BOAT: 'Bateau',
     BOAT_LAMP: 'Lampe',
+    BOAT_LAMP_GLASS: 'Verre',
     BOAT_WATER_MASK: 'WaterMask',
     LIGHTHOUSE_TOWER: 'Phare',
     LIGHTHOUSE_ROCK: 'Rocher',
