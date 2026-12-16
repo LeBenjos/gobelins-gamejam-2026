@@ -10,6 +10,9 @@ UP = Vector((0, 0, 1))
 ASSET_FORWARD = Vector((0, -1, 0))
 SPOT_AXIS = Vector((0, 0, -1))
 FOOTPRINT_RESOLUTION = 256
+WATER_MASK_NAME = 'WaterMask'
+HULL_LENGTH_SHARE = 0.9
+RIM_RADIUS = 0.04
 
 
 def get_object(name):
@@ -100,6 +103,51 @@ def copy_pivot(name, asset_from_world, spot_name):
     return copy
 
 
+def get_loose_parts(mesh):
+    parents = list(range(len(mesh.vertices)))
+
+    def find(index):
+        while parents[index] != index:
+            parents[index] = parents[parents[index]]
+            index = parents[index]
+        return index
+
+    for edge in mesh.edges:
+        parents[find(edge.vertices[0])] = find(edge.vertices[1])
+    coordinates = np.array([vertex.co[:] for vertex in mesh.vertices])
+    roots = np.array([find(index) for index in range(len(parents))])
+    return [coordinates[roots == root] for root in np.unique(roots)]
+
+
+def get_outline(points):
+    def turn(origin, a, b):
+        return (a[0] - origin[0]) * (b[1] - origin[1]) - (a[1] - origin[1]) * (b[0] - origin[0])
+
+    def get_chain(sorted_points):
+        chain = []
+        for point in sorted_points:
+            while len(chain) >= 2 and turn(chain[-2], chain[-1], point) <= 0:
+                chain.pop()
+            chain.append(point)
+        return chain[:-1]
+
+    sorted_points = sorted(set(map(tuple, points)))
+    return np.array(get_chain(sorted_points) + get_chain(reversed(sorted_points)))
+
+
+def create_water_mask(hull):
+    parts = get_loose_parts(hull.data)
+    length = max(part[:, 1].max() for part in parts) - min(part[:, 1].min() for part in parts)
+    shell = np.vstack([part for part in parts if np.ptp(part[:, 1]) > HULL_LENGTH_SHARE * length])
+    outline = get_outline(shell[:, :2])
+    height = min(
+        shell[np.hypot(*(shell[:, :2] - corner).T) < RIM_RADIUS, 2].max() for corner in outline
+    )
+    mesh = bpy.data.meshes.new(WATER_MASK_NAME)
+    mesh.from_pydata([(x, y, height) for x, y in outline], [], [list(range(len(outline)))])
+    return bpy.data.objects.new(WATER_MASK_NAME, mesh)
+
+
 def get_footprint(mesh):
     mesh.calc_loop_triangles()
     points = np.array([vertex.co[:2] for vertex in mesh.vertices])
@@ -139,10 +187,14 @@ def copy_rock(name):
 def export(file_name, copies, extras=False):
     for blender_object in bpy.data.objects:
         blender_object.select_set(False)
+    source_names = []
     for copy in copies:
-        source_name = copy.name.rsplit('.', 1)[0]
-        get_object(source_name).name = f'{source_name}.source'
-        copy.name = source_name
+        name = copy.name.rsplit('.', 1)[0]
+        source = bpy.data.objects.get(name)
+        if source is not None and source != copy:
+            source.name = f'{name}.source'
+            source_names.append(name)
+        copy.name = name
         bpy.context.scene.collection.objects.link(copy)
         copy.select_set(True)
     bpy.ops.export_scene.gltf(
@@ -161,13 +213,14 @@ def export(file_name, copies, extras=False):
         export_draco_mesh_compression_enable=True,
     )
     for copy in copies:
-        name = copy.name
         bpy.data.objects.remove(copy)
+    for name in source_names:
         get_object(f'{name}.source').name = name
 
 
 boat_frame = get_boat_frame()
-export('boat.glb', [copy_baked('Bateau', boat_frame), copy_pivot('Lampe', boat_frame, 'Spot.002')])
+boat = copy_baked('Bateau', boat_frame)
+export('boat.glb', [boat, create_water_mask(boat), copy_pivot('Lampe', boat_frame, 'Spot.002')])
 
 island_frame = get_island_frame()
 export(

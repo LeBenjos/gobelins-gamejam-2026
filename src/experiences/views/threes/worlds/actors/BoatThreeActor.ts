@@ -17,9 +17,11 @@ import {
     type ConeGeometry,
     Group,
     Mesh,
+    MeshBasicMaterial,
     MeshStandardMaterial,
     SpotLight,
     Vector3,
+    type MeshBasicMaterialParameters,
     type MeshStandardMaterialParameters,
 } from 'three';
 import { diffuseColor, normalWorld, positionWorld, shadow } from 'three/tsl';
@@ -31,6 +33,9 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
         color: 0xd8d8d8,
         roughness: 0.6,
     };
+    private static readonly _WATER_MASK_MATERIAL_OPTIONS: MeshBasicMaterialParameters = { colorWrite: false };
+    private static readonly _HULL_RENDER_ORDER: number = -2;
+    private static readonly _WATER_MASK_RENDER_ORDER: number = -1;
     private static readonly _DEFAULT_LAMP_MATERIAL_OPTIONS: MeshStandardMaterialParameters = {
         color: 0x222222,
         emissive: 0xf4f4f4,
@@ -63,6 +68,8 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
     private readonly _floatGroup: Group;
     private readonly _material: MeshStandardNodeMaterial;
     private readonly _hull: Mesh;
+    private readonly _waterMaskMaterial: MeshBasicMaterial;
+    private readonly _waterMask: Mesh;
     private readonly _lampHead: Group;
     private readonly _lampMaterial: MeshStandardMaterial;
     private readonly _lamp: Mesh;
@@ -85,6 +92,8 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
         this._floatGroup = this._generateFloatGroup();
         this._material = this._generateMaterial();
         this._hull = this._generateHull();
+        this._waterMaskMaterial = this._generateWaterMaskMaterial();
+        this._waterMask = this._generateWaterMask();
         this._lampHead = this._generateLampHead();
         this._lampMaterial = this._generateLampMaterial();
         this._lamp = this._generateLamp();
@@ -116,8 +125,21 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
         const hull = this._getObjectByName<Mesh>(Object3DId.BOAT, Mesh);
         hull.material = this._material;
         hull.receiveShadow = true;
+        hull.renderOrder = BoatThreeActor._HULL_RENDER_ORDER;
         this._floatGroup.add(hull);
         return hull;
+    }
+
+    private _generateWaterMaskMaterial(): MeshBasicMaterial {
+        return new MeshBasicMaterial(BoatThreeActor._WATER_MASK_MATERIAL_OPTIONS);
+    }
+
+    private _generateWaterMask(): Mesh {
+        const waterMask = this._getObjectByName<Mesh>(Object3DId.BOAT_WATER_MASK, Mesh);
+        waterMask.material = this._waterMaskMaterial;
+        waterMask.renderOrder = BoatThreeActor._WATER_MASK_RENDER_ORDER;
+        this._floatGroup.add(waterMask);
+        return waterMask;
     }
 
     private _generateLampHead(): Group {
@@ -211,6 +233,7 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
 
     public override dispose(): void {
         this._material.dispose();
+        this._waterMaskMaterial.dispose();
         this._lampMaterial.dispose();
         this._lampLight.dispose();
         this._lampShadow.dispose();
