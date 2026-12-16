@@ -1,4 +1,4 @@
-import BoatModel from '@/models/BoatModel';
+import ViewpointModel from '@/models/ViewpointModel';
 import type NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import { BackSide, Color, Mesh, SphereGeometry } from 'three';
@@ -10,7 +10,7 @@ export default class SkyThreeActor extends ThreeActorBase {
     private static readonly _RADIUS: number = 1000;
     private static readonly _WIDTH_SEGMENTS: number = 32;
     private static readonly _HEIGHT_SEGMENTS: number = 16;
-    private static readonly _RENDER_ORDER: number = -1;
+    private static readonly _RENDER_ORDER: number = 1;
     private static readonly _DEFAULT_TOP_COLOR: number = 0x040404;
     private static readonly _DEFAULT_HORIZON_COLOR: number = 0x060606;
     private static readonly _DEFAULT_HORIZON_HEIGHT: number = 0.38;
@@ -39,14 +39,11 @@ export default class SkyThreeActor extends ThreeActorBase {
 
     private _generateColorNode(): Node<'vec3'> {
         const direction = this._noisyFog.getViewDirectionNode();
-        const noise = this._noisyFog.getSkyNoiseNode(direction);
-        const sky = mix(
-            this._horizonColor.mul(noise.mul(0.5).add(0.8)),
-            this._topColor,
-            smoothstep(0, this._horizonHeight, direction.y)
-        );
+        const sky = mix(this._horizonColor, this._topColor, smoothstep(0, this._horizonHeight, direction.y));
         const above = this._noisyFog.getAboveHorizonNode(direction);
-        return mix(this._noisyFog.colorNode, sky, above).add(this._noisyFog.getGlowNode(direction, noise));
+        return mix(this._noisyFog.colorNode, sky, above)
+            .add(this._noisyFog.getGlowNode(direction))
+            .add(this._noisyFog.flashNode);
     }
 
     private _generateMaterial(): MeshBasicNodeMaterial {
@@ -66,7 +63,7 @@ export default class SkyThreeActor extends ThreeActorBase {
 
     public override update(dt: number): void {
         super.update(dt);
-        this._mesh.position.set(BoatModel.x, 0, BoatModel.z);
+        this._mesh.position.set(ViewpointModel.x, 0, ViewpointModel.z);
     }
 
     public override dispose(): void {

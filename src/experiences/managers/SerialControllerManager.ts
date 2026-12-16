@@ -75,13 +75,22 @@ class SerialControllerManager {
         this._connections.set(port, connection);
         try {
             await port.open({ baudRate: SerialControllerManager._BAUD_RATE });
-            const reading = this._readLines(connection);
-            await this._resetBoard(port);
-            await this._ping(port);
-            await reading;
-            await port.close();
+            await this._communicate(connection);
         } finally {
             this._disconnect(connection);
+        }
+    }
+
+    private async _communicate(connection: SerialConnection): Promise<void> {
+        const reading = this._readLines(connection);
+        try {
+            await this._resetBoard(connection.port);
+            await this._ping(connection.port);
+        } catch (error) {
+            await connection.reader?.cancel();
+            throw error;
+        } finally {
+            await reading.finally(() => connection.port.close());
         }
     }
 
@@ -94,8 +103,11 @@ class SerialControllerManager {
     private async _ping(port: SerialPort): Promise<void> {
         if (!port.writable) throw new Error('[SerialControllerManager]: the port is not writable');
         const writer = port.writable.getWriter();
-        await writer.write(new TextEncoder().encode(SerialControllerManager._PING));
-        writer.releaseLock();
+        try {
+            await writer.write(new TextEncoder().encode(SerialControllerManager._PING));
+        } finally {
+            writer.releaseLock();
+        }
     }
 
     private async _readLines(connection: SerialConnection): Promise<void> {

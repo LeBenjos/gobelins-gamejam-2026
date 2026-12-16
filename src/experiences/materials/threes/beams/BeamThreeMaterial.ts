@@ -1,9 +1,8 @@
-import { AdditiveBlending, Color, ConeGeometry, DoubleSide } from 'three';
+import SceneDepthThreeShader from '@/shaders/threes/SceneDepthThreeShader';
+import { Color, ConeGeometry, CustomBlending, DoubleSide, OneFactor, SrcAlphaFactor, ZeroFactor } from 'three';
 import {
     cameraFar,
-    cameraNear,
     float,
-    linearDepth,
     mix,
     positionGeometry,
     positionView,
@@ -11,7 +10,6 @@ import {
     transformNormalToView,
     uniform,
     vec3,
-    viewportLinearDepth,
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node, type UniformNode } from 'three/webgpu';
 
@@ -48,8 +46,13 @@ export default class BeamThreeMaterial extends MeshBasicNodeMaterial {
         super({
             transparent: true,
             depthWrite: false,
-            blending: AdditiveBlending,
+            blending: CustomBlending,
+            blendSrc: SrcAlphaFactor,
+            blendDst: OneFactor,
+            blendSrcAlpha: ZeroFactor,
+            blendDstAlpha: OneFactor,
             side: DoubleSide,
+            forceSinglePass: true,
             fog: parameters.fog,
         });
         this._beamColor = uniform(new Color(parameters.color));
@@ -92,14 +95,17 @@ export default class BeamThreeMaterial extends MeshBasicNodeMaterial {
     }
 
     private _generateSoftNode(): Node<'float'> {
-        const depthGap = viewportLinearDepth.sub(linearDepth()).mul(cameraFar.sub(cameraNear));
-        return smoothstep(0, this._softDistance, depthGap);
+        return smoothstep(0, this._softDistance, SceneDepthThreeShader.getGapNode());
     }
 
     private _generateMistNode(mistNoiseNode: Node<'float'>): Node<'float'> {
         const patches = smoothstep(BeamThreeMaterial._MIST_LOW, BeamThreeMaterial._MIST_HIGH, mistNoiseNode);
         const distance = positionGeometry.z.clamp(0, 1);
         return mix(float(1), patches.mul(BeamThreeMaterial._MIST_GAIN), this._mist.mul(distance));
+    }
+
+    public get beamColor(): Color {
+        return this._beamColor.value;
     }
 
     public get intensity(): UniformNode<'float', number> {

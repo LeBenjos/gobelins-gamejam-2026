@@ -34,6 +34,7 @@ interface LampParams {
     minCrankSpeed: number;
     overloadRate: number;
     overloadCooling: number;
+    recoveredCharge: number;
     lowCharge: number;
     flickerSpeed: number;
     flickerAmount: number;
@@ -42,11 +43,12 @@ interface LampParams {
     minDropoutDuration: number;
     maxDropoutDuration: number;
     dropoutLevel: number;
+    sinkDrainRate: number;
 }
 
 class LampModel {
     private static readonly _FULL_CHARGE: number = 1;
-    private static readonly _PIVOT_HEIGHT: number = 0.65;
+    private static readonly _PIVOT_HEIGHT: number = 1;
     private static readonly _SHAKE_RESPONSE: number = 4;
     private static readonly _FLICKER_SECOND_RATE: number = 0.37;
     private static readonly _FLICKER_SECOND_PHASE: number = 1.3;
@@ -60,7 +62,7 @@ class LampModel {
         { rate: 3.7, phase: 0.9, weight: 0.4 },
     ];
     private static readonly _DEFAULT_PARAMS: LampParams = {
-        pivotForward: 0.52,
+        pivotForward: 0.73,
         minTargetDistance: 5,
         maxTargetDistance: 50,
         fogMaxTargetDistance: 25,
@@ -85,6 +87,7 @@ class LampModel {
         minCrankSpeed: 1,
         overloadRate: 0.14,
         overloadCooling: 0.3,
+        recoveredCharge: 0.5,
         lowCharge: 0.3,
         flickerSpeed: 23,
         flickerAmount: 0.5,
@@ -93,6 +96,7 @@ class LampModel {
         minDropoutDuration: 0.05,
         maxDropoutDuration: 0.2,
         dropoutLevel: 0.12,
+        sinkDrainRate: 0.5,
     };
 
     private readonly _params: LampParams = { ...LampModel._DEFAULT_PARAMS };
@@ -170,7 +174,7 @@ class LampModel {
     private _recover(): void {
         this._isOverloaded = false;
         this._overload = 0;
-        this._charge = LampModel._FULL_CHARGE;
+        this._charge = this._params.recoveredCharge;
         this.onRecover.execute();
     }
 
@@ -214,6 +218,11 @@ class LampModel {
             this._isAimed = true;
         }
         this._angle = BoatModel.heading + this._getRelativeAngle(this._angle);
+    }
+
+    public sink(dt: number, yaw: number, pitch: number): void {
+        this._charge = Math.max(0, this._charge - this._params.sinkDrainRate * dt);
+        this.update(dt, yaw, pitch, 0, false);
     }
 
     public update(dt: number, yaw: number, pitch: number, crankSpeed: number, isCalibrating: boolean): void {
@@ -294,8 +303,10 @@ class LampModel {
         lampFolder.addBinding(this._params, 'dropoutRate', { min: 0, max: 1, step: 0.01 });
         lampFolder.addBinding(this._params, 'unstableDropoutRate', { min: 0, max: 10, step: 0.1 });
         lampFolder.addBinding(this._params, 'dropoutLevel', { min: 0, max: 1, step: 0.01 });
+        lampFolder.addBinding(this._params, 'sinkDrainRate', { min: 0, max: 5, step: 0.05 });
         lampFolder.addBinding(this._params, 'overloadRate', { min: 0, max: 0.5, step: 0.005 });
         lampFolder.addBinding(this._params, 'overloadCooling', { min: 0, max: 1, step: 0.01 });
+        lampFolder.addBinding(this._params, 'recoveredCharge', { min: 0, max: 1, step: 0.05 });
     }
 
     public get charge(): number {

@@ -1,6 +1,7 @@
 import { HTMLLayerId } from '@/constants/HTMLLayerId';
 import { ViewId, type HTMLViewId } from '@/constants/ViewId';
 import type HTMLViewBase from '@/views/htmls/bases/HTMLViewBase';
+import CalibrationHTMLView from '@/views/htmls/games/CalibrationHTMLView';
 import GameOverHTMLView from '@/views/htmls/games/GameOverHTMLView';
 import HudHTMLView from '@/views/htmls/games/HudHTMLView';
 import MenuHTMLView from '@/views/htmls/games/MenuHTMLView';
@@ -27,6 +28,7 @@ class HTMLEngine {
         this._viewBuilder.set(ViewId.HTML_LOADER, LoaderHTMLView);
         this._viewBuilder.set(ViewId.HTML_INPUTS, InputsHTMLView);
         this._viewBuilder.set(ViewId.HTML_MENU, MenuHTMLView);
+        this._viewBuilder.set(ViewId.HTML_CALIBRATION, CalibrationHTMLView);
         this._viewBuilder.set(ViewId.HTML_HUD, HudHTMLView);
         this._viewBuilder.set(ViewId.HTML_REPAIR, RepairHTMLView);
         this._viewBuilder.set(ViewId.HTML_GAME_OVER, GameOverHTMLView);

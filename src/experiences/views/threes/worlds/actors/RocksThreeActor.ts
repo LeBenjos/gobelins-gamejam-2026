@@ -1,46 +1,74 @@
+import { AssetId } from '@/constants/AssetId';
+import ToonThreeMaterial, { type ToonThreeMaterialParameters } from '@/materials/threes/toons/ToonThreeMaterial';
+import ThreeAssetManager from '@/managers/threes/ThreeAssetManager';
 import RocksModel from '@/models/RocksModel';
 import type HornThreeShader from '@/shaders/threes/HornThreeShader';
 import type LanternThreeShader from '@/shaders/threes/LanternThreeShader';
 import type NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
+import Rng from '@/tools/Rng';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
-import { BoxGeometry, InstancedMesh, Object3D, type Matrix4, type MeshStandardMaterialParameters } from 'three';
+import { BatchedMesh, Box3, Mesh, Object3D, type BufferGeometry, type Matrix4 } from 'three';
 import {
     color,
     diffuseColor,
     float,
     interleavedGradientNoise,
-    max,
+    mix,
+    normalView,
     normalWorld,
     output,
+    positionViewDirection,
     positionWorld,
     screenCoordinate,
     smoothstep,
     step,
-    uv,
+    uniform,
     vec4,
 } from 'three/tsl';
-import { MeshStandardNodeMaterial } from 'three/webgpu';
+import type { UniformNode } from 'three/webgpu';
+import type { FolderApi } from 'tweakpane';
+
+interface RockFootprint {
+    x: number;
+    z: number;
+    radius: number;
+}
 
 export default class RocksThreeActor extends ThreeActorBase {
-    private static readonly _DEFAULT_MATERIAL_OPTIONS: MeshStandardMaterialParameters = {
-        color: 0x5c6068,
-        roughness: 0.85,
+    private static readonly _DEFAULT_MATERIAL_PARAMETERS: ToonThreeMaterialParameters = {
+        color: 0x0a0a0a,
+        shadowShade: 0.08,
+        midShade: 0.4,
+        midThreshold: 0,
+        litThreshold: 0.5,
+        lightBands: 2,
     };
 
-    private static readonly _SINK: number = 1.8;
+    private static readonly _DEFAULT_BRIGHTNESS: number = 0.25;
+    private static readonly _DEFAULT_WATERLINE_BLEND: number = 0.7;
+    private static readonly _UNIT_RADIUS: number = 0.5;
+    private static readonly _FOOTPRINT_X_KEY: string = 'footprintX';
+    private static readonly _FOOTPRINT_Z_KEY: string = 'footprintZ';
+    private static readonly _FOOTPRINT_RADIUS_KEY: string = 'footprintRadius';
+    private static readonly _BASE_HEIGHT: number = 0.02;
+    private static readonly _SKIRT_DEPTH: number = 3;
     private static readonly _REVEAL_COLOR: number = 0xd8e4ff;
     private static readonly _REVEAL_INTENSITY: number = 0.6;
-    private static readonly _REVEAL_EDGE_START: number = 0.9;
-    private static readonly _UV_CENTER: number = 0.5;
+    private static readonly _REVEAL_RIM_START: number = 0.4;
     private static readonly _REVEALED_THRESHOLD: number = 0.001;
+    private static readonly _MAX_ASPECT_GAP: number = Math.log(1.5);
+    private static readonly _POSITION_HASH_SCALE: number = 100;
 
     private readonly _horn: HornThreeShader;
     private readonly _noisyFog: NoisyFogThreeShader;
     private readonly _lantern: LanternThreeShader;
-    private readonly _geometry: BoxGeometry;
-    private readonly _material: MeshStandardNodeMaterial;
-    private readonly _mesh: InstancedMesh;
+    private readonly _variantAspects: Float64Array;
+    private readonly _brightness: UniformNode<'float', number> = uniform(RocksThreeActor._DEFAULT_BRIGHTNESS);
+    private readonly _waterlineBlend: UniformNode<'float', number> = uniform(RocksThreeActor._DEFAULT_WATERLINE_BLEND);
+    private readonly _material: ToonThreeMaterial;
+    private readonly _mesh: BatchedMesh;
     private readonly _instance = new Object3D();
+    private readonly _variantRng = new Rng(0);
     private _isDirty = true;
 
     constructor(horn: HornThreeShader, noisyFog: NoisyFogThreeShader, lantern: LanternThreeShader) {
@@ -48,21 +76,80 @@ export default class RocksThreeActor extends ThreeActorBase {
         this._horn = horn;
         this._noisyFog = noisyFog;
         this._lantern = lantern;
-        this._geometry = this._generateGeometry();
+        this._variantAspects = this._generateVariantAspects();
         this._material = this._generateMaterial();
         this._mesh = this._generateMesh();
     }
 
-    private _generateGeometry(): BoxGeometry {
-        const geometry = new BoxGeometry();
-        geometry.translate(0, 0.5, 0);
-        return geometry;
+    private static _GetVariantMeshes(): Mesh[] {
+        const meshes: Mesh[] = [];
+        ThreeAssetManager.getGltf(AssetId.THREE_GLTF_ROCKS).scene.traverse((child) => {
+            if (RocksThreeActor._IsMesh(child)) meshes.push(child);
+        });
+        if (meshes.length === 0) throw new Error('[RocksThreeActor]: the rocks glTF holds no mesh');
+        return meshes;
     }
 
-    private _generateMaterial(): MeshStandardNodeMaterial {
-        const material = new MeshStandardNodeMaterial(RocksThreeActor._DEFAULT_MATERIAL_OPTIONS);
-        const faceUv = uv().sub(RocksThreeActor._UV_CENTER).abs().mul(2);
-        const edge = smoothstep(RocksThreeActor._REVEAL_EDGE_START, 1, max(faceUv.x, faceUv.y));
+    private static _IsMesh(object: Object3D): object is Mesh {
+        return object instanceof Mesh;
+    }
+
+    private static _GetBox(geometry: BufferGeometry): Box3 {
+        if (!geometry.boundingBox) throw new Error('[RocksThreeActor]: a rock of the glTF has no bounding box');
+        return geometry.boundingBox;
+    }
+
+    private static _GetFootprint(mesh: Mesh): RockFootprint {
+        return {
+            x: RocksThreeActor._ReadExtra(mesh, RocksThreeActor._FOOTPRINT_X_KEY),
+            z: RocksThreeActor._ReadExtra(mesh, RocksThreeActor._FOOTPRINT_Z_KEY),
+            radius: RocksThreeActor._ReadExtra(mesh, RocksThreeActor._FOOTPRINT_RADIUS_KEY),
+        };
+    }
+
+    private static _ReadExtra(mesh: Mesh, key: string): number {
+        const value: unknown = mesh.userData[key];
+        if (typeof value !== 'number')
+            throw new Error(`[RocksThreeActor]: the rock '${mesh.name}' has no '${key}', export the rocks again`);
+        return value;
+    }
+
+    private static _GetHeight(mesh: Mesh): number {
+        const box = RocksThreeActor._GetBox(mesh.geometry);
+        return box.max.y - box.min.y;
+    }
+
+    private static _ToUnitGeometry(mesh: Mesh): BufferGeometry {
+        const footprint = RocksThreeActor._GetFootprint(mesh);
+        const horizontalScale = RocksThreeActor._UNIT_RADIUS / footprint.radius;
+        const unitGeometry = mesh.geometry.clone();
+        unitGeometry.translate(-footprint.x, -RocksThreeActor._GetBox(mesh.geometry).min.y, -footprint.z);
+        unitGeometry.scale(horizontalScale, 1 / RocksThreeActor._GetHeight(mesh), horizontalScale);
+        const position = unitGeometry.getAttribute('position');
+        for (let index = 0; index < position.count; index++) {
+            if (position.getY(index) < RocksThreeActor._BASE_HEIGHT)
+                position.setY(index, -RocksThreeActor._SKIRT_DEPTH);
+        }
+        return unitGeometry;
+    }
+
+    private static _GetAspectGap(variantAspect: number, aspect: number): number {
+        return Math.abs(Math.log(variantAspect / aspect));
+    }
+
+    private _generateVariantAspects(): Float64Array {
+        const meshes = RocksThreeActor._GetVariantMeshes();
+        const aspects = new Float64Array(meshes.length);
+        meshes.forEach((mesh, variant) => {
+            aspects[variant] = RocksThreeActor._GetHeight(mesh) / (2 * RocksThreeActor._GetFootprint(mesh).radius);
+        });
+        return aspects;
+    }
+
+    private _generateMaterial(): ToonThreeMaterial {
+        const material = new ToonThreeMaterial(RocksThreeActor._DEFAULT_MATERIAL_PARAMETERS);
+        const grazing = normalView.dot(positionViewDirection).abs().oneMinus();
+        const edge = smoothstep(RocksThreeActor._REVEAL_RIM_START, 1, grazing);
         const revealStrength = this._horn.getRevealNode(positionWorld).min(1);
         const reveal = color(RocksThreeActor._REVEAL_COLOR)
             .mul(revealStrength)
@@ -71,14 +158,28 @@ export default class RocksThreeActor extends ThreeActorBase {
         const isRevealed = step(RocksThreeActor._REVEALED_THRESHOLD, revealStrength);
         material.opacityNode = float(1).sub(this._noisyFog.getLostInFogNode().mul(float(1).sub(isRevealed)));
         material.alphaTestNode = interleavedGradientNoise(screenCoordinate.xy);
-        material.emissiveNode = diffuseColor.rgb.mul(this._lantern.getLightNode(positionWorld, normalWorld));
-        material.outputNode = output.add(vec4(reveal, 0));
+        const lanternLight = this._lantern.getLightNode(positionWorld, normalWorld);
+        material.emissiveNode = diffuseColor.rgb.mul(material.getBandedLightNode(lanternLight));
+        const aboveWaterline = smoothstep(0, this._waterlineBlend, positionWorld.y);
+        const brightness = mix(float(1), this._brightness, aboveWaterline);
+        material.outputNode = vec4(output.rgb.mul(brightness).add(reveal), output.a);
         return material;
     }
 
-    private _generateMesh(): InstancedMesh {
-        const mesh = new InstancedMesh(this._geometry, this._material, RocksModel.maxCount);
-        mesh.count = 0;
+    private _generateMesh(): BatchedMesh {
+        const variants = RocksThreeActor._GetVariantMeshes();
+        let vertexCount = 0;
+        let indexCount = 0;
+        for (const variant of variants) {
+            vertexCount += variant.geometry.getAttribute('position').count;
+            indexCount += variant.geometry.index?.count ?? 0;
+        }
+        const mesh = new BatchedMesh(RocksModel.maxCount, vertexCount, indexCount, this._material);
+        for (const variant of variants) {
+            const unitGeometry = RocksThreeActor._ToUnitGeometry(variant);
+            mesh.addGeometry(unitGeometry);
+            unitGeometry.dispose();
+        }
         mesh.castShadow = true;
         mesh.receiveShadow = true;
         this.add(mesh);
@@ -113,20 +214,64 @@ export default class RocksThreeActor extends ThreeActorBase {
     private _updateInstances(): void {
         for (let index = 0; index < RocksModel.count; index++) {
             const size = RocksModel.getSize(index);
-            const tiltX = RocksModel.getTiltX(index);
-            const tiltZ = RocksModel.getTiltZ(index);
-            const tiltLift = (size / 2) * (Math.abs(Math.sin(tiltX)) + Math.abs(Math.sin(tiltZ)));
-            const sink = RocksThreeActor._SINK + tiltLift;
-            this._instance.position.set(RocksModel.getX(index), -sink, RocksModel.getZ(index));
-            this._instance.rotation.set(tiltX, RocksModel.getRotation(index), tiltZ);
-            this._instance.scale.set(size, RocksModel.getHeight(index) + sink, size);
+            this._instance.position.set(RocksModel.getX(index), 0, RocksModel.getZ(index));
+            this._instance.rotation.set(
+                RocksModel.getTiltX(index),
+                RocksModel.getRotation(index),
+                RocksModel.getTiltZ(index)
+            );
+            this._instance.scale.set(size, RocksModel.getHeight(index), size);
             this._instance.updateMatrix();
+            this._showRock(index, this._getVariant(index));
             this._mesh.setMatrixAt(index, this._instance.matrix);
         }
-        this._mesh.count = RocksModel.count;
-        this._mesh.instanceMatrix.needsUpdate = true;
+        for (let index = RocksModel.count; index < this._mesh.instanceCount; index++) {
+            this._mesh.setVisibleAt(index, false);
+        }
         this._mesh.computeBoundingSphere();
         this._isDirty = false;
+    }
+
+    private _showRock(index: number, variant: number): void {
+        if (index < this._mesh.instanceCount) this._mesh.setGeometryIdAt(index, variant);
+        else this._mesh.addInstance(variant);
+        this._mesh.setVisibleAt(index, true);
+    }
+
+    private _getVariant(index: number): number {
+        const aspect = RocksModel.getHeight(index) / RocksModel.getSize(index);
+        let closestVariant = 0;
+        let closestGap = Infinity;
+        let candidateCount = 0;
+        let variant = 0;
+        for (const variantAspect of this._variantAspects) {
+            const gap = RocksThreeActor._GetAspectGap(variantAspect, aspect);
+            if (gap <= RocksThreeActor._MAX_ASPECT_GAP) candidateCount++;
+            if (gap < closestGap) {
+                closestGap = gap;
+                closestVariant = variant;
+            }
+            variant++;
+        }
+        if (candidateCount === 0) return closestVariant;
+        let pick = Math.floor(this._getRockRandom(index) * candidateCount);
+        variant = 0;
+        for (const variantAspect of this._variantAspects) {
+            if (RocksThreeActor._GetAspectGap(variantAspect, aspect) <= RocksThreeActor._MAX_ASPECT_GAP) {
+                if (pick === 0) return variant;
+                pick--;
+            }
+            variant++;
+        }
+        return closestVariant;
+    }
+
+    private _getRockRandom(index: number): number {
+        const scale = RocksThreeActor._POSITION_HASH_SCALE;
+        const x = Math.round(RocksModel.getX(index) * scale);
+        const z = Math.round(RocksModel.getZ(index) * scale);
+        this._variantRng.reset(Rng.DeriveSeed(x, z));
+        return this._variantRng.next();
     }
 
     public override update(dt: number): void {
@@ -139,9 +284,21 @@ export default class RocksThreeActor extends ThreeActorBase {
     }
 
     public override dispose(): void {
-        this._geometry.dispose();
         this._material.dispose();
-        this._mesh.dispose();
+        this._mesh.geometry.dispose();
         super.dispose();
+    }
+
+    public override setupDebug(folder: FolderApi): void {
+        const rocksFolder = folder.addFolder({ title: 'Rocks', expanded: false });
+        super.setupDebug(rocksFolder);
+        rocksFolder.addBinding(this._brightness, 'value', { label: 'brightness', min: 0, max: 1, step: 0.01 });
+        rocksFolder.addBinding(this._waterlineBlend, 'value', {
+            label: 'waterlineBlend',
+            min: 0.01,
+            max: 5,
+            step: 0.01,
+        });
+        this._material.setupDebug(rocksFolder, 'Material');
     }
 }

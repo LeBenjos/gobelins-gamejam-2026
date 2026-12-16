@@ -44,6 +44,7 @@ export default class LampPowerThreeBehavior extends ThreeBehaviorBase<SpotLight>
 
     private _applyPower(power: number): void {
         this._target.intensity = power * this._params.maxIntensity;
+        this._target.shadow.autoUpdate = power > 0;
         this._material.emissiveIntensity = power;
         if (!this._beamMaterial) return;
         const fogBoost = 1 + this._params.fogBeamBoost * ZoneModel.getBoatWeight(ZoneId.FOG);
