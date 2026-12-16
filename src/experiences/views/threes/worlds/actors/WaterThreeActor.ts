@@ -4,6 +4,7 @@ import BoatModel from '@/models/BoatModel';
 import LevelModel from '@/models/LevelModel';
 import LighthouseModel from '@/models/LighthouseModel';
 import StormModel from '@/models/StormModel';
+import type HornThreeShader from '@/shaders/threes/HornThreeShader';
 import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
 import type LanternThreeShader from '@/shaders/threes/LanternThreeShader';
 import type Waves from '@/tools/Waves';
@@ -26,6 +27,7 @@ export default class WaterThreeActor extends ThreeActorBase {
     private readonly _waves: Waves;
     private readonly _lantern: LanternThreeShader;
     private readonly _lampBeam: LampBeamThreeShader;
+    private readonly _horn: HornThreeShader;
     private readonly _geometry: PlaneGeometry;
     private readonly _texture: CanvasTexture;
     private readonly _bands: OceanBand[];
@@ -33,11 +35,12 @@ export default class WaterThreeActor extends ThreeActorBase {
     private readonly _material: WaterThreeMaterial;
     private readonly _mesh: Mesh;
 
-    constructor(waves: Waves, lantern: LanternThreeShader, lampBeam: LampBeamThreeShader) {
+    constructor(waves: Waves, lantern: LanternThreeShader, lampBeam: LampBeamThreeShader, horn: HornThreeShader) {
         super();
         this._waves = waves;
         this._lantern = lantern;
         this._lampBeam = lampBeam;
+        this._horn = horn;
         this._geometry = this._generateGeometry();
         this._texture = this._generateTexture();
         this._bands = this._generateBands();
@@ -69,7 +72,15 @@ export default class WaterThreeActor extends ThreeActorBase {
     }
 
     private _generateMaterial(): WaterThreeMaterial {
-        return new WaterThreeMaterial(this._waves, this._texture, this._bands, this._lantern, this._lampBeam);
+        return new WaterThreeMaterial(
+            this._waves,
+            this._texture,
+            this._bands,
+            this._lantern,
+            this._lampBeam,
+            this._horn,
+            WaterThreeActor._SIZE
+        );
     }
 
     private _generateMesh(): Mesh {

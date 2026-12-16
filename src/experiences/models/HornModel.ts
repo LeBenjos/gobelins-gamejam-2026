@@ -12,8 +12,8 @@ interface HornParams {
 class HornModel {
     private static readonly _DEFAULT_PARAMS: HornParams = {
         cooldown: 30,
-        range: 160,
-        waveSpeed: 100,
+        range: 70,
+        waveSpeed: 20,
         revealDuration: 4,
     };
 

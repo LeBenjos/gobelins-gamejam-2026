@@ -1,3 +1,4 @@
+import type HornThreeShader from '@/shaders/threes/HornThreeShader';
 import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
 import type LanternThreeShader from '@/shaders/threes/LanternThreeShader';
 import type Waves from '@/tools/Waves';
@@ -12,8 +13,10 @@ import {
     Fn,
     If,
     materialRoughness,
+    max,
     mix,
     modelWorldMatrix,
+    output,
     positionGeometry,
     positionWorld,
     sin,
@@ -77,6 +80,7 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
     private static readonly _FOAM_BREAKUP: number = 0.5;
     private static readonly _CREST_START: number = -0.2;
     private static readonly _CREST_END: number = 0.8;
+    private static readonly _HORN_EDGE_FADE: number = 8;
     private static readonly _DEFAULT_PARAMETERS: MeshStandardNodeMaterialParameters = {
         roughness: 0.06,
         metalness: 0,
@@ -120,7 +124,9 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
         foamMap: Texture,
         bands: OceanBand[],
         lantern: LanternThreeShader,
-        lampBeam: LampBeamThreeShader
+        lampBeam: LampBeamThreeShader,
+        horn: HornThreeShader,
+        size: number
     ) {
         super(WaterThreeMaterial._DEFAULT_PARAMETERS);
         this._waves = waves;
@@ -142,6 +148,14 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
         this.normalNode = transformNormalToView(this._surfaceNormal);
         this.roughnessNode = this._alpha.sqrt();
         this.emissiveNode = this._generateEmissiveNode(lantern, lampBeam);
+        this.outputNode = vec4(output.rgb.add(this._generateHornWaveNode(horn, size)), output.a);
+    }
+
+    private _generateHornWaveNode(horn: HornThreeShader, size: number): Node<'vec3'> {
+        const border = positionGeometry.xz.abs();
+        const edgeDistance = float(size / 2).sub(max(border.x, border.y));
+        const inPlane = smoothstep(0, WaterThreeMaterial._HORN_EDGE_FADE, edgeDistance);
+        return horn.getWaveLightNode(positionWorld).mul(inPlane);
     }
 
     private _generateGridNode(): Node<'vec2'> {
