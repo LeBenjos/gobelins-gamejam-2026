@@ -312,9 +312,8 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
 
     private _generateDust(): Sprite {
         const dust = new Sprite(this._dustMaterial);
-        dust.count = BoatThreeActor._DUST_COUNT;
+        dust.count = 0;
         dust.frustumCulled = false;
-        dust.visible = false;
         dust.layers.set(ThreeLayerId.SOFT);
         this.add(dust);
         return dust;

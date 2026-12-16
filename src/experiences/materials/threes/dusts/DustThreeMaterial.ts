@@ -163,4 +163,8 @@ export default class DustThreeMaterial extends SpriteNodeMaterial {
     public get isActive(): boolean {
         return this._time.value - this._lastBirth < this._lifetime.value;
     }
+
+    public get count(): number {
+        return this._count;
+    }
 }

@@ -131,7 +131,7 @@ export default class HullDebrisThreeBehavior extends ThreeBehaviorBase {
         }
         this._flyingCount = 0;
         this._dustMaterial.clear();
-        this._dust.visible = false;
+        this._dust.count = 0;
     }
 
     private _updateLevel(): void {
@@ -201,7 +201,7 @@ export default class HullDebrisThreeBehavior extends ThreeBehaviorBase {
             this._dustVelocity.z += BoatModel.velocityZ * dustBoatVelocityShare;
             this._dustMaterial.emit(this._dustOrigin, this._dustVelocity, dustSize * this._getSpread());
         }
-        this._dust.visible = true;
+        this._dust.count = this._dustMaterial.count;
     }
 
     private _getSpread(): number {
@@ -230,12 +230,12 @@ export default class HullDebrisThreeBehavior extends ThreeBehaviorBase {
 
     private _updateDust(dt: number): void {
         this._dustMaterial.update(dt);
-        this._dust.visible = this._dustMaterial.isActive;
+        this._dust.count = this._dustMaterial.isActive ? this._dustMaterial.count : 0;
     }
 
     public override update(dt: number): void {
         this._updateLevel();
-        if (this._dust.visible) this._updateDust(dt);
+        if (this._dust.count > 0) this._updateDust(dt);
         if (this._flyingCount === 0) return;
         this._readTarget();
         for (const debris of this._debris) if (debris.mesh.visible) this._move(debris, dt);
