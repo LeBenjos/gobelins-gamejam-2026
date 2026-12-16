@@ -346,12 +346,12 @@ def export(file_name, copies, extras=False):
 
 
 boat_frame = get_boat_frame()
-boat = copy_boat('Bateau', boat_frame)
+boats = [copy_boat(name, boat_frame) for name in ('Bateau', 'BateauAbime', 'BateauCasse')]
 export(
     'boat.glb',
     [
-        boat,
-        create_water_mask(boat),
+        *boats,
+        create_water_mask(boats[0]),
         copy_pivot('Lampe', boat_frame, 'Spot.002'),
         copy_pivot('Verre', boat_frame, 'Spot.002'),
     ],

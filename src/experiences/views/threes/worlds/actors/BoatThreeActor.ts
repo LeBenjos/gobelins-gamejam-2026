@@ -1,6 +1,7 @@
 import BoatFloatThreeBehavior from '@/behaviors/threes/BoatFloatThreeBehavior';
 import BoatMotionThreeBehavior from '@/behaviors/threes/BoatMotionThreeBehavior';
 import HullBlinkThreeBehavior from '@/behaviors/threes/HullBlinkThreeBehavior';
+import HullDamageThreeBehavior from '@/behaviors/threes/HullDamageThreeBehavior';
 import LampAimThreeBehavior from '@/behaviors/threes/LampAimThreeBehavior';
 import LampPowerThreeBehavior from '@/behaviors/threes/LampPowerThreeBehavior';
 import { AssetId } from '@/constants/AssetId';
@@ -92,6 +93,7 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
     private readonly _motionBehavior: BoatMotionThreeBehavior;
     private readonly _floatBehavior: BoatFloatThreeBehavior;
     private readonly _hullBlinkBehavior: HullBlinkThreeBehavior;
+    private readonly _hullDamageBehavior: HullDamageThreeBehavior;
     private readonly _lampAimBehavior: LampAimThreeBehavior;
     private readonly _lampPowerBehavior: LampPowerThreeBehavior;
 
@@ -118,6 +120,7 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
         this._motionBehavior = this._generateMotionBehavior();
         this._floatBehavior = this._generateFloatBehavior();
         this._hullBlinkBehavior = this._generateHullBlinkBehavior();
+        this._hullDamageBehavior = this._generateHullDamageBehavior();
         this._lampAimBehavior = this._generateLampAimBehavior();
         this._lampPowerBehavior = this._generateLampPowerBehavior();
     }
@@ -236,6 +239,16 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
 
     private _generateHullBlinkBehavior(): HullBlinkThreeBehavior {
         return this._addBehavior(new HullBlinkThreeBehavior(this._hull));
+    }
+
+    private _generateHullDamageBehavior(): HullDamageThreeBehavior {
+        const damaged = this._getObjectByName<Mesh>(Object3DId.BOAT_DAMAGED, Mesh);
+        const broken = this._getObjectByName<Mesh>(Object3DId.BOAT_BROKEN, Mesh);
+        damaged.removeFromParent();
+        broken.removeFromParent();
+        return this._addBehavior(
+            new HullDamageThreeBehavior(this._hull, [this._hull.geometry, damaged.geometry, broken.geometry])
+        );
     }
 
     private _generateLampAimBehavior(): LampAimThreeBehavior {
