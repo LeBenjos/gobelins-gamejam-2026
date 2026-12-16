@@ -6,6 +6,7 @@ import { ViewId } from '@/constants/ViewId';
 import GyroDynamoManager from '@/managers/GyroDynamoManager';
 import TickerManager from '@/managers/TickerManager';
 import GameModel from '@/models/GameModel';
+import HornModel from '@/models/HornModel';
 import HullModel from '@/models/HullModel';
 import LampModel from '@/models/LampModel';
 import StormModel from '@/models/StormModel';
@@ -25,6 +26,7 @@ export default class HudHTMLView extends HTMLViewBase {
     private static readonly _LAMP_SELECTOR: string = '.hud-lamp';
     private static readonly _LAMP_FILL_SELECTOR: string = '.hud-lamp-fill';
     private static readonly _ALERT_SELECTOR: string = '.hud-alert';
+    private static readonly _HORN_SELECTOR: string = '.hud-horn';
     private static readonly _SAILING_CLASS_NAME: string = 'is-sailing';
     private static readonly _CRITICAL_CLASS_NAME: string = 'is-critical';
     private static readonly _RUNNING_OUT_CLASS_NAME: string = 'is-running-out';
@@ -32,9 +34,12 @@ export default class HudHTMLView extends HTMLViewBase {
     private static readonly _HEATING_CLASS_NAME: string = 'is-heating';
     private static readonly _OVERLOADED_CLASS_NAME: string = 'is-overloaded';
     private static readonly _CALIBRATING_CLASS_NAME: string = 'is-calibrating';
+    private static readonly _READY_CLASS_NAME: string = 'is-ready';
     private static readonly _HEATING_THRESHOLD: number = 0.05;
     private static readonly _CHARGE_PROPERTY: string = '--charge';
     private static readonly _CHARGE_STEPS: number = 100;
+    private static readonly _READINESS_PROPERTY: string = '--readiness';
+    private static readonly _READINESS_STEPS: number = 300;
     private static readonly _FLASH_OPACITY: number = 0.45;
     private static readonly _FLASH_DURATION: number = 0.6;
     private static readonly _FLASH_EASE: string = 'power2.out';
@@ -49,6 +54,7 @@ export default class HudHTMLView extends HTMLViewBase {
     private readonly _lamp: HTMLDivElement;
     private readonly _lampFill: HTMLSpanElement;
     private readonly _alert: HTMLParagraphElement;
+    private readonly _horn: HTMLDivElement;
     private readonly _cells: IconHTMLComponent[] = [];
     private _isShownSailing = false;
     private _shownHullPoints = -1;
@@ -61,6 +67,8 @@ export default class HudHTMLView extends HTMLViewBase {
     private _isAlertShownOverloaded = false;
     private _isAlertShownCalibrating = false;
     private _shownDevice: InputDevice | null = null;
+    private _shownReadinessStep = -1;
+    private _isHornShownReady = false;
 
     constructor() {
         super(ViewId.HTML_HUD, HTMLLayerId.UI_1, DomUtils.CreateElement(markup, HTMLDivElement));
@@ -76,6 +84,7 @@ export default class HudHTMLView extends HTMLViewBase {
         this._lamp = DomUtils.GetElement(this._htmlElement, HudHTMLView._LAMP_SELECTOR, HTMLDivElement);
         this._lampFill = DomUtils.GetElement(this._htmlElement, HudHTMLView._LAMP_FILL_SELECTOR, HTMLSpanElement);
         this._alert = DomUtils.GetElement(this._htmlElement, HudHTMLView._ALERT_SELECTOR, HTMLParagraphElement);
+        this._horn = DomUtils.GetElement(this._htmlElement, HudHTMLView._HORN_SELECTOR, HTMLDivElement);
     }
 
     public override init(): void {
@@ -107,6 +116,9 @@ export default class HudHTMLView extends HTMLViewBase {
         this._isAlertShownCalibrating = false;
         this._shownDevice = null;
         this._alert.classList.remove(HudHTMLView._OVERLOADED_CLASS_NAME, HudHTMLView._CALIBRATING_CLASS_NAME);
+        this._shownReadinessStep = -1;
+        this._isHornShownReady = false;
+        this._horn.classList.remove(HudHTMLView._READY_CLASS_NAME);
     }
 
     private _addCallbacks(): void {
@@ -212,11 +224,24 @@ export default class HudHTMLView extends HTMLViewBase {
         this._alert.dataset.device = device;
     }
 
+    private _updateHorn(): void {
+        const step = Math.round(HornModel.readiness * HudHTMLView._READINESS_STEPS);
+        if (step !== this._shownReadinessStep) {
+            this._shownReadinessStep = step;
+            this._horn.style.setProperty(HudHTMLView._READINESS_PROPERTY, String(step / HudHTMLView._READINESS_STEPS));
+        }
+        const isReady = HornModel.isReady;
+        if (isReady === this._isHornShownReady) return;
+        this._isHornShownReady = isReady;
+        this._horn.classList.toggle(HudHTMLView._READY_CLASS_NAME, isReady);
+    }
+
     private readonly _update = (): void => {
         this._updateSailing();
         this._updateHull();
         this._updateStorm();
         this._updateLamp();
         this._updateAlert();
+        this._updateHorn();
     };
 }

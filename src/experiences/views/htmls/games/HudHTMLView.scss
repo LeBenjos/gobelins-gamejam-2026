@@ -6,6 +6,16 @@ $hullCellSize: toVw(67px);
 $lampBarWidth: toVw(1002px);
 $lampBarHeight: toVw(60px);
 $lampBarRadius: toVw(10px);
+$hornSize: toVw(271px);
+$hornCenter: 135.4px 135.4px;
+$hornArcLength: 790.31;
+$hornRingWidth: 9.43374;
+$hornConeWidth: 18.8675;
+$hornPingWidth: 4;
+$hornPingStartScale: 0.1485;
+$hornPulseDuration: 0.8s;
+$hornSweepDuration: 3s;
+$hornPingDuration: 1.5s;
 
 @mixin dangerText {
     color: $tertiary;
@@ -34,7 +44,8 @@ body {
             }
 
             .hud-hull,
-            .hud-lamp {
+            .hud-lamp,
+            .hud-horn {
                 position: absolute;
                 display: flex;
                 align-items: center;
@@ -44,7 +55,8 @@ body {
 
             &.is-sailing {
                 .hud-hull,
-                .hud-lamp {
+                .hud-lamp,
+                .hud-horn {
                     opacity: 1;
                 }
             }
@@ -127,6 +139,73 @@ body {
                 clip-path: inset(0 calc((1 - var(--charge, 1)) * 100%) 0 0 round $lampBarRadius);
             }
 
+            .hud-horn {
+                right: $hudInset;
+                bottom: $hudInset;
+                width: $hornSize;
+                height: $hornSize;
+
+                &.is-ready {
+                    .hud-horn-dot {
+                        animation: none;
+                    }
+
+                    .hud-horn-cone {
+                        animation: hud-horn-sweep $hornSweepDuration linear infinite;
+                    }
+
+                    .hud-horn-ping {
+                        animation: hud-horn-ping $hornPingDuration linear infinite;
+                    }
+                }
+            }
+
+            .hud-horn-sonar {
+                display: block;
+                width: 100%;
+                height: 100%;
+                overflow: visible;
+            }
+
+            .hud-horn-dot {
+                fill: $primary;
+                animation: hud-horn-pulse $hornPulseDuration ease-in-out infinite alternate;
+            }
+
+            .hud-horn-ring {
+                stroke: $primary;
+                stroke-width: $hornRingWidth;
+            }
+
+            .hud-horn-cone {
+                stroke: $primary;
+                stroke-width: $hornConeWidth;
+                transform-box: view-box;
+                transform-origin: $hornCenter;
+                animation: hud-horn-pulse $hornPulseDuration ease-in-out infinite alternate;
+            }
+
+            .hud-horn-ping {
+                stroke: $primary;
+                stroke-width: $hornPingWidth;
+                opacity: 0;
+                transform-box: view-box;
+                transform-origin: $hornCenter;
+            }
+
+            .hud-horn-track {
+                stroke: $white;
+                stroke-opacity: 0.34;
+                stroke-width: $hornRingWidth;
+            }
+
+            .hud-horn-arc {
+                stroke: $white;
+                stroke-width: $hornRingWidth;
+                stroke-dasharray: $hornArcLength;
+                stroke-dashoffset: calc((1 - var(--readiness, 1)) * #{$hornArcLength});
+            }
+
             .hud-alert {
                 @include textPrimary;
                 @include dangerText;
@@ -173,5 +252,33 @@ body {
 @keyframes hud-lamp-blink {
     to {
         opacity: 0.35;
+    }
+}
+
+@keyframes hud-horn-pulse {
+    from {
+        opacity: 0.35;
+    }
+
+    to {
+        opacity: 0.8;
+    }
+}
+
+@keyframes hud-horn-sweep {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes hud-horn-ping {
+    from {
+        opacity: 0.7;
+        transform: scale($hornPingStartScale);
+    }
+
+    to {
+        opacity: 0;
+        transform: scale(1);
     }
 }

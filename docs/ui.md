@@ -148,10 +148,11 @@ video.setVideoId(VideoId.CRANK_ROTATION);
 
 `GameThreeView._STATE_HTML_VIEW_IDS` lists the views of each `GameState`; views of the previous state that are not in the new list are hidden. `READY` shows the HUD and `ReadyHTMLView`, `SAILING` the HUD alone, `GAME_OVER` `GameOverHTMLView` alone.
 
-- **HUD** (`HudHTMLView`, `UI_1`): hull and lamp show only while sailing (`is-sailing`), so the ready screen keeps the storm timer alone.
+- **HUD** (`HudHTMLView`, `UI_1`): hull, lamp and horn show only while sailing (`is-sailing`), so the ready screen keeps the storm timer alone.
     - **Coque**: one `IconHTMLComponent` per hull point, `CELL_FILL` or `CELL_EMPTY`. When `HullModel.isCritical` (at most `criticalPoints` left, 2 by default) the full cells turn `CELL_FILL_DYING` and the label red.
     - **Tempête**: the time left before the storm wins (`StormModel.remainingTime`, from `timeLimit`, 3 min), `m:ss`. It turns red when `StormModel.isRunningOut` (`warningTime`, 10 s); at 0 `StormModel.onTimeOut` ends the run.
     - **Lampe**: the frame `images/progress-full.svg` is drawn on the bar's `::after`; `.hud-lamp-fill`, a `$primary` rounded rectangle under the frame (drawn on `::after`, so the frame stays on top while the fill blinks), is cut by `clip-path: inset()` from the right by `1 - --charge`, so its rounded corners never stretch. The SVG's drop shadow is a CSS `drop-shadow` on the bar, so it follows the fill. Low charge or overheating turn the fill red and make it blink.
+    - **Corne** (bottom right): a sonar drawn as an SVG inline in `HudHTMLView.html` (not an `<img>`, so code and CSS reach its parts), roughened by one shared filter `#hud-horn-grain`. `.hud-horn-arc`, the white outer arc, fills clockwise from the top with `HornModel.readiness` (0 when the horn sounds, 1 after `cooldown`, 30 s), passed as `--readiness` to its `stroke-dashoffset`. While it charges the cone and the centre dot pulse; once `HornModel.isReady` (`is-ready`) the cone sweeps around and a ring pings out from the centre. The standalone `images/sonar-charging.svg` and `images/sonar-active.svg` are the same two states, animated in SMIL, for reference.
 - **Game over** (`GameOverHTMLView`, `UI_2`): header, title and paragraph come from `GameOverTextRegistry`, a table of texts by `GameOverTextId`. `GameModel` draws one at random when the run is lost (never the same twice in a row) and exposes it as `gameOverTextId`. **Add a text:** its id in `constants/GameOverTextId.ts`, its entry in `registries/GameOverTextRegistry.ts`, the id in `GameModel._GAME_OVER_TEXT_IDS`. A (either gamepad, after `menuInputDelay`) replays a new map from `READY`; without input the game goes back to the title after `gameOverDuration` (30 s).
 
 ## Screens in the mockups
@@ -160,7 +161,7 @@ Where each screen of the mockups goes, as decided for the UI work. All but the n
 
 | Screen                                 | Layer         | Built with                                                                  |
 | -------------------------------------- | ------------- | --------------------------------------------------------------------------- |
-| HUD (Coque, Tempête, Lampe)            | `UI_1`        | hull cell icons, `textPrimary`, lamp bar frame                              |
+| HUD (Coque, Tempête, Lampe, Corne)     | `UI_1`        | hull cell icons, `textPrimary`, lamp bar frame, inline sonar SVG            |
 | Title, pitch, tutorial                 | `UI_2`        | `textPrimaryTitle`, `textPrimaryParagraph`, videos, `brushBorder($primary)` |
 | "Êtes-vous prêts ?", game over         | `UI_2`        | `textPrimaryTitle`, `textPrimaryParagraph`, `textCta` + `BUTTON_A`          |
 | Notes card ("Notes retrouvées à bord") | `UI_3`        | paper card, `brushBorder`, `textNotesTitle`, `textNotesParagraph`           |
