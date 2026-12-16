@@ -96,6 +96,7 @@ class GameManager {
         switch (GameModel.state) {
             case GameState.MENU:
                 ViewpointModel.update(dt);
+                StormModel.updateWeather(dt);
                 break;
             case GameState.SAILING:
                 this._updateSailing(dt);

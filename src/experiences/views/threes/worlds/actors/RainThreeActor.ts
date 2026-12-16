@@ -8,13 +8,14 @@ import { AdditiveBlending, Color, Sprite, Vector3 } from 'three';
 import {
     abs,
     atan,
+    cameraPosition,
     cameraViewMatrix,
+    dot,
     float,
     hash,
     instanceIndex,
     min,
     mod,
-    modelWorldMatrixInverse,
     positionView,
     positionWorld,
     sin,
@@ -38,6 +39,7 @@ interface RainParams {
 export default class RainThreeActor extends ThreeActorBase {
     private static readonly _MAX_COUNT: number = 12000;
     private static readonly _BOX_SIZE: Vector3 = new Vector3(36, 14, 36);
+    private static readonly _UP: Vector3 = new Vector3(0, 1, 0);
     private static readonly _BOX_BOTTOM: number = -1;
     private static readonly _EDGE_FADE: number = 4;
     private static readonly _SEED_Y: number = 7919;
@@ -52,6 +54,10 @@ export default class RainThreeActor extends ThreeActorBase {
     private static readonly _DEFAULT_LANTERN_REACH: number = 1.5;
     private static readonly _DEFAULT_BEAM_STRENGTH: number = 2;
     private static readonly _DEFAULT_FLASH_STRENGTH: number = 1.5;
+    private static readonly _DEFAULT_LIGHTHOUSE_AMBIENT: number = 0.15;
+    private static readonly _DEFAULT_LIGHTHOUSE_BACKLIGHT: number = 1.5;
+    private static readonly _DEFAULT_LIGHTHOUSE_SHARPNESS: number = 6;
+    private static readonly _DEFAULT_LIGHTHOUSE_REACH: number = 120;
     private static readonly _DEFAULT_NEAR_FADE_START: number = 0.8;
     private static readonly _DEFAULT_NEAR_FADE_END: number = 2.5;
     private static readonly _DEFAULT_PARAMS: RainParams = {
@@ -73,11 +79,23 @@ export default class RainThreeActor extends ThreeActorBase {
     private readonly _lanternReach: UniformNode<'float', number> = uniform(RainThreeActor._DEFAULT_LANTERN_REACH);
     private readonly _beamStrength: UniformNode<'float', number> = uniform(RainThreeActor._DEFAULT_BEAM_STRENGTH);
     private readonly _flashStrength: UniformNode<'float', number> = uniform(RainThreeActor._DEFAULT_FLASH_STRENGTH);
+    private readonly _lighthouseAmbient: UniformNode<'float', number> = uniform(
+        RainThreeActor._DEFAULT_LIGHTHOUSE_AMBIENT
+    );
+    private readonly _lighthouseBacklight: UniformNode<'float', number> = uniform(
+        RainThreeActor._DEFAULT_LIGHTHOUSE_BACKLIGHT
+    );
+    private readonly _lighthouseSharpness: UniformNode<'float', number> = uniform(
+        RainThreeActor._DEFAULT_LIGHTHOUSE_SHARPNESS
+    );
+    private readonly _lighthouseReach: UniformNode<'float', number> = uniform(RainThreeActor._DEFAULT_LIGHTHOUSE_REACH);
     private readonly _nearFadeStart: UniformNode<'float', number> = uniform(RainThreeActor._DEFAULT_NEAR_FADE_START);
     private readonly _nearFadeEnd: UniformNode<'float', number> = uniform(RainThreeActor._DEFAULT_NEAR_FADE_END);
     private readonly _center: UniformNode<'vec3', Vector3> = uniform(new Vector3());
     private readonly _offset: UniformNode<'vec3', Vector3> = uniform(new Vector3());
     private readonly _velocity: UniformNode<'vec3', Vector3> = uniform(new Vector3(0, -1, 0));
+    private readonly _worldAnchor: UniformNode<'float', number> = uniform(1);
+    private readonly _localVelocity = new Vector3();
     private readonly _material: SpriteNodeMaterial;
     private readonly _sprite: Sprite;
 
@@ -98,9 +116,10 @@ export default class RainThreeActor extends ThreeActorBase {
             fog: false,
         });
         const size = vec3(RainThreeActor._BOX_SIZE);
-        const corner = this._center.sub(size.mul(0.5));
-        const local = this._generateLocalNode(size, corner);
-        material.positionNode = modelWorldMatrixInverse.mul(vec4(corner.add(local), 1)).xyz;
+        const halfSize = size.mul(0.5);
+        const anchor = this._center.sub(halfSize).mul(this._worldAnchor);
+        const local = this._generateLocalNode(size, anchor);
+        material.positionNode = local.sub(halfSize);
         material.scaleNode = vec2(this._width, this._length);
         material.rotationNode = this._generateRotationNode();
         material.colorNode = this._generateColorNode();
@@ -108,7 +127,7 @@ export default class RainThreeActor extends ThreeActorBase {
         return material;
     }
 
-    private _generateLocalNode(size: Node<'vec3'>, corner: Node<'vec3'>): Node<'vec3'> {
+    private _generateLocalNode(size: Node<'vec3'>, anchor: Node<'vec3'>): Node<'vec3'> {
         const seed = vec3(
             hash(instanceIndex),
             hash(instanceIndex.add(RainThreeActor._SEED_Y)),
@@ -117,7 +136,7 @@ export default class RainThreeActor extends ThreeActorBase {
         const speedScale = float(1).add(
             hash(instanceIndex.add(RainThreeActor._SEED_SPEED)).mul(2).sub(1).mul(this._speedSpread)
         );
-        return mod(seed.mul(size).add(this._offset.mul(speedScale)).sub(corner), size);
+        return mod(seed.mul(size).add(this._offset.mul(speedScale)).sub(anchor), size);
     }
 
     private _generateRotationNode(): Node<'float'> {
@@ -129,7 +148,23 @@ export default class RainThreeActor extends ThreeActorBase {
         const lantern = this._generateLanternNode();
         const beam = this._lampBeam.getLightNode(positionWorld).mul(this._beamStrength);
         const flash = this._noisyFog.flashNode.mul(this._flashStrength);
-        return this._color.mul(lantern.add(beam)).add(flash).mul(this._noisyFog.getVisibilityNode());
+        return this._color
+            .mul(lantern.add(beam))
+            .add(this._generateLighthouseNode().mul(this._color))
+            .add(flash)
+            .mul(this._noisyFog.getVisibilityNode());
+    }
+
+    private _generateLighthouseNode(): Node<'vec3'> {
+        const center = this._noisyFog.glowCenterNode;
+        const viewDirection = positionWorld.sub(cameraPosition).normalize();
+        const lightDirection = center.sub(cameraPosition).normalize();
+        const backlight = dot(viewDirection, lightDirection)
+            .max(0)
+            .pow(this._lighthouseSharpness)
+            .mul(this._lighthouseBacklight);
+        const falloff = float(1).sub(smoothstep(0, this._lighthouseReach, positionWorld.distance(center)));
+        return this._noisyFog.glowColorNode.mul(backlight.add(this._lighthouseAmbient)).mul(falloff);
     }
 
     private _generateLanternNode(): Node<'float'> {
@@ -169,7 +204,16 @@ export default class RainThreeActor extends ThreeActorBase {
             ViewpointModel.z + Math.cos(ViewpointModel.heading) * ahead
         );
         this._velocity.value.set(StormModel.windX * windFactor, -fallSpeed, StormModel.windZ * windFactor);
-        this._offset.value.addScaledVector(this._velocity.value, dt);
+        this._followViewpoint();
+        this._localVelocity.copy(this._velocity.value).applyAxisAngle(RainThreeActor._UP, -this._sprite.rotation.y);
+        this._offset.value.addScaledVector(this._localVelocity, dt);
+    }
+
+    private _followViewpoint(): void {
+        const isOnLighthouse = ViewpointModel.isOnLighthouse;
+        this._worldAnchor.value = isOnLighthouse ? 0 : 1;
+        this._sprite.position.copy(this._center.value);
+        this._sprite.rotation.y = isOnLighthouse ? ViewpointModel.heading : 0;
     }
 
     private _updateCount(): void {
@@ -209,6 +253,25 @@ export default class RainThreeActor extends ThreeActorBase {
         rainFolder.addBinding(this._lanternReach, 'value', { label: 'lanternReach', min: 0, max: 10, step: 0.1 });
         rainFolder.addBinding(this._beamStrength, 'value', { label: 'beamStrength', min: 0, max: 5, step: 0.05 });
         rainFolder.addBinding(this._flashStrength, 'value', { label: 'flashStrength', min: 0, max: 5, step: 0.05 });
+        rainFolder.addBinding(this._lighthouseAmbient, 'value', {
+            label: 'lighthouseAmbient',
+            min: 0,
+            max: 2,
+            step: 0.01,
+        });
+        rainFolder.addBinding(this._lighthouseBacklight, 'value', {
+            label: 'lighthouseBacklight',
+            min: 0,
+            max: 10,
+            step: 0.05,
+        });
+        rainFolder.addBinding(this._lighthouseSharpness, 'value', {
+            label: 'lighthouseSharpness',
+            min: 1,
+            max: 100,
+            step: 1,
+        });
+        rainFolder.addBinding(this._lighthouseReach, 'value', { label: 'lighthouseReach', min: 10, max: 400, step: 5 });
         rainFolder.addBinding(this._nearFadeStart, 'value', { label: 'nearFadeStart', min: 0, max: 5, step: 0.05 });
         rainFolder.addBinding(this._nearFadeEnd, 'value', { label: 'nearFadeEnd', min: 0, max: 10, step: 0.05 });
     }

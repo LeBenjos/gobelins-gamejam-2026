@@ -19,6 +19,7 @@ import BoatSprayThreeActor from './actors/BoatSprayThreeActor';
 import BoatWakeThreeActor from './actors/BoatWakeThreeActor';
 import GridThreeActor from './actors/GridThreeActor';
 import HitboxesThreeActor from './actors/HitboxesThreeActor';
+import LighthouseMistThreeActor from './actors/LighthouseMistThreeActor';
 import LighthouseThreeActor from './actors/LighthouseThreeActor';
 import MistVeilsThreeActor from './actors/MistVeilsThreeActor';
 import RainThreeActor from './actors/RainThreeActor';
@@ -100,6 +101,7 @@ export default class GameThreeView extends ThreeViewBase {
             new WhirlpoolsThreeActor(waves, atmosphere.horn, atmosphere.lampBeam),
             new MistVeilsThreeActor(atmosphere.noisyFog, atmosphere.lampBeam, boat.lampShadow),
             new LighthouseThreeActor(atmosphere.noisyFog),
+            new LighthouseMistThreeActor(atmosphere.noisyFog),
             rocks,
             new RockFoamThreeActor(foam, rocks),
             new BoatWakeThreeActor(waves, foam),

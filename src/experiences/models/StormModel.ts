@@ -2,6 +2,7 @@ import BoatModel from '@/models/BoatModel';
 import LevelModel from '@/models/LevelModel';
 import { ZoneId } from '@/constants/ZoneId';
 import LighthouseModel from '@/models/LighthouseModel';
+import ViewpointModel from '@/models/ViewpointModel';
 import ZoneModel from '@/models/ZoneModel';
 import HarmonicUtils, { type Harmonic } from '@/utils/HarmonicUtils';
 import { MathUtils } from 'three';
@@ -19,6 +20,8 @@ interface StormParams {
     lightningRate: number;
     typhoonLightningRate: number;
     rainStart: number;
+    lighthouseViewRain: number;
+    lighthouseViewLightningRate: number;
 }
 
 class StormModel {
@@ -56,6 +59,8 @@ class StormModel {
         lightningRate: 0.02,
         typhoonLightningRate: 0.15,
         rainStart: 0.05,
+        lighthouseViewRain: 0.5,
+        lighthouseViewLightningRate: 0.15,
     };
 
     private readonly _params: StormParams = { ...StormModel._DEFAULT_PARAMS };
@@ -108,17 +113,25 @@ class StormModel {
             if (this._flashTime > StormModel._FLASH_DURATION) this._flashTime = -1;
             return;
         }
-        const { lightningRate, typhoonLightningRate } = this._params;
-        const rate = MathUtils.lerp(lightningRate, typhoonLightningRate, ZoneModel.getBoatWeight(ZoneId.TYPHOON));
-        if (Math.random() < rate * dt) this._flashTime = 0;
+        if (Math.random() < this._getLightningRate() * dt) this._flashTime = 0;
+    }
+
+    private _getLightningRate(): number {
+        const { lightningRate, typhoonLightningRate, lighthouseViewLightningRate } = this._params;
+        if (ViewpointModel.isOnLighthouse) return lighthouseViewLightningRate;
+        return MathUtils.lerp(lightningRate, typhoonLightningRate, ZoneModel.getBoatWeight(ZoneId.TYPHOON));
     }
 
     public update(dt: number): void {
+        this.updateWeather(dt);
+        BoatModel.drift(this.windX, this.windZ, this._yawSpeed, dt);
+    }
+
+    public updateWeather(dt: number): void {
         this._time += dt;
         this._updateIntensity();
         this._updateWind();
         this._updateLightning(dt);
-        BoatModel.drift(this.windX, this.windZ, this._yawSpeed, dt);
     }
 
     public setupDebug(folder: FolderApi): void {
@@ -135,6 +148,8 @@ class StormModel {
         stormFolder.addBinding(this._params, 'lightningRate', { min: 0, max: 1, step: 0.01 });
         stormFolder.addBinding(this._params, 'typhoonLightningRate', { min: 0, max: 2, step: 0.01 });
         stormFolder.addBinding(this._params, 'rainStart', { min: 0, max: 0.95, step: 0.01 });
+        stormFolder.addBinding(this._params, 'lighthouseViewRain', { min: 0, max: 1, step: 0.01 });
+        stormFolder.addBinding(this._params, 'lighthouseViewLightningRate', { min: 0, max: 2, step: 0.01 });
         stormFolder.addButton({ title: 'strike' }).on('click', () => {
             this._flashTime = 0;
         });
@@ -161,7 +176,8 @@ class StormModel {
     }
 
     public get rain(): number {
-        const { rainStart } = this._params;
+        const { rainStart, lighthouseViewRain } = this._params;
+        if (ViewpointModel.isOnLighthouse) return lighthouseViewRain;
         return MathUtils.clamp((this._intensity - rainStart) / (1 - rainStart), 0, 1);
     }
 

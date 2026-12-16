@@ -1,6 +1,7 @@
 import { ZoneId } from '@/constants/ZoneId';
 import GameModel from '@/models/GameModel';
 import StormModel from '@/models/StormModel';
+import ViewpointModel from '@/models/ViewpointModel';
 import ZoneModel from '@/models/ZoneModel';
 import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
 import type LanternThreeShader from '@/shaders/threes/LanternThreeShader';
@@ -73,6 +74,7 @@ interface NoisyFogParams {
     puffHeight: number;
     puffCover: number;
     puffDrift: number;
+    lighthouseViewClouds: number;
     glowNear: number;
     glowFar: number;
     lanternClear: number;
@@ -157,6 +159,7 @@ export default class NoisyFogThreeShader {
         puffHeight: 0.25,
         puffCover: 1,
         puffDrift: 0.012,
+        lighthouseViewClouds: 0,
         glowNear: 15,
         glowFar: 90,
         lanternClear: 0.4,
@@ -213,6 +216,7 @@ export default class NoisyFogThreeShader {
     private readonly _puffHeight: UniformNode<'float', number> = uniform(1).setGroup(renderGroup);
     private readonly _puffCover: UniformNode<'float', number> = uniform(1).setGroup(renderGroup);
     private readonly _puffDrift: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _cloudVisibility: UniformNode<'float', number> = uniform(1).setGroup(renderGroup);
     private readonly _glowNear: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
     private readonly _glowFar: UniformNode<'float', number> = uniform(1).setGroup(renderGroup);
     private readonly _glowCenter: UniformNode<'vec3', Vector3> = uniform(new Vector3()).setGroup(renderGroup);
@@ -323,7 +327,11 @@ export default class NoisyFogThreeShader {
             drift: this._puffDrift,
         });
         const gap = this._glowColor.mul(this._glowSky.mul(NoisyFogThreeShader._CLOUD_GAP_SKY).add(backlight));
-        return mix(mix(gap, bank.rgb, bank.a), puffs.rgb, puffs.a);
+        const bankCover = bank.a.mul(this._cloudVisibility);
+        const overcastFlash = this._flashColor
+            .mul(this._flash.mul(this._cloudFlash))
+            .mul(float(1).sub(this._cloudVisibility));
+        return mix(mix(gap, bank.rgb, bankCover), puffs.rgb, puffs.a.mul(this._cloudVisibility)).add(overcastFlash);
     }
 
     private _getRingNode(direction: Node<'vec3'>, backlight: Node<'float'>, ring: CloudRing): Node<'vec4'> {
@@ -475,6 +483,7 @@ export default class NoisyFogThreeShader {
         this._beamClear.value = MathUtils.lerp(beamClear, fogZoneBeamClear, fogWeight);
         this._scatter.value = MathUtils.lerp(scatter, fogZoneScatter, fogWeight);
         this._flash.value = StormModel.flash;
+        this._cloudVisibility.value = ViewpointModel.isOnLighthouse ? this._params.lighthouseViewClouds : 1;
         this._applyGlowColors();
     }
 
@@ -523,6 +532,7 @@ export default class NoisyFogThreeShader {
         fogFolder.addBinding(this._params, 'puffHeight', { min: 0.01, max: 0.3, step: 0.005 });
         fogFolder.addBinding(this._params, 'puffCover', { min: 0.05, max: 1, step: 0.01 });
         fogFolder.addBinding(this._params, 'puffDrift', { min: 0, max: 0.05, step: 0.0005 });
+        fogFolder.addBinding(this._params, 'lighthouseViewClouds', { min: 0, max: 1, step: 0.01 });
         fogFolder.addBinding(this._params, 'glowNear', { min: 0, max: 200, step: 1 });
         fogFolder.addBinding(this._params, 'glowFar', { min: 1, max: 400, step: 1 });
         fogFolder.addBinding(this._params, 'lanternClear', { min: 0, max: 1, step: 0.01 });
@@ -548,5 +558,13 @@ export default class NoisyFogThreeShader {
 
     public get densityNode(): UniformNode<'float', number> {
         return this._density;
+    }
+
+    public get glowCenterNode(): UniformNode<'vec3', Vector3> {
+        return this._glowCenter;
+    }
+
+    public get glowColorNode(): UniformNode<'color', Color> {
+        return this._glowColor;
     }
 }
