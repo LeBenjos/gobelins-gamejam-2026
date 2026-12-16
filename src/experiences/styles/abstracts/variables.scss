@@ -6,6 +6,10 @@ $jet: #333333;
 $silverGrey: #aaaaaa;
 $blue: #3f79f3;
 
+$primary: #eceae4;
+$secondary: #313130;
+$tertiary: #dc171f;
+
 $hudInk: var(--screen-ink-color);
 $hudDim: color-mix(in srgb, var(--screen-ink-color) calc(var(--screen-dim-opacity) * 100%), transparent);
 $hudRed: var(--screen-alert-color);
