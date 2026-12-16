@@ -8,6 +8,7 @@ import type { FolderApi } from 'tweakpane';
 interface BoatFloatParams {
     sampleSpread: number;
     tiltFactor: number;
+    accelerationTilt: number;
     riseResponse: number;
     fallResponse: number;
 }
@@ -16,6 +17,7 @@ export default class BoatFloatThreeBehavior extends ThreeBehaviorBase {
     private static readonly _DEFAULT_PARAMS: BoatFloatParams = {
         sampleSpread: 0.8,
         tiltFactor: 1,
+        accelerationTilt: 0.03,
         riseResponse: 20,
         fallResponse: 6,
     };
@@ -29,6 +31,7 @@ export default class BoatFloatThreeBehavior extends ThreeBehaviorBase {
     private _sternHeight = 0;
     private _leftHeight = 0;
     private _rightHeight = 0;
+    private _accelerationPitch = 0;
 
     constructor(target: Object3D, waves: Waves, length: number, width: number) {
         super(target);
@@ -65,24 +68,33 @@ export default class BoatFloatThreeBehavior extends ThreeBehaviorBase {
         const stern = this._waves.getHeightAt(x - forwardX * halfLength, z - forwardZ * halfLength, time);
         const left = this._waves.getHeightAt(x + forwardZ * halfWidth, z - forwardX * halfWidth, time);
         const right = this._waves.getHeightAt(x - forwardZ * halfWidth, z + forwardX * halfWidth, time);
+        const accelerationPitch = BoatModel.acceleration * this._params.accelerationTilt;
         if (!this._isFloating) {
             this._bowHeight = bow;
             this._sternHeight = stern;
             this._leftHeight = left;
             this._rightHeight = right;
+            this._accelerationPitch = accelerationPitch;
             this._isFloating = true;
         } else {
             this._bowHeight = this._followWater(this._bowHeight, bow, dt);
             this._sternHeight = this._followWater(this._sternHeight, stern, dt);
             this._leftHeight = this._followWater(this._leftHeight, left, dt);
             this._rightHeight = this._followWater(this._rightHeight, right, dt);
+            this._accelerationPitch = MathUtils.damp(
+                this._accelerationPitch,
+                accelerationPitch,
+                this._params.fallResponse,
+                dt
+            );
         }
         const { tiltFactor } = this._params;
         const height = (this._bowHeight + this._sternHeight + this._leftHeight + this._rightHeight) / 4;
+        const lift = this._halfLength * Math.abs(Math.sin(this._accelerationPitch));
         const wavePitch = -Math.atan2(this._bowHeight - this._sternHeight, 2 * halfLength) * tiltFactor;
         const roll = Math.atan2(this._leftHeight - this._rightHeight, 2 * halfWidth) * tiltFactor;
-        this._target.position.y = height;
-        this._target.rotation.set(wavePitch, 0, roll);
+        this._target.position.y = height + lift;
+        this._target.rotation.set(wavePitch - this._accelerationPitch, 0, roll);
     }
 
     public override setupDebug(folder: FolderApi): void {
@@ -90,6 +102,7 @@ export default class BoatFloatThreeBehavior extends ThreeBehaviorBase {
         floatFolder.addBinding(this, 'isEnabled');
         floatFolder.addBinding(this._params, 'sampleSpread', { min: 0.1, max: 1.5, step: 0.05 });
         floatFolder.addBinding(this._params, 'tiltFactor', { min: 0, max: 2, step: 0.05 });
+        floatFolder.addBinding(this._params, 'accelerationTilt', { min: 0, max: 0.2, step: 0.005 });
         floatFolder.addBinding(this._params, 'riseResponse', { min: 1, max: 40, step: 0.5 });
         floatFolder.addBinding(this._params, 'fallResponse', { min: 1, max: 40, step: 0.5 });
     }

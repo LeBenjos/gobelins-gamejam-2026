@@ -52,6 +52,7 @@ class BoatModel {
     private _z = 0;
     private _heading = 0;
     private _speed = 0;
+    private _acceleration = 0;
     private _velocityX = 0;
     private _velocityZ = 0;
     private _bounceNormalX = 0;
@@ -66,6 +67,7 @@ class BoatModel {
         this._z = z;
         this._heading = heading;
         this._speed = 0;
+        this._acceleration = 0;
         this._velocityX = 0;
         this._velocityZ = 0;
         this._bounceNormalX = 0;
@@ -115,7 +117,9 @@ class BoatModel {
     private _updateSpeed(dt: number, throttle: number): void {
         const targetSpeed = this._getTargetSpeed(throttle);
         const change = this._getSpeedRate(throttle, targetSpeed) * dt;
-        this._speed += MathUtils.clamp(targetSpeed - this._speed, -change, change);
+        const speedChange = MathUtils.clamp(targetSpeed - this._speed, -change, change);
+        this._speed += speedChange;
+        this._acceleration = dt > 0 ? speedChange / dt : 0;
     }
 
     private _getTargetSpeed(throttle: number): number {
@@ -176,6 +180,7 @@ class BoatModel {
         this._sinkTime += dt;
         if (!wasSnapped && this._isSnappedAt(this._sinkTime)) this.onSnap.execute();
         this._speed = MathUtils.damp(this._speed, 0, sinkDrag, dt);
+        this._acceleration = 0;
         this._angularVelocity = MathUtils.damp(this._angularVelocity, 0, sinkDrag, dt);
         this._heading += this._angularVelocity * dt;
         this._velocityX = MathUtils.damp(this._velocityX, 0, sinkDrag, dt);
@@ -248,6 +253,10 @@ class BoatModel {
 
     public get speed(): number {
         return this._speed;
+    }
+
+    public get acceleration(): number {
+        return this._acceleration;
     }
 
     public get velocityX(): number {
