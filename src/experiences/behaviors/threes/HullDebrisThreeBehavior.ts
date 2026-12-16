@@ -1,7 +1,8 @@
 import ThreeBehaviorBase from '@/behaviors/threes/bases/ThreeBehaviorBase';
+import type DustThreeMaterial from '@/materials/threes/dusts/DustThreeMaterial';
 import BoatModel from '@/models/BoatModel';
 import HullModel from '@/models/HullModel';
-import { MathUtils, Matrix4, Quaternion, Vector3, type Mesh, type Object3D } from 'three';
+import { MathUtils, Matrix4, Quaternion, Vector3, type Mesh, type Object3D, type Sprite } from 'three';
 import type { FolderApi } from 'tweakpane';
 
 interface HullDebrisParams {
@@ -13,6 +14,11 @@ interface HullDebrisParams {
     gravity: number;
     waterDrag: number;
     lifetime: number;
+    dustPerPiece: number;
+    dustSize: number;
+    dustJitter: number;
+    dustSpeed: number;
+    dustBoatVelocityShare: number;
 }
 
 interface Debris {
@@ -37,11 +43,18 @@ export default class HullDebrisThreeBehavior extends ThreeBehaviorBase {
         gravity: 9.8,
         waterDrag: 4,
         lifetime: 3,
+        dustPerPiece: 2,
+        dustSize: 0.7,
+        dustJitter: 0.25,
+        dustSpeed: 1.2,
+        dustBoatVelocityShare: 0.85,
     };
     private static readonly _UP: Vector3 = new Vector3(0, 1, 0);
 
     private readonly _levels: readonly (readonly Debris[])[];
     private readonly _debris: readonly Debris[];
+    private readonly _dust: Sprite;
+    private readonly _dustMaterial: DustThreeMaterial;
     private readonly _params: HullDebrisParams = { ...HullDebrisThreeBehavior._DEFAULT_PARAMS };
     private readonly _targetPosition = new Vector3();
     private readonly _targetQuaternion = new Quaternion();
@@ -50,13 +63,17 @@ export default class HullDebrisThreeBehavior extends ThreeBehaviorBase {
     private readonly _localFromWorldQuaternion = new Quaternion();
     private readonly _spin = new Quaternion();
     private readonly _outward = new Vector3();
+    private readonly _dustOrigin = new Vector3();
+    private readonly _dustVelocity = new Vector3();
     private _level = 0;
     private _flyingCount = 0;
 
-    constructor(target: Object3D, levels: readonly (readonly Mesh[])[]) {
+    constructor(target: Object3D, levels: readonly (readonly Mesh[])[], dust: Sprite, dustMaterial: DustThreeMaterial) {
         super(target);
         this._levels = levels.map((meshes) => meshes.map((mesh) => HullDebrisThreeBehavior._CreateDebris(mesh)));
         this._debris = this._levels.flat();
+        this._dust = dust;
+        this._dustMaterial = dustMaterial;
     }
 
     private static _CreateDebris(mesh: Mesh): Debris {
@@ -95,6 +112,8 @@ export default class HullDebrisThreeBehavior extends ThreeBehaviorBase {
             debris.mesh.quaternion.copy(debris.restQuaternion);
         }
         this._flyingCount = 0;
+        this._dustMaterial.clear();
+        this._dust.visible = false;
     }
 
     private _updateLevel(): void {
@@ -136,7 +155,21 @@ export default class HullDebrisThreeBehavior extends ThreeBehaviorBase {
             debris.age = 0;
             if (!debris.mesh.visible) this._flyingCount++;
             debris.mesh.visible = true;
+            this._emitDust(debris.position);
         }
+    }
+
+    private _emitDust(origin: Vector3): void {
+        const { dustPerPiece, dustSize, dustJitter, dustSpeed, dustBoatVelocityShare } = this._params;
+        for (let index = 0; index < dustPerPiece; index++) {
+            this._dustOrigin.randomDirection().multiplyScalar(dustJitter).add(origin);
+            this._dustVelocity.randomDirection().multiplyScalar(dustSpeed * this._getSpread());
+            this._dustVelocity.y = Math.abs(this._dustVelocity.y);
+            this._dustVelocity.x += BoatModel.velocityX * dustBoatVelocityShare;
+            this._dustVelocity.z += BoatModel.velocityZ * dustBoatVelocityShare;
+            this._dustMaterial.emit(this._dustOrigin, this._dustVelocity, dustSize * this._getSpread());
+        }
+        this._dust.visible = true;
     }
 
     private _getSpread(): number {
@@ -163,8 +196,14 @@ export default class HullDebrisThreeBehavior extends ThreeBehaviorBase {
         debris.mesh.quaternion.multiplyQuaternions(this._localFromWorldQuaternion, debris.quaternion);
     }
 
+    private _updateDust(dt: number): void {
+        this._dustMaterial.update(dt);
+        this._dust.visible = this._dustMaterial.isActive;
+    }
+
     public override update(dt: number): void {
         this._updateLevel();
+        if (this._dust.visible) this._updateDust(dt);
         if (this._flyingCount === 0) return;
         this._readTarget();
         for (const debris of this._debris) if (debris.mesh.visible) this._move(debris, dt);
@@ -181,5 +220,10 @@ export default class HullDebrisThreeBehavior extends ThreeBehaviorBase {
         hullDebrisFolder.addBinding(this._params, 'gravity', { min: 0, max: 30, step: 0.1 });
         hullDebrisFolder.addBinding(this._params, 'waterDrag', { min: 0, max: 20, step: 0.5 });
         hullDebrisFolder.addBinding(this._params, 'lifetime', { min: 0.5, max: 8, step: 0.1 });
+        hullDebrisFolder.addBinding(this._params, 'dustPerPiece', { min: 0, max: 4, step: 1 });
+        hullDebrisFolder.addBinding(this._params, 'dustSize', { min: 0.1, max: 4, step: 0.05 });
+        hullDebrisFolder.addBinding(this._params, 'dustJitter', { min: 0, max: 2, step: 0.05 });
+        hullDebrisFolder.addBinding(this._params, 'dustSpeed', { min: 0, max: 6, step: 0.1 });
+        hullDebrisFolder.addBinding(this._params, 'dustBoatVelocityShare', { min: 0, max: 1, step: 0.05 });
     }
 }

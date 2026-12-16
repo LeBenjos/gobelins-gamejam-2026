@@ -9,6 +9,7 @@ import { AssetId } from '@/constants/AssetId';
 import { Object3DId } from '@/constants/Object3DId';
 import { ThreeLayerId } from '@/constants/ThreeLayerId';
 import BeamThreeMaterial, { type BeamThreeMaterialParameters } from '@/materials/threes/beams/BeamThreeMaterial';
+import DustThreeMaterial, { type DustThreeMaterialParameters } from '@/materials/threes/dusts/DustThreeMaterial';
 import ToonThreeMaterial, { type ToonThreeMaterialParameters } from '@/materials/threes/toons/ToonThreeMaterial';
 import LampModel from '@/models/LampModel';
 import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
@@ -24,6 +25,7 @@ import {
     MeshStandardMaterial,
     Object3D,
     SpotLight,
+    Sprite,
     Vector3,
     type MeshBasicMaterialParameters,
     type MeshStandardMaterialParameters,
@@ -73,6 +75,17 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
         softDistance: 8,
         fog: true,
     };
+    private static readonly _DUST_COUNT: number = 48;
+    private static readonly _DEFAULT_DUST_MATERIAL_PARAMETERS: DustThreeMaterialParameters = {
+        color: 0x6a6a6a,
+        opacity: 0.4,
+        lifetime: 1.8,
+        drag: 2.5,
+        growth: 2,
+        rise: 0.3,
+        spin: 0.5,
+        softDistance: 0.5,
+    };
 
     private readonly _waves: Waves;
     private readonly _lampBeamShader: LampBeamThreeShader;
@@ -92,11 +105,13 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
     private readonly _lampBeamGeometry: ConeGeometry;
     private readonly _lampBeamMaterial: BeamThreeMaterial;
     private readonly _lampBeam: Mesh;
+    private readonly _dustMaterial: DustThreeMaterial;
+    private readonly _dust: Sprite;
     private readonly _motionBehavior: BoatMotionThreeBehavior;
     private readonly _floatBehavior: BoatFloatThreeBehavior;
-    private readonly _hullBlinkBehavior: HullBlinkThreeBehavior;
     private readonly _hullDamageBehavior: HullDamageThreeBehavior;
     private readonly _hullDebrisBehavior: HullDebrisThreeBehavior;
+    private readonly _hullBlinkBehavior: HullBlinkThreeBehavior;
     private readonly _lampAimBehavior: LampAimThreeBehavior;
     private readonly _lampPowerBehavior: LampPowerThreeBehavior;
 
@@ -120,11 +135,13 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
         this._lampBeamGeometry = this._generateLampBeamGeometry();
         this._lampBeamMaterial = this._generateLampBeamMaterial();
         this._lampBeam = this._generateLampBeam();
+        this._dustMaterial = this._generateDustMaterial();
+        this._dust = this._generateDust();
         this._motionBehavior = this._generateMotionBehavior();
         this._floatBehavior = this._generateFloatBehavior();
-        this._hullBlinkBehavior = this._generateHullBlinkBehavior();
         this._hullDamageBehavior = this._generateHullDamageBehavior();
         this._hullDebrisBehavior = this._generateHullDebrisBehavior();
+        this._hullBlinkBehavior = this._generateHullBlinkBehavior();
         this._lampAimBehavior = this._generateLampAimBehavior();
         this._lampPowerBehavior = this._generateLampPowerBehavior();
     }
@@ -232,6 +249,20 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
         return lampBeam;
     }
 
+    private _generateDustMaterial(): DustThreeMaterial {
+        return new DustThreeMaterial(BoatThreeActor._DUST_COUNT, BoatThreeActor._DEFAULT_DUST_MATERIAL_PARAMETERS);
+    }
+
+    private _generateDust(): Sprite {
+        const dust = new Sprite(this._dustMaterial);
+        dust.count = BoatThreeActor._DUST_COUNT;
+        dust.frustumCulled = false;
+        dust.visible = false;
+        dust.layers.set(ThreeLayerId.SOFT);
+        this.add(dust);
+        return dust;
+    }
+
     private _generateMotionBehavior(): BoatMotionThreeBehavior {
         return this._addBehavior(new BoatMotionThreeBehavior(this));
     }
@@ -239,10 +270,6 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
     private _generateFloatBehavior(): BoatFloatThreeBehavior {
         const size = new Box3().setFromObject(this._hull).getSize(new Vector3());
         return this._addBehavior(new BoatFloatThreeBehavior(this._floatGroup, this._waves, size.z, size.x));
-    }
-
-    private _generateHullBlinkBehavior(): HullBlinkThreeBehavior {
-        return this._addBehavior(new HullBlinkThreeBehavior(this._hull));
     }
 
     private _generateHullDamageBehavior(): HullDamageThreeBehavior {
@@ -259,7 +286,7 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
         const levels = [Object3DId.BOAT_DAMAGED_DEBRIS, Object3DId.BOAT_BROKEN_DEBRIS].map((id) =>
             this._generateDebris(id)
         );
-        return this._addBehavior(new HullDebrisThreeBehavior(this._floatGroup, levels));
+        return this._addBehavior(new HullDebrisThreeBehavior(this._floatGroup, levels, this._dust, this._dustMaterial));
     }
 
     private _generateDebris(id: Object3DId): Mesh[] {
@@ -273,6 +300,10 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
         }
         group.removeFromParent();
         return pieces;
+    }
+
+    private _generateHullBlinkBehavior(): HullBlinkThreeBehavior {
+        return this._addBehavior(new HullBlinkThreeBehavior(this._hull, this._hullDamageBehavior.levelCount));
     }
 
     private _generateLampAimBehavior(): LampAimThreeBehavior {
@@ -299,6 +330,7 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
         this._lampShadow.dispose();
         this._lampBeamGeometry.dispose();
         this._lampBeamMaterial.dispose();
+        this._dustMaterial.dispose();
         super.dispose();
     }
 
@@ -307,6 +339,7 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
         super.setupDebug(boatFolder);
         this._material.setupDebug(boatFolder, 'Material');
         this._lampMaterial.setupDebug(boatFolder, 'Lamp material');
+        this._dustMaterial.setupDebug(boatFolder, 'Dust material');
         boatFolder.addBinding(this._lampBeamMaterial.softDistance, 'value', {
             label: 'beamSoftDistance',
             min: 0.1,

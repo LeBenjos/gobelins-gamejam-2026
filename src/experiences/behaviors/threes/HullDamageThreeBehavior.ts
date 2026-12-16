@@ -29,4 +29,8 @@ export default class HullDamageThreeBehavior extends ThreeBehaviorBase<Mesh> {
     public override update(): void {
         this._showDamage(HullModel.getDamageLevel(this._geometries.length));
     }
+
+    public get levelCount(): number {
+        return this._geometries.length;
+    }
 }

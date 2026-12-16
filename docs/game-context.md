@@ -31,7 +31,7 @@ The boat always moves forward at a gentle speed; there is no auto-scroll, the bo
 - **Calibration:** each run starts with a forced calibration. After the menu, the game waits for the scout to trigger the recalibration by hand (controller button, gamepad right-stick click, keyboard T); the boat sets off once it is done. A calibration triggered in the menu does not count. With the real controller, a calibration during which it turns more than about 10° fails, and the game asks for it again.
 - **Horn (pilot, button A):** a sonar wave that outlines the rocks (and later the monsters) within 160 m for about 4 s, through the fog and the dark. Long cooldown (30 s), shown on the HUD.
 - **Light cut (pilot, button X):** empties the battery at once, to cross the kraken's waters in the dark; cranking brings the light back.
-- **Hull:** collisions and monster attacks wear the hull down. The boat model has 3 versions, more and more damaged; at each change, the pieces it loses break off, fly and sink.
+- **Hull:** collisions and monster attacks wear the hull down. The boat model has 3 versions, more and more damaged; at each change, the pieces it loses break off in a cloud of dust, fly and sink; the hull blinks only on hits that leave its look unchanged.
 - **Storm:** it grows toward the lighthouse: bigger swell, gusts that drift the boat sideways, waves that turn its heading, a wilder lamp. The wind circles the lighthouse, like the typhoon to come. In the safe circle around the lighthouse (the rock-free 50 m) it dies down to the calm of the start.
 - **Storm timer:** time limit before the storm catches the boat and it sinks.
 - **Bonuses (secondary):** pick-ups that repair the boat or the lamp.
