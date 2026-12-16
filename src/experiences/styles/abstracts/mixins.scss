@@ -52,3 +52,23 @@
     line-height: 1;
     text-transform: uppercase;
 }
+
+@mixin brushBorder($color: $borderColor, $thickness: toVw($borderThickness)) {
+    &::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background-color: $color;
+        mask-image:
+            getAssetUrl('images/border-horizontal.svg'), getAssetUrl('images/border-horizontal.svg'),
+            getAssetUrl('images/border-vertical.svg'), getAssetUrl('images/border-vertical.svg');
+        mask-position: top, bottom, left, right;
+        mask-size:
+            100% $thickness,
+            100% $thickness,
+            $thickness 100%,
+            $thickness 100%;
+        mask-repeat: no-repeat;
+    }
+}
