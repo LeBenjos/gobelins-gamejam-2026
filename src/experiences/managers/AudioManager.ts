@@ -74,6 +74,7 @@ class AudioManager {
     private static readonly _DEBUG_SPATIAL_FORWARD_DISTANCE: number = 5;
     private static readonly _GAME_STATE_MUSIC: Readonly<Record<GameState, MusicId | null>> = {
         [GameState.MENU]: null,
+        [GameState.CALIBRATION]: null,
         [GameState.TUTORIAL]: null,
         [GameState.INTRO]: null,
         [GameState.SAILING]: MusicId.MUSIC_TEMPLATE_SAILING,

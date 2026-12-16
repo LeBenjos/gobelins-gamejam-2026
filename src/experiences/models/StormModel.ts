@@ -1,6 +1,9 @@
 import BoatModel from '@/models/BoatModel';
 import LevelModel from '@/models/LevelModel';
+import { ZoneId } from '@/constants/ZoneId';
 import LighthouseModel from '@/models/LighthouseModel';
+import ViewpointModel from '@/models/ViewpointModel';
+import ZoneModel from '@/models/ZoneModel';
 import HarmonicUtils, { type Harmonic } from '@/utils/HarmonicUtils';
 import { MathUtils } from 'three';
 import type { FolderApi } from 'tweakpane';
@@ -14,11 +17,23 @@ interface StormParams {
     gustStrength: number;
     windWander: number;
     waveYaw: number;
+    lightningRate: number;
+    typhoonLightningRate: number;
+    rainStart: number;
+    lighthouseViewRain: number;
+    lighthouseViewLightningRate: number;
 }
 
 class StormModel {
     private static readonly _MIN_START_DISTANCE: number = 1;
     private static readonly _QUARTER_TURN: number = Math.PI / 2;
+    private static readonly _FIRST_STRIKE_END: number = 0.06;
+    private static readonly _GAP_END: number = 0.12;
+    private static readonly _GAP_LEVEL: number = 0.15;
+    private static readonly _SECOND_STRIKE_END: number = 0.2;
+    private static readonly _SECOND_STRIKE_LEVEL: number = 0.8;
+    private static readonly _AFTERGLOW_DECAY: number = 10;
+    private static readonly _FLASH_DURATION: number = 0.6;
     private static readonly _GUST_HARMONICS: readonly Harmonic[] = [
         { rate: 0.7, phase: 0, weight: 0.6 },
         { rate: 1.9, phase: 1.1, weight: 0.4 },
@@ -41,6 +56,11 @@ class StormModel {
         gustStrength: 0.6,
         windWander: 30,
         waveYaw: 25,
+        lightningRate: 0.02,
+        typhoonLightningRate: 0.15,
+        rainStart: 0.05,
+        lighthouseViewRain: 0.5,
+        lighthouseViewLightningRate: 0.15,
     };
 
     private readonly _params: StormParams = { ...StormModel._DEFAULT_PARAMS };
@@ -51,11 +71,13 @@ class StormModel {
     private _windAngle = 0;
     private _windSpeed = 0;
     private _yawSpeed = 0;
+    private _flashTime = -1;
 
     public reset(): void {
         this._startDistance = Math.max(StormModel._MIN_START_DISTANCE, this._getLighthouseDistance());
         this._windSide = LevelModel.seed % 2 === 0 ? 1 : -1;
         this._time = 0;
+        this._flashTime = -1;
         this._updateIntensity();
         this._updateWind();
     }
@@ -85,16 +107,31 @@ class StormModel {
         this._yawSpeed = waveYaw * MathUtils.DEG2RAD * this._intensity * yawWave;
     }
 
+    private _updateLightning(dt: number): void {
+        if (this._flashTime >= 0) {
+            this._flashTime += dt;
+            if (this._flashTime > StormModel._FLASH_DURATION) this._flashTime = -1;
+            return;
+        }
+        if (Math.random() < this._getLightningRate() * dt) this._flashTime = 0;
+    }
+
+    private _getLightningRate(): number {
+        const { lightningRate, typhoonLightningRate, lighthouseViewLightningRate } = this._params;
+        if (ViewpointModel.isOnLighthouse) return lighthouseViewLightningRate;
+        return MathUtils.lerp(lightningRate, typhoonLightningRate, ZoneModel.getBoatWeight(ZoneId.TYPHOON));
+    }
+
     public update(dt: number): void {
+        this.updateWeather(dt);
+        BoatModel.drift(this.windX, this.windZ, this._yawSpeed, dt);
+    }
+
+    public updateWeather(dt: number): void {
         this._time += dt;
         this._updateIntensity();
         this._updateWind();
-        BoatModel.drift(
-            Math.sin(this._windAngle) * this._windSpeed,
-            Math.cos(this._windAngle) * this._windSpeed,
-            this._yawSpeed,
-            dt
-        );
+        this._updateLightning(dt);
     }
 
     public setupDebug(folder: FolderApi): void {
@@ -108,14 +145,52 @@ class StormModel {
         stormFolder.addBinding(this._params, 'gustStrength', { min: 0, max: 1, step: 0.05 });
         stormFolder.addBinding(this._params, 'windWander', { min: 0, max: 90, step: 1 });
         stormFolder.addBinding(this._params, 'waveYaw', { min: 0, max: 90, step: 1 });
+        stormFolder.addBinding(this._params, 'lightningRate', { min: 0, max: 1, step: 0.01 });
+        stormFolder.addBinding(this._params, 'typhoonLightningRate', { min: 0, max: 2, step: 0.01 });
+        stormFolder.addBinding(this._params, 'rainStart', { min: 0, max: 0.95, step: 0.01 });
+        stormFolder.addBinding(this._params, 'lighthouseViewRain', { min: 0, max: 1, step: 0.01 });
+        stormFolder.addBinding(this._params, 'lighthouseViewLightningRate', { min: 0, max: 2, step: 0.01 });
+        stormFolder.addButton({ title: 'strike' }).on('click', () => {
+            this._flashTime = 0;
+        });
     }
 
     public get intensity(): number {
         return this._intensity;
     }
 
+    public get flash(): number {
+        const time = this._flashTime;
+        if (time < 0) return 0;
+        if (time < StormModel._FIRST_STRIKE_END) return 1;
+        if (time < StormModel._GAP_END) return StormModel._GAP_LEVEL;
+        if (time < StormModel._SECOND_STRIKE_END) return StormModel._SECOND_STRIKE_LEVEL;
+        return (
+            StormModel._SECOND_STRIKE_LEVEL *
+            Math.exp(-(time - StormModel._SECOND_STRIKE_END) * StormModel._AFTERGLOW_DECAY)
+        );
+    }
+
     public get swell(): number {
         return MathUtils.lerp(1, this._params.maxSwell, this._intensity);
+    }
+
+    public get rain(): number {
+        const { rainStart, lighthouseViewRain } = this._params;
+        if (ViewpointModel.isOnLighthouse) return lighthouseViewRain;
+        return MathUtils.clamp((this._intensity - rainStart) / (1 - rainStart), 0, 1);
+    }
+
+    public get windAngle(): number {
+        return this._windAngle;
+    }
+
+    public get windX(): number {
+        return Math.sin(this._windAngle) * this._windSpeed;
+    }
+
+    public get windZ(): number {
+        return Math.cos(this._windAngle) * this._windSpeed;
     }
 }
 

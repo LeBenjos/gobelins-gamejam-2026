@@ -1,5 +1,7 @@
+import type HornThreeShader from '@/shaders/threes/HornThreeShader';
 import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
 import type LanternThreeShader from '@/shaders/threes/LanternThreeShader';
+import type RainRipplesThreeShader from '@/shaders/threes/RainRipplesThreeShader';
 import type Waves from '@/tools/Waves';
 import type { WaveSurface } from '@/tools/Waves';
 import type { OceanBand } from '@/utils/OceanSpectrumUtils';
@@ -12,8 +14,10 @@ import {
     Fn,
     If,
     materialRoughness,
+    max,
     mix,
     modelWorldMatrix,
+    output,
     positionGeometry,
     positionWorld,
     sin,
@@ -57,6 +61,7 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
     private static readonly _STREAK_HEIGHT: number = 3;
     private static readonly _STREAK_SOURCE_RADIUS: number = 0.5;
     private static readonly _LANTERN_SOURCE_RADIUS: number = 1.2;
+    private static readonly _LANTERN_RING_RATIO: number = 0.3;
     private static readonly _MIN_LIGHT_DISTANCE: number = 0.5;
     private static readonly _MIN_LIT: number = 0.001;
     private static readonly _MIN_VIEW_HALF_SQUARED: number = 0.05;
@@ -77,6 +82,7 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
     private static readonly _FOAM_BREAKUP: number = 0.5;
     private static readonly _CREST_START: number = -0.2;
     private static readonly _CREST_END: number = 0.8;
+    private static readonly _HORN_EDGE_FADE: number = 8;
     private static readonly _DEFAULT_PARAMETERS: MeshStandardNodeMaterialParameters = {
         roughness: 0.06,
         metalness: 0,
@@ -120,7 +126,10 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
         foamMap: Texture,
         bands: OceanBand[],
         lantern: LanternThreeShader,
-        lampBeam: LampBeamThreeShader
+        lampBeam: LampBeamThreeShader,
+        horn: HornThreeShader,
+        rainRipples: RainRipplesThreeShader,
+        size: number
     ) {
         super(WaterThreeMaterial._DEFAULT_PARAMETERS);
         this._waves = waves;
@@ -141,7 +150,15 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
         this.colorNode = mix(this._deepColor, this._foamColor, this._foam);
         this.normalNode = transformNormalToView(this._surfaceNormal);
         this.roughnessNode = this._alpha.sqrt();
-        this.emissiveNode = this._generateEmissiveNode(lantern, lampBeam);
+        this.emissiveNode = this._generateEmissiveNode(lantern, lampBeam, rainRipples);
+        this.outputNode = vec4(output.rgb.add(this._generateHornWaveNode(horn, size)), output.a);
+    }
+
+    private _generateHornWaveNode(horn: HornThreeShader, size: number): Node<'vec3'> {
+        const border = positionGeometry.xz.abs();
+        const edgeDistance = float(size / 2).sub(max(border.x, border.y));
+        const inPlane = smoothstep(0, WaterThreeMaterial._HORN_EDGE_FADE, edgeDistance);
+        return horn.getWaveLightNode(positionWorld).mul(inPlane);
     }
 
     private _generateGridNode(): Node<'vec2'> {
@@ -245,6 +262,7 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
     private _generateReflectionNode(
         lantern: LanternThreeShader,
         lampBeam: LampBeamThreeShader,
+        rainRipples: RainRipplesThreeShader,
         beamLit: Node<'float'>,
         lanternFalloff: Node<'float'>
     ): Node<'float'> {
@@ -285,13 +303,21 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
                     normal,
                     alpha
                 );
-                reflection.assign(mist.add(streak).add(lanternSpecular));
+                const ringLight = lampBeam.power
+                    .mul(beamLit)
+                    .add(lanternFalloff.mul(WaterThreeMaterial._LANTERN_RING_RATIO));
+                const rings = rainRipples.getRingNode(this._gridXZ, this._cameraDistance).mul(ringLight);
+                reflection.assign(mist.add(streak).add(lanternSpecular).add(rings));
             });
             return reflection;
         })();
     }
 
-    private _generateEmissiveNode(lantern: LanternThreeShader, lampBeam: LampBeamThreeShader): Node<'vec3'> {
+    private _generateEmissiveNode(
+        lantern: LanternThreeShader,
+        lampBeam: LampBeamThreeShader,
+        rainRipples: RainRipplesThreeShader
+    ): Node<'vec3'> {
         const notFoam = float(1).sub(this._foam);
         const beamLit = lampBeam.getShapeNode(positionWorld);
         const lanternFalloff = lantern.getFalloffNode(positionWorld);
@@ -301,7 +327,7 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
         const volume = this._scatterColor
             .mul(lampBeam.power.mul(beamLit).mul(this._scatter).add(lanternFalloff.mul(this._lanternScatter)))
             .mul(thickness);
-        const reflection = this._generateReflectionNode(lantern, lampBeam, beamLit, lanternFalloff);
+        const reflection = this._generateReflectionNode(lantern, lampBeam, rainRipples, beamLit, lanternFalloff);
         const foamLit = this._foamColor.mul(this._foam).mul(lantern.getLightNode(positionWorld, this._surfaceNormal));
         return color(WaterThreeMaterial._LAMP_COLOR).mul(reflection).add(volume).mul(notFoam).add(foamLit);
     }

@@ -9,8 +9,8 @@ import './GameOverHTMLView.scss';
 export default class GameOverHTMLView extends HTMLViewBase {
     private static readonly _FADE_SELECTOR: string = '.game-over-fade';
     private static readonly _FADE_OPACITY: number = 0.85;
-    private static readonly _FADE_DELAY: number = 0.25;
-    private static readonly _FADE_DURATION: number = 0.8;
+    private static readonly _FADE_DELAY: number = 3.8;
+    private static readonly _FADE_DURATION: number = 1.5;
 
     private readonly _fade: HTMLDivElement;
 

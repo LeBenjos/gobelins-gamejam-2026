@@ -1,40 +1,75 @@
+import BoatBreakThreeBehavior from '@/behaviors/threes/BoatBreakThreeBehavior';
 import BoatFloatThreeBehavior from '@/behaviors/threes/BoatFloatThreeBehavior';
 import BoatMotionThreeBehavior from '@/behaviors/threes/BoatMotionThreeBehavior';
+import BoatSinkThreeBehavior from '@/behaviors/threes/BoatSinkThreeBehavior';
 import HullBlinkThreeBehavior from '@/behaviors/threes/HullBlinkThreeBehavior';
+import HullDamageThreeBehavior from '@/behaviors/threes/HullDamageThreeBehavior';
+import HullDebrisThreeBehavior from '@/behaviors/threes/HullDebrisThreeBehavior';
 import LampAimThreeBehavior from '@/behaviors/threes/LampAimThreeBehavior';
 import LampPowerThreeBehavior from '@/behaviors/threes/LampPowerThreeBehavior';
+import { AssetId } from '@/constants/AssetId';
+import { Object3DId } from '@/constants/Object3DId';
+import { ThreeLayerId } from '@/constants/ThreeLayerId';
 import BeamThreeMaterial, { type BeamThreeMaterialParameters } from '@/materials/threes/beams/BeamThreeMaterial';
+import DustThreeMaterial, { type DustThreeMaterialParameters } from '@/materials/threes/dusts/DustThreeMaterial';
+import ToonThreeMaterial, { type ToonThreeMaterialParameters } from '@/materials/threes/toons/ToonThreeMaterial';
+import BoatModel from '@/models/BoatModel';
 import LampModel from '@/models/LampModel';
 import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
 import type LanternThreeShader from '@/shaders/threes/LanternThreeShader';
 import type Waves from '@/tools/Waves';
-import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
+import GeometryUtils, { type GeometryHalves } from '@/utils/GeometryUtils';
+import ThreeGltfActorBase from '@/views/threes/bases/actors/ThreeGltfActorBase';
 import {
-    BoxGeometry,
+    Box3,
+    type BufferGeometry,
     type ConeGeometry,
-    CylinderGeometry,
+    EqualStencilFunc,
     Group,
     Mesh,
+    MeshBasicMaterial,
     MeshStandardMaterial,
+    Object3D,
+    ReplaceStencilOp,
     SpotLight,
+    Sprite,
     Vector3,
+    type MaterialParameters,
+    type MeshBasicMaterialParameters,
     type MeshStandardMaterialParameters,
 } from 'three';
 import { diffuseColor, normalWorld, positionWorld, shadow } from 'three/tsl';
-import { MeshStandardNodeMaterial, type Node, type ShadowNode } from 'three/webgpu';
+import { type Node, type ShadowNode } from 'three/webgpu';
 import type { FolderApi } from 'tweakpane';
 
-export default class BoatThreeActor extends ThreeActorBase {
-    private static readonly _SIZE: Vector3 = new Vector3(1.2, 0.6, 3);
-    private static readonly _DRAFT: number = 0.25;
-    private static readonly _DEFAULT_MATERIAL_OPTIONS: MeshStandardMaterialParameters = {
-        color: 0xd8d8d8,
-        roughness: 0.6,
+export default class BoatThreeActor extends ThreeGltfActorBase {
+    private static readonly _DEFAULT_MATERIAL_PARAMETERS: ToonThreeMaterialParameters = {
+        color: 0x2a2a2a,
+        shadowShade: 0.08,
+        midShade: 0.4,
+        midThreshold: 0,
+        litThreshold: 0.5,
+        lightBands: 2,
     };
-    private static readonly _LAMP_RADIUS: number = 0.15;
-    private static readonly _LAMP_LENGTH: number = 0.35;
-    private static readonly _LAMP_RADIAL_SEGMENTS: number = 12;
-    private static readonly _DEFAULT_LAMP_MATERIAL_OPTIONS: MeshStandardMaterialParameters = {
+    private static readonly _DEFAULT_LAMP_MATERIAL_PARAMETERS: ToonThreeMaterialParameters = {
+        ...BoatThreeActor._DEFAULT_MATERIAL_PARAMETERS,
+        color: 0x1a1a1a,
+    };
+    private static readonly _HULL_STENCIL_REF: number = 1;
+    private static readonly _HULL_STENCIL_OPTIONS: MaterialParameters = {
+        stencilWrite: true,
+        stencilRef: BoatThreeActor._HULL_STENCIL_REF,
+        stencilZPass: ReplaceStencilOp,
+    };
+    private static readonly _WATER_MASK_MATERIAL_OPTIONS: MeshBasicMaterialParameters = {
+        colorWrite: false,
+        stencilWrite: true,
+        stencilRef: BoatThreeActor._HULL_STENCIL_REF,
+        stencilFunc: EqualStencilFunc,
+    };
+    private static readonly _HULL_RENDER_ORDER: number = -2;
+    private static readonly _WATER_MASK_RENDER_ORDER: number = -1;
+    private static readonly _DEFAULT_LAMP_GLASS_MATERIAL_OPTIONS: MeshStandardMaterialParameters = {
         color: 0x222222,
         emissive: 0xf4f4f4,
         roughness: 0.5,
@@ -59,105 +94,194 @@ export default class BoatThreeActor extends ThreeActorBase {
         softDistance: 8,
         fog: true,
     };
+    private static readonly _DUST_COUNT: number = 48;
+    private static readonly _DEFAULT_DUST_MATERIAL_PARAMETERS: DustThreeMaterialParameters = {
+        color: 0x6a6a6a,
+        opacity: 0.4,
+        lifetime: 1.8,
+        drag: 2.5,
+        growth: 2,
+        rise: 0.3,
+        spin: 0.5,
+        softDistance: 0.5,
+    };
 
     private readonly _waves: Waves;
     private readonly _lampBeamShader: LampBeamThreeShader;
     private readonly _lantern: LanternThreeShader;
+    private readonly _sinkGroup: Group;
     private readonly _floatGroup: Group;
-    private readonly _geometry: BoxGeometry;
-    private readonly _material: MeshStandardNodeMaterial;
-    private readonly _mesh: Mesh;
+    private readonly _wholeGroup: Group;
+    private readonly _bowPivot: Group;
+    private readonly _sternPivot: Group;
+    private readonly _material: ToonThreeMaterial;
+    private readonly _hull: Mesh;
+    private readonly _waterMaskMaterial: MeshBasicMaterial;
+    private readonly _waterMask: Mesh;
+    private readonly _halfGeometries: GeometryHalves;
+    private readonly _bowHalf: Mesh;
+    private readonly _sternHalf: Mesh;
     private readonly _lampHead: Group;
-    private readonly _lampGeometry: CylinderGeometry;
-    private readonly _lampMaterial: MeshStandardMaterial;
-    private readonly _lampMesh: Mesh;
+    private readonly _lampMaterial: ToonThreeMaterial;
+    private readonly _lamp: Mesh;
+    private readonly _lampGlassMaterial: MeshStandardMaterial;
+    private readonly _lampGlass: Mesh;
     private readonly _lampLight: SpotLight;
     private readonly _lampShadow: ShadowNode;
     private readonly _lampBeamGeometry: ConeGeometry;
     private readonly _lampBeamMaterial: BeamThreeMaterial;
     private readonly _lampBeam: Mesh;
+    private readonly _dustMaterial: DustThreeMaterial;
+    private readonly _dust: Sprite;
     private readonly _motionBehavior: BoatMotionThreeBehavior;
     private readonly _floatBehavior: BoatFloatThreeBehavior;
+    private readonly _sinkBehavior: BoatSinkThreeBehavior;
+    private readonly _breakBehavior: BoatBreakThreeBehavior;
+    private readonly _hullDamageBehavior: HullDamageThreeBehavior;
+    private readonly _hullDebrisBehavior: HullDebrisThreeBehavior;
     private readonly _hullBlinkBehavior: HullBlinkThreeBehavior;
     private readonly _lampAimBehavior: LampAimThreeBehavior;
     private readonly _lampPowerBehavior: LampPowerThreeBehavior;
 
     constructor(waves: Waves, lampBeamShader: LampBeamThreeShader, lantern: LanternThreeShader) {
-        super();
+        super(AssetId.THREE_GLTF_BOAT);
         this._waves = waves;
         this._lampBeamShader = lampBeamShader;
         this._lantern = lantern;
+        this._sinkGroup = this._generateSinkGroup();
         this._floatGroup = this._generateFloatGroup();
-        this._geometry = this._generateGeometry();
-        this._material = this._generateMaterial();
-        this._mesh = this._generateMesh();
+        this._wholeGroup = this._generateWholeGroup();
+        this._bowPivot = this._generateBreakPivot();
+        this._sternPivot = this._generateBreakPivot();
+        this._material = this._generateHullMaterial();
+        this._hull = this._generateHull();
+        this._waterMaskMaterial = this._generateWaterMaskMaterial();
+        this._waterMask = this._generateWaterMask();
+        this._halfGeometries = this._generateHalfGeometries();
+        this._bowHalf = this._generateHalf(this._bowPivot, this._halfGeometries.front);
+        this._sternHalf = this._generateHalf(this._sternPivot, this._halfGeometries.back);
         this._lampHead = this._generateLampHead();
-        this._lampGeometry = this._generateLampGeometry();
-        this._lampMaterial = this._generateLampMaterial();
-        this._lampMesh = this._generateLampMesh();
+        this._lampMaterial = this._generateMaterial(BoatThreeActor._DEFAULT_LAMP_MATERIAL_PARAMETERS);
+        this._lamp = this._generateLamp();
+        this._lampGlassMaterial = this._generateLampGlassMaterial();
+        this._lampGlass = this._generateLampGlass();
         this._lampLight = this._generateLampLight();
         this._lampShadow = this._generateLampShadow();
         this._lampBeamGeometry = this._generateLampBeamGeometry();
         this._lampBeamMaterial = this._generateLampBeamMaterial();
         this._lampBeam = this._generateLampBeam();
+        this._dustMaterial = this._generateDustMaterial();
+        this._dust = this._generateDust();
         this._motionBehavior = this._generateMotionBehavior();
         this._floatBehavior = this._generateFloatBehavior();
+        this._sinkBehavior = this._generateSinkBehavior();
+        this._breakBehavior = this._generateBreakBehavior();
+        this._hullDamageBehavior = this._generateHullDamageBehavior();
+        this._hullDebrisBehavior = this._generateHullDebrisBehavior();
         this._hullBlinkBehavior = this._generateHullBlinkBehavior();
         this._lampAimBehavior = this._generateLampAimBehavior();
         this._lampPowerBehavior = this._generateLampPowerBehavior();
     }
 
+    private _generateSinkGroup(): Group {
+        const sinkGroup = new Group();
+        this.add(sinkGroup);
+        return sinkGroup;
+    }
+
     private _generateFloatGroup(): Group {
         const floatGroup = new Group();
-        this.add(floatGroup);
+        this._sinkGroup.add(floatGroup);
         return floatGroup;
     }
 
-    private _generateGeometry(): BoxGeometry {
-        const { x, y, z } = BoatThreeActor._SIZE;
-        return new BoxGeometry(x, y, z);
+    private _generateWholeGroup(): Group {
+        const wholeGroup = new Group();
+        this._floatGroup.add(wholeGroup);
+        return wholeGroup;
     }
 
-    private _generateMaterial(): MeshStandardNodeMaterial {
-        const material = new MeshStandardNodeMaterial(BoatThreeActor._DEFAULT_MATERIAL_OPTIONS);
-        material.emissiveNode = diffuseColor.rgb.mul(this._lantern.getLightNode(positionWorld, normalWorld));
+    private _generateBreakPivot(): Group {
+        const pivot = new Group();
+        pivot.position.z = BoatModel.breakOffset;
+        this._floatGroup.add(pivot);
+        return pivot;
+    }
+
+    private _generateMaterial(parameters: ToonThreeMaterialParameters): ToonThreeMaterial {
+        const material = new ToonThreeMaterial(parameters);
+        const lanternLight = this._lantern.getLightNode(positionWorld, normalWorld);
+        material.emissiveNode = diffuseColor.rgb.mul(material.getBandedLightNode(lanternLight));
         return material;
     }
 
-    private _generateMesh(): Mesh {
-        const mesh = new Mesh(this._geometry, this._material);
-        mesh.position.y = BoatThreeActor._SIZE.y / 2 - BoatThreeActor._DRAFT;
-        mesh.receiveShadow = true;
-        this._floatGroup.add(mesh);
-        return mesh;
+    private _generateHullMaterial(): ToonThreeMaterial {
+        const material = this._generateMaterial(BoatThreeActor._DEFAULT_MATERIAL_PARAMETERS);
+        material.setValues(BoatThreeActor._HULL_STENCIL_OPTIONS);
+        return material;
+    }
+
+    private _generateHull(): Mesh {
+        const hull = this._getObjectByName<Mesh>(Object3DId.BOAT, Mesh);
+        hull.material = this._material;
+        hull.receiveShadow = true;
+        hull.renderOrder = BoatThreeActor._HULL_RENDER_ORDER;
+        this._wholeGroup.add(hull);
+        return hull;
+    }
+
+    private _generateWaterMaskMaterial(): MeshBasicMaterial {
+        return new MeshBasicMaterial(BoatThreeActor._WATER_MASK_MATERIAL_OPTIONS);
+    }
+
+    private _generateWaterMask(): Mesh {
+        const waterMask = this._getObjectByName<Mesh>(Object3DId.BOAT_WATER_MASK, Mesh);
+        waterMask.material = this._waterMaskMaterial;
+        waterMask.renderOrder = BoatThreeActor._WATER_MASK_RENDER_ORDER;
+        this._wholeGroup.add(waterMask);
+        return waterMask;
+    }
+
+    private _generateHalfGeometries(): GeometryHalves {
+        const broken = this._getObjectByName<Mesh>(Object3DId.BOAT_BROKEN, Mesh);
+        return GeometryUtils.SplitAtZ(broken.geometry, BoatModel.breakOffset);
+    }
+
+    private _generateHalf(pivot: Group, geometry: BufferGeometry): Mesh {
+        const half = new Mesh(geometry, this._material);
+        half.position.z = -BoatModel.breakOffset;
+        half.receiveShadow = true;
+        half.renderOrder = BoatThreeActor._HULL_RENDER_ORDER;
+        half.visible = false;
+        pivot.add(half);
+        return half;
     }
 
     private _generateLampHead(): Group {
         const lampHead = new Group();
-        lampHead.position.set(0, LampModel.pivotHeight, LampModel.pivotForward);
-        this._floatGroup.add(lampHead);
+        lampHead.position.set(0, LampModel.pivotHeight, LampModel.pivotForward - BoatModel.breakOffset);
+        this._bowPivot.add(lampHead);
         return lampHead;
     }
 
-    private _generateLampGeometry(): CylinderGeometry {
-        const geometry = new CylinderGeometry(
-            BoatThreeActor._LAMP_RADIUS,
-            BoatThreeActor._LAMP_RADIUS,
-            BoatThreeActor._LAMP_LENGTH,
-            BoatThreeActor._LAMP_RADIAL_SEGMENTS
-        );
-        geometry.rotateX(Math.PI / 2);
-        return geometry;
+    private _generateLamp(): Mesh {
+        const lamp = this._getObjectByName<Mesh>(Object3DId.BOAT_LAMP, Mesh);
+        lamp.material = this._lampMaterial;
+        lamp.position.setScalar(0);
+        this._lampHead.add(lamp);
+        return lamp;
     }
 
-    private _generateLampMaterial(): MeshStandardMaterial {
-        return new MeshStandardMaterial(BoatThreeActor._DEFAULT_LAMP_MATERIAL_OPTIONS);
+    private _generateLampGlassMaterial(): MeshStandardMaterial {
+        return new MeshStandardMaterial(BoatThreeActor._DEFAULT_LAMP_GLASS_MATERIAL_OPTIONS);
     }
 
-    private _generateLampMesh(): Mesh {
-        const lampMesh = new Mesh(this._lampGeometry, this._lampMaterial);
-        this._lampHead.add(lampMesh);
-        return lampMesh;
+    private _generateLampGlass(): Mesh {
+        const lampGlass = this._getObjectByName<Mesh>(Object3DId.BOAT_LAMP_GLASS, Mesh);
+        lampGlass.material = this._lampGlassMaterial;
+        lampGlass.position.setScalar(0);
+        this._lampHead.add(lampGlass);
+        return lampGlass;
     }
 
     private _generateLampLight(): SpotLight {
@@ -197,8 +321,22 @@ export default class BoatThreeActor extends ThreeActorBase {
     private _generateLampBeam(): Mesh {
         const lampBeam = new Mesh(this._lampBeamGeometry, this._lampBeamMaterial);
         lampBeam.frustumCulled = false;
+        lampBeam.layers.set(ThreeLayerId.SOFT);
         this._lampHead.add(lampBeam);
         return lampBeam;
+    }
+
+    private _generateDustMaterial(): DustThreeMaterial {
+        return new DustThreeMaterial(BoatThreeActor._DUST_COUNT, BoatThreeActor._DEFAULT_DUST_MATERIAL_PARAMETERS);
+    }
+
+    private _generateDust(): Sprite {
+        const dust = new Sprite(this._dustMaterial);
+        dust.count = 0;
+        dust.frustumCulled = false;
+        dust.layers.set(ThreeLayerId.SOFT);
+        this.add(dust);
+        return dust;
     }
 
     private _generateMotionBehavior(): BoatMotionThreeBehavior {
@@ -206,13 +344,56 @@ export default class BoatThreeActor extends ThreeActorBase {
     }
 
     private _generateFloatBehavior(): BoatFloatThreeBehavior {
+        const size = new Box3().setFromObject(this._hull).getSize(new Vector3());
+        return this._addBehavior(new BoatFloatThreeBehavior(this._floatGroup, this._waves, size.z, size.x));
+    }
+
+    private _generateSinkBehavior(): BoatSinkThreeBehavior {
+        return this._addBehavior(new BoatSinkThreeBehavior(this._sinkGroup));
+    }
+
+    private _generateBreakBehavior(): BoatBreakThreeBehavior {
         return this._addBehavior(
-            new BoatFloatThreeBehavior(this._floatGroup, this._waves, BoatThreeActor._SIZE.z, BoatThreeActor._SIZE.x)
+            new BoatBreakThreeBehavior(
+                this._wholeGroup,
+                { pivot: this._bowPivot, mesh: this._bowHalf },
+                { pivot: this._sternPivot, mesh: this._sternHalf }
+            )
         );
     }
 
+    private _generateHullDamageBehavior(): HullDamageThreeBehavior {
+        const damaged = this._getObjectByName<Mesh>(Object3DId.BOAT_DAMAGED, Mesh);
+        const broken = this._getObjectByName<Mesh>(Object3DId.BOAT_BROKEN, Mesh);
+        damaged.removeFromParent();
+        broken.removeFromParent();
+        return this._addBehavior(
+            new HullDamageThreeBehavior(this._hull, [this._hull.geometry, damaged.geometry, broken.geometry])
+        );
+    }
+
+    private _generateHullDebrisBehavior(): HullDebrisThreeBehavior {
+        const levels = [Object3DId.BOAT_DAMAGED_DEBRIS, Object3DId.BOAT_BROKEN_DEBRIS].map((id) =>
+            this._generateDebris(id)
+        );
+        return this._addBehavior(new HullDebrisThreeBehavior(this._floatGroup, levels, this._dust, this._dustMaterial));
+    }
+
+    private _generateDebris(id: Object3DId): Mesh[] {
+        const group = this._getObjectByName<Object3D>(id, Object3D);
+        const pieces = group.children.filter((child): child is Mesh => child instanceof Mesh);
+        if (pieces.length === 0) throw new Error(`[BoatThreeActor]: no debris in '${id}'`);
+        for (const piece of pieces) {
+            piece.material = this._material;
+            piece.receiveShadow = true;
+            this._floatGroup.add(piece);
+        }
+        group.removeFromParent();
+        return pieces;
+    }
+
     private _generateHullBlinkBehavior(): HullBlinkThreeBehavior {
-        return this._addBehavior(new HullBlinkThreeBehavior(this._mesh));
+        return this._addBehavior(new HullBlinkThreeBehavior(this._hull, this._hullDamageBehavior.levelCount));
     }
 
     private _generateLampAimBehavior(): LampAimThreeBehavior {
@@ -223,7 +404,7 @@ export default class BoatThreeActor extends ThreeActorBase {
         return this._addBehavior(
             new LampPowerThreeBehavior(
                 this._lampLight,
-                this._lampMaterial,
+                this._lampGlassMaterial,
                 BoatThreeActor._LAMP_LIGHT_MAX_INTENSITY,
                 this._lampBeamMaterial
             )
@@ -231,20 +412,26 @@ export default class BoatThreeActor extends ThreeActorBase {
     }
 
     public override dispose(): void {
-        this._geometry.dispose();
         this._material.dispose();
-        this._lampGeometry.dispose();
+        this._waterMaskMaterial.dispose();
+        this._halfGeometries.front.dispose();
+        this._halfGeometries.back.dispose();
         this._lampMaterial.dispose();
+        this._lampGlassMaterial.dispose();
         this._lampLight.dispose();
         this._lampShadow.dispose();
         this._lampBeamGeometry.dispose();
         this._lampBeamMaterial.dispose();
+        this._dustMaterial.dispose();
         super.dispose();
     }
 
     public override setupDebug(folder: FolderApi): void {
         const boatFolder = folder.addFolder({ title: 'Boat', expanded: false });
         super.setupDebug(boatFolder);
+        this._material.setupDebug(boatFolder, 'Material');
+        this._lampMaterial.setupDebug(boatFolder, 'Lamp material');
+        this._dustMaterial.setupDebug(boatFolder, 'Dust material');
         boatFolder.addBinding(this._lampBeamMaterial.softDistance, 'value', {
             label: 'beamSoftDistance',
             min: 0.1,

@@ -14,6 +14,8 @@ import LevelModel, { type LevelPoint } from '@/models/LevelModel';
 import LighthouseModel from '@/models/LighthouseModel';
 import RocksModel from '@/models/RocksModel';
 import StormModel from '@/models/StormModel';
+import TyphoonModel from '@/models/TyphoonModel';
+import ViewpointModel from '@/models/ViewpointModel';
 import ZoneModel from '@/models/ZoneModel';
 
 interface GameParams {
@@ -32,7 +34,7 @@ class GameManager {
     private static readonly _LIGHT_CUT_BUTTON_KEY: AxisButtonKey = AxisButtonKey.X;
     private static readonly _DEFAULT_PARAMS: GameParams = {
         menuInputDelay: 0.5,
-        gameOverDuration: 3,
+        gameOverDuration: 6.5,
         repairDuration: 3,
     };
 
@@ -47,6 +49,9 @@ class GameManager {
         ZoneModel.onForcedZoneChange.add(this._onForcedZoneChange);
         LevelModel.onGenerationChange.add(this._onGenerationChange);
         ZoneModel.onGenerationChange.add(this._onGenerationChange);
+        TyphoonModel.onGenerationChange.add(this._onGenerationChange);
+        GyroDynamoManager.onCalibrating.add(this._onCalibrating);
+        GyroDynamoManager.onCalibrated.add(this._onCalibrated);
         if (DebugManager.isActive) this._setupDebug();
     }
 
@@ -75,6 +80,7 @@ class GameManager {
         LevelModel.generate(seed);
         this._generateZones(seed);
         BoatModel.reset(LevelModel.startX, LevelModel.startZ, LevelModel.startHeading);
+        ViewpointModel.reset();
         HullModel.reset();
         LampModel.reset();
         RocksModel.reset();
@@ -88,6 +94,11 @@ class GameManager {
     private _updateModels(dt: number): void {
         GameModel.update(dt);
         switch (GameModel.state) {
+            case GameState.MENU:
+                ViewpointModel.update(dt);
+                StormModel.updateWeather(dt);
+                LighthouseModel.updateGlitch(dt);
+                break;
             case GameState.SAILING:
                 this._updateSailing(dt);
                 break;
@@ -95,7 +106,7 @@ class GameManager {
                 this._updateRepair();
                 break;
             case GameState.GAME_OVER:
-                this._updateGameOver();
+                this._updateGameOver(dt);
                 break;
         }
     }
@@ -106,6 +117,7 @@ class GameManager {
         HullModel.update(dt);
         BoatModel.update(dt, throttle, steer);
         StormModel.update(dt);
+        TyphoonModel.update(dt);
         ZoneModel.update();
         HornModel.update(dt);
         LevelModel.update();
@@ -124,12 +136,15 @@ class GameManager {
         if (GameModel.stateTime >= this._params.repairDuration) this._resetModels(this._getRunSeed());
     }
 
-    private _updateGameOver(): void {
+    private _updateGameOver(dt: number): void {
+        BoatModel.sink(dt);
+        LampModel.sink(dt, GyroDynamoManager.yaw, GyroDynamoManager.pitch);
         if (GameModel.stateTime >= this._params.gameOverDuration) this._resetModels(this._getRunSeed());
     }
 
     private _generateZones(seed: number): void {
         ZoneModel.generate(seed, LevelModel.radius, LevelModel.startX, LevelModel.startZ, this._sampleLevelPath);
+        TyphoonModel.generate(seed);
     }
 
     private readonly _onForcedZoneChange = (): void => {
@@ -140,7 +155,7 @@ class GameManager {
     private readonly _onGenerationChange = (): void => {
         const isSailing = GameModel.state === GameState.SAILING;
         this._resetModels(LevelModel.seed);
-        if (isSailing) GameModel.next();
+        if (isSailing) GameModel.jumpTo(GameState.SAILING);
     };
 
     private readonly _sampleLevelPath = (progress: number, out: LevelPoint): void => {
@@ -150,8 +165,15 @@ class GameManager {
     private _leaveMenu(): void {
         if (GameModel.stateTime < this._params.menuInputDelay) return;
         GameModel.next();
-        GyroDynamoManager.recalibrate();
     }
+
+    private readonly _onCalibrating = (): void => {
+        if (this._isRunning) GameModel.startCalibration();
+    };
+
+    private readonly _onCalibrated = (): void => {
+        if (this._isRunning) GameModel.endCalibration(GyroDynamoManager.calibrationMovement);
+    };
 
     private _usePilotButton(buttonKey: AxisButtonKey): void {
         if (buttonKey === GameManager._HORN_BUTTON_KEY) HornModel.sound();
@@ -179,11 +201,13 @@ class GameManager {
         debugFolder.addBinding(this._params, 'repairDuration', { min: 0, max: 10, step: 0.1 });
         GameModel.setupDebug(debugFolder);
         BoatModel.setupDebug(debugFolder);
+        ViewpointModel.setupDebug(debugFolder);
         HullModel.setupDebug(debugFolder);
         LevelModel.setupDebug(debugFolder);
         RocksModel.setupDebug(debugFolder);
         LighthouseModel.setupDebug(debugFolder);
         StormModel.setupDebug(debugFolder);
+        TyphoonModel.setupDebug(debugFolder);
         ZoneModel.setupDebug(debugFolder);
         HornModel.setupDebug(debugFolder);
         LampModel.setupDebug(debugFolder);

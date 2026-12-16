@@ -34,11 +34,11 @@ export default class Waves {
     private static readonly _DEFAULT_PARAMS: WavesParams = {
         windDirection: 20,
         spread: 50,
-        longestWavelength: 24,
+        longestWavelength: 32,
         shortestWavelength: 2.5,
         heightRatio: 0.0065,
         steepness: 0.75,
-        timeScale: 1,
+        timeScale: 0.8,
     };
 
     private readonly _params: WavesParams = { ...Waves._DEFAULT_PARAMS };

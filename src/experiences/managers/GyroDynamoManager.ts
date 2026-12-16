@@ -50,6 +50,7 @@ class GyroDynamoManager {
     private static readonly _EMULATED_CRANK_IMPULSE: number = 3.5;
     private static readonly _EMULATED_CRANK_DECAY: number = 4;
     private static readonly _EMULATED_CALIBRATION_DURATION: number = 3;
+    private static readonly _MOVE_AMOUNT_TIMEOUT: number = 0.25;
     private static readonly _DEFAULT_DYNAMO_PARAMS: DynamoParams = {
         deadzone: 1,
         smoothing: 10,
@@ -57,6 +58,7 @@ class GyroDynamoManager {
 
     private readonly _rawOrientation = new Quaternion();
     private readonly _stabilityAnchor = new Quaternion();
+    private readonly _calibrationAnchor = new Quaternion();
     private readonly _referenceInverse = new Quaternion();
     private readonly _orientation = new Quaternion();
     private readonly _euler = new Euler(0, 0, 0, GyroDynamoManager._EULER_ORDER);
@@ -67,12 +69,14 @@ class GyroDynamoManager {
     private readonly _downGamepadButtons = new Set<number>();
     private readonly _dynamoParams: DynamoParams = { ...GyroDynamoManager._DEFAULT_DYNAMO_PARAMS };
     private _moveAmount = 0;
+    private _moveAmountAge = 0;
     private _dynamoSpeed = 0;
     private _emulatedMoveAmount = 0;
     private _emulatedCalibrationTime = 0;
     private _emulatedCalibrationEvent: string | undefined;
     private _emulatedDevice: InputDevice = InputDevice.KEYBOARD;
     private _isCalibrating = false;
+    private _calibrationMovement = 0;
     private _isWaitingForReference = false;
     private _stableDuration = 0;
     private _referenceWait = 0;
@@ -129,6 +133,8 @@ class GyroDynamoManager {
 
     private readonly _onDisconnect = (): void => {
         this._moveAmount = 0;
+        this._isCalibrating = false;
+        this._isWaitingForReference = false;
     };
 
     private readonly _onMessage = (e: AxisAlternativeControllerMessageEvent): void => {
@@ -166,6 +172,7 @@ class GyroDynamoManager {
         const w = this._parseField(data.w);
         if ([x, y, z, w].some((value) => Number.isNaN(value))) return;
         this._setFromSensorFrame(this._rawOrientation, x, y, z, w);
+        if (this._isCalibrating && !this.isEmulated) this._measureCalibrationMovement();
         if (this._isWaitingForReference) this._referenceInverse.copy(this._rawOrientation).invert();
         this._updateOrientation();
     }
@@ -174,18 +181,26 @@ class GyroDynamoManager {
         const moveAmount = this._parseField(value);
         if (Number.isNaN(moveAmount)) return;
         this._moveAmount = moveAmount * GyroDynamoManager._BOARD_CLOCKWISE_SIGN;
+        this._moveAmountAge = 0;
     }
 
     private _readCalibration(event: string | undefined): void {
         if (event === GyroDynamoManager._CALIBRATING_EVENT) {
             this._debugCounts.calibrations++;
             this._isCalibrating = true;
+            this._calibrationAnchor.copy(this._rawOrientation);
+            this._calibrationMovement = 0;
             this.onCalibrating.execute();
         } else if (event === GyroDynamoManager._CALIBRATED_EVENT) {
             this._isCalibrating = false;
             if (!this.isEmulated) this._waitForReference();
             this.onCalibrated.execute();
         }
+    }
+
+    private _measureCalibrationMovement(): void {
+        const angle = this._calibrationAnchor.angleTo(this._rawOrientation);
+        this._calibrationMovement = Math.max(this._calibrationMovement, angle);
     }
 
     private _setFromSensorFrame(target: Quaternion, x: number, y: number, z: number, w: number): void {
@@ -226,6 +241,11 @@ class GyroDynamoManager {
     private _updateOrientation(): void {
         this._orientation.copy(this._referenceInverse).multiply(this._rawOrientation);
         this._euler.setFromQuaternion(this._orientation);
+    }
+
+    private _expireMoveAmount(dt: number): void {
+        this._moveAmountAge += dt;
+        if (this._moveAmountAge > GyroDynamoManager._MOVE_AMOUNT_TIMEOUT) this._moveAmount = 0;
     }
 
     private _smoothDynamoSpeed(dt: number): void {
@@ -319,6 +339,7 @@ class GyroDynamoManager {
     private readonly _update = (dt: number): void => {
         if (this.isEmulated) this._emulate(dt);
         if (this._isWaitingForReference) this._settleReference(dt);
+        this._expireMoveAmount(dt);
         this._smoothDynamoSpeed(dt);
     };
 
@@ -351,6 +372,10 @@ class GyroDynamoManager {
 
     public get dynamoSpeed(): number {
         return this._dynamoSpeed;
+    }
+
+    public get calibrationMovement(): number {
+        return this._calibrationMovement;
     }
 
     public get isConnected(): boolean {

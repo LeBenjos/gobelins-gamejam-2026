@@ -8,7 +8,7 @@ interface HullParams {
 
 class HullModel {
     private static readonly _DEFAULT_PARAMS: HullParams = {
-        points: 5,
+        points: 3,
         invincibilityDuration: 1.5,
     };
 
@@ -33,6 +33,20 @@ class HullModel {
             this.onBreak.execute();
         }
         return true;
+    }
+
+    public wreck(): void {
+        if (this.isBroken) return;
+        while (this._points > 0) {
+            this._points--;
+            this.onHit.execute(this._points);
+        }
+        this.onBreak.execute();
+    }
+
+    public getDamageLevel(levelCount: number): number {
+        const lostPoints = this.maxPoints - this._points;
+        return Math.min(Math.floor((lostPoints * levelCount) / this.maxPoints), levelCount - 1);
     }
 
     public update(dt: number): void {

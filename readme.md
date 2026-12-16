@@ -90,7 +90,7 @@ src/experiences/
 Everything named `Template*` is an example to replace or delete:
 
 - the loader's visual: `TemplateLoaderThreeActor` with `LoaderThreeMaterial`, and the HTML loading screen (`index.html`, `LoaderHTMLView.scss`);
-- the assets `public/assets/*/template.*` and their `AssetId.*_TEMPLATE`, declared in `InitCommand._initThreeSharedAssets()`;
+- the assets `public/assets/*/template.*`: only `template.hdr` is still declared (`AssetId.THREE_HDR_TEMPLATE`, in `InputsThreeView.declareAssets()`), the others are files left to reuse or delete;
 - the input test world `InputsThreeView` (cube, floor, `AxisInputThreeBehavior`) and its HTML view `InputsHTMLView`;
 - the favicon, in `public/assets/icons/`.
 
@@ -237,6 +237,8 @@ public override init(): void {
 
 Compressed glTF works out of the box: Draco and meshopt are plugged in.
 
+The game's 3D files come from `assets_source/assets.blend`. After changing it, export them again with `blender -b assets_source/assets.blend --python assets_source/export_gltfs.py`: it writes `boat.glb`, `lighthouse.glb` and `rocks.glb` to `public/assets/gltfs/`, Draco-compressed, without materials (the actors give their own), UVs or animations. Each object comes out in its asset's frame: the boat centred on its hull with its bow toward +Z and the sea at y = 0, the lamp and the projector at their pivot, facing +Z where their spot points (the boat's lamp is a searchlight in two objects: `Lampe`, its body, and `Verre`, its glass, the only part that glows), the lighthouse centred on its island, each rock at its own origin with its footprint seen from above (`footprintX`, `footprintZ`, `footprintRadius`: centre and equal-area radius) in its extras. A rock over `MAX_ROCK_TRIANGLES` (128) is simplified to the style of the others: the pieces that stay under 35 % of its height (pebbles, flat slabs) are dropped, the rest is merged into one eroded mass by a voxel remesh, cut flat at its base, decimated to `ROCK_TRIANGLES` (48) flat-shaded triangles and set back on its original ground. `RocksThreeActor` fits that footprint onto the rock's hitbox circle, so a rock is solid where it shows: only loose pebbles and corners stick out. The boat drops every piece with less than `BOAT_MIN_PART_AREA` (0.1 m²) of surface: antennas, rigging, railings, cleats, fenders and planks. It comes in three looks, more and more damaged: `Bateau`, then `BateauAbime` and `BateauCasse`, children of `Bateau` in the hidden `Dégâts` collection; `HullDamageThreeBehavior` gives the hull the look that matches the share of hull points lost. The pieces each look loses, carved from the previous one, are the children of the empties `EclatsAbime` and `EclatsCasse` beside them, and come out each with its pivot at its centre; `HullDebrisThreeBehavior` throws them off when the hull changes look, at the boat's speed, in a cloud of dust (`DustThreeMaterial`, puffs moved on the GPU), and lets them sink; `HullBlinkThreeBehavior` does not blink for those hits. The script also adds `WaterMask` to `boat.glb`: a flat lid over the hull's outline at its lowest gunwale. `BoatThreeActor` draws it without colour after the hull and before everything else, and only on the pixels the hull covers (the hull marks them in the stencil buffer, which the scene pass and the renderer keep), so the sea, which reaches above the deck, stays out of the boat until a wave tops the gunwale, and still shows where a damaged look has lost a piece of its gunwale.
+
 #### Sounds
 
 The full guide, with examples for devs and non-devs, is [docs/audio.md](docs/audio.md).
@@ -287,7 +289,7 @@ No special class: an actor like the others.
 - **Different geometries, same material, one draw call**: `BatchedMesh`. It copies the geometries, so the sources can be disposed once added.
 - **Static objects**: merge the geometries.
 
-After `setMatrixAt`, set `instanceMatrix.needsUpdate = true` and call `computeBoundingSphere()`; otherwise frustum culling and raycasting keep the old positions. Use `setUsage(DynamicDrawUsage)` if instances move every frame. Raycasts return an `instanceId`. Geometries and materials taken from a glTF belong to the cache and are not disposed by the actor.
+After `setMatrixAt`, set `instanceMatrix.needsUpdate = true` and call `computeBoundingSphere()`; otherwise frustum culling and raycasting keep the old positions. Use `setUsage(DynamicDrawUsage)` if instances move every frame. Raycasts return an `instanceId`. Geometries and materials taken from a glTF belong to the cache and are not disposed by the actor. A `BatchedMesh` is freed with `mesh.geometry.dispose()`, never `mesh.dispose()`: leaving a world disposes its actors, which come back when it is shown again, and `dispose()` leaves a `BatchedMesh` unusable.
 
 #### Click a 3D object
 
@@ -408,6 +410,7 @@ With controls such as OrbitControls, move the camera, not the controller's conta
 - Turn it on with `MainThreeApp._DEFAULT_IS_POST_PROCESSING_ACTIVE`, or the `postProcessing` box of the debug panel ("Main App" folder).
 - Build the effects in `MainThreeRenderPipeline._generateOutputNode()` with TSL nodes (`three/tsl`, effects from `three/addons/tsl/display/`): the base hands it the scene pass, and the chain ends with `renderOutput()` (tone mapping and color space), then `smaa()`.
 - Remove the `smaa()` if performance requires it: it is the most expensive step of the chain.
+- An object that fades where it meets the scene (soft particles: the lamp beam, the mist veils) goes on `ThreeLayerId.SOFT`, and its material reads its distance to the scene with `SceneDepthThreeShader.getGapNode()`, never with `viewportDepthTexture` or `viewportLinearDepth`, which copy the depth buffer every frame. `MainThreeRenderPipeline` draws that layer in a second pass, without MSAA and at `softResolutionScale` (half by default), then lays it over the scene: above the scene's other transparent objects, and not at all while post-processing is off.
 - If the project has no post-processing:
     - delete `pipelines/threes/MainThreeRenderPipeline.ts`, but keep `pipelines/threes/bases/`: `ThreeAppBase` imports its type, which costs nothing in the build;
     - in `MainThreeApp`, delete the two `pipelines/` imports, `_DEFAULT_IS_POST_PROCESSING_ACTIVE`, the `setIsPostProcessingActive()` line in `init()`, `_generateRenderPipeline()`, and the `postProcessing` box in `_generateDebugFolder()`.
@@ -483,16 +486,16 @@ One USB or Bluetooth gamepad plugged into the development computer stands in for
 
 Press one of its buttons once so the browser detects it.
 
-On the machine, the exit overlay (Home) and the machine's sleep pause `TickerManager`; canceling and waking up resume it. Off the machine the exit overlay is disabled: `Escape` (which `axis-api` treats as Home) neither shows it nor pauses the game. The check runs when Home is pressed, since the launcher may hand over its IPC after the page has started.
+On the machine, the exit overlay (Home) and the machine's sleep pause `TickerManager`; canceling and waking up resume it. While `AxisManager` holds that pause, the buttons are not passed on to the game, nor is the X press that cancels the overlay. Off the machine the exit overlay is disabled: `Escape` (which `axis-api` treats as Home) neither shows it nor pauses the game. The check runs when Home is pressed, since the launcher may hand over its IPC after the page has started.
 
 #### External controller (gyro-dynamo)
 
 The gyro-dynamo is an alternative controller plugged into the machine: an Arduino announcing itself as `controller-gyro-dynamo`, with a 3-axis gyroscope, a dynamo crank and a recalibration button. `GyroDynamoManager` reads it:
 
 - `GyroDynamoManager.yaw`, `pitch` and `roll`: the gyroscope's angles in radians (`yaw` positive to the left, `pitch` positive upward, `roll` positive leaning left), relative to a reference taken after each connection or calibration once the orientation has stayed within 3° for 1 s, or after 3 s at most when the controller is held in hand (the sensor's fusion takes a few seconds to settle after boot; the aim reads `0` meanwhile), or with `resetOrientation()`. The controller calibrates in its socle pointing at the screen, its play pose, which then reads `0`.
-- `GyroDynamoManager.dynamoSpeed`: the crank's speed, positive clockwise and negative counter-clockwise, about `1` turning slowly and `7` quickly, `0` at rest; smoothed and with a deadzone (both tunable in `#debug`). The board sends the opposite sign: it is flipped on reading.
-- `isConnected`, `isCalibrating` (true between the board's `calibrating` and `calibrated` events, that is while its recalibration button runs, never while a reference settles), and the `onCalibrating` / `onCalibrated` Actions. In `#debug`, the Gyro Dynamo folder counts the connections and the calibrations received.
-- `recalibrate()`: takes a new reference the same way as after a calibration; the game calls it when a run starts. It does nothing in the emulation, whose aim is absolute.
+- `GyroDynamoManager.dynamoSpeed`: the crank's speed, positive clockwise and negative counter-clockwise, about `1` turning slowly and `7` quickly, `0` at rest; smoothed and with a deadzone (both tunable in `#debug`). The board sends the opposite sign: it is flipped on reading. It drops to `0` when the board sends nothing for 0.25 s, or disconnects (which also ends a calibration or a reference still settling).
+- `isConnected`, `isCalibrating` (true between the board's `calibrating` and `calibrated` events, that is while its recalibration button runs, never while a reference settles), `calibrationMovement` (the largest angle, in radians, the controller has turned since the last calibration started; `0` in the emulation), and the `onCalibrating` / `onCalibrated` Actions. The run's opening calibration fails, and is asked again, past `GameModel`'s `maxCalibrationMovement` (10° by default). Only a calibration started on the calibration screen counts, and only it shows there (`GameModel.isCalibrating`): one started in the menu is ignored. In `#debug`, the Gyro Dynamo folder counts the connections and the calibrations received.
+- `recalibrate()`: takes a new reference the same way as after a calibration. The game does not call it: each run starts with a calibration that the scout triggers (`GameState.CALIBRATION`). It does nothing in the emulation, whose aim is absolute.
 - `device`: what drives the lamp, `CONTROLLER` (the machine or the plugged board), `GAMEPAD` or `KEYBOARD` (the last one used in the emulation), so the HUD and the tutorial name the right control.
 
 On the development computer the controller is emulated: the mouse position and the USB gamepad's right stick orient it, each left click (clockwise) or press on `R` (counter-clockwise), or on the gamepad's RT or LT, gives the crank a push that fades out, so tapping repeatedly cranks it: about 1 tapping slowly, about 7 tapping quickly, like the real crank. `T` or a click on the gamepad's right stick plays a 3 s recalibration (`calibrating` then `calibrated`) without moving the aim's reference. The board's sensor is mounted with its axes turned: its quaternion `(x, y, z)` becomes `(x, -z, y)` in three.js on reading (measured: pitch on x, roll on the sensor's y, yaw on the sensor's z), then the pitch and roll signs are flipped (measured pointing at the screen with the corrected firmware); the emulation sends the reverse.
@@ -546,9 +549,6 @@ Installed but not imported anywhere: they cost nothing in the build until you im
     ```ts
     const RAPIER = await import('@dimforge/rapier3d');
     ```
-- **Custom shader materials**: `three-custom-shader-material`. Import the vanilla entry; the root entry is the React version and breaks the build.
-    ```ts
-    import CustomShaderMaterial from 'three-custom-shader-material/vanilla';
-    ```
+- **Custom shader materials**: `three-custom-shader-material` extends materials with GLSL for `WebGLRenderer`, so it does not run with `WebGPURenderer`. Write node materials in TSL instead.
 
 Remove the ones you don't use: `npm uninstall <name>`.

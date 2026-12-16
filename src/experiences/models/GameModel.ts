@@ -2,18 +2,31 @@ import { GameState } from '@/constants/GameState';
 import HullModel from '@/models/HullModel';
 import LighthouseModel from '@/models/LighthouseModel';
 import { Action } from '@benjos/cookware';
+import { MathUtils } from 'three';
 import type { FolderApi } from 'tweakpane';
+
+interface GameModelParams {
+    maxCalibrationMovement: number;
+}
 
 class GameModel {
     private static readonly _SEQUENCE: readonly [GameState, ...GameState[]] = [
         GameState.MENU,
+        GameState.CALIBRATION,
         GameState.SAILING,
         GameState.REPAIR,
     ];
+    private static readonly _LIGHTHOUSE_LIT_STATES: readonly GameState[] = [GameState.MENU];
+    private static readonly _DEFAULT_PARAMS: GameModelParams = {
+        maxCalibrationMovement: 10,
+    };
 
+    private readonly _params: GameModelParams = { ...GameModel._DEFAULT_PARAMS };
     private _state: GameState = GameModel._SEQUENCE[0];
     private _stateTime = 0;
     private _elapsedTime = 0;
+    private _hasCalibrationStarted = false;
+    private _hasCalibrationFailed = false;
     public readonly onStateChange = new Action<[GameState]>();
 
     public init(): void {
@@ -42,18 +55,26 @@ class GameModel {
         this._setState(GameModel._SEQUENCE[index + 1] ?? GameModel._SEQUENCE[0]);
     }
 
+    public jumpTo(state: GameState): void {
+        this._setState(state);
+    }
+
     private _setState(state: GameState): void {
         if (state === this._state) return;
         this._state = state;
         this._stateTime = 0;
+        this._hasCalibrationStarted = false;
+        this._hasCalibrationFailed = false;
         this.onStateChange.execute(state);
     }
 
     private readonly _onHullBreak = (): void => {
+        if (this._state !== GameState.SAILING) return;
         this._setState(GameState.GAME_OVER);
     };
 
     private readonly _onLighthouseReach = (): void => {
+        if (this._state !== GameState.SAILING) return;
         this.next();
     };
 
@@ -62,14 +83,35 @@ class GameModel {
         if (this._state === GameState.SAILING) this._elapsedTime += dt;
     }
 
+    public startCalibration(): void {
+        if (this._state !== GameState.CALIBRATION) return;
+        this._hasCalibrationStarted = true;
+        this._hasCalibrationFailed = false;
+    }
+
+    public endCalibration(movement: number): void {
+        if (this._state !== GameState.CALIBRATION || !this._hasCalibrationStarted) return;
+        this._hasCalibrationStarted = false;
+        if (movement > this._params.maxCalibrationMovement * MathUtils.DEG2RAD) {
+            this._hasCalibrationFailed = true;
+            return;
+        }
+        this.next();
+    }
+
     public setupDebug(folder: FolderApi): void {
         const gameFolder = folder.addFolder({ title: 'Game Model', expanded: false });
         gameFolder.addBinding(this, 'state', { readonly: true });
         gameFolder.addBinding(this, 'elapsedTime', { readonly: true });
+        gameFolder.addBinding(this._params, 'maxCalibrationMovement', { min: 1, max: 45, step: 1 });
     }
 
     public get state(): GameState {
         return this._state;
+    }
+
+    public get isLighthouseLit(): boolean {
+        return GameModel._LIGHTHOUSE_LIT_STATES.includes(this._state) && !LighthouseModel.isGlitching;
     }
 
     public get stateTime(): number {
@@ -78,6 +120,14 @@ class GameModel {
 
     public get elapsedTime(): number {
         return this._elapsedTime;
+    }
+
+    public get isCalibrating(): boolean {
+        return this._hasCalibrationStarted;
+    }
+
+    public get hasCalibrationFailed(): boolean {
+        return this._hasCalibrationFailed;
     }
 }
 

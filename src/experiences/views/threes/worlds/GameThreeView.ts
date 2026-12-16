@@ -1,29 +1,40 @@
+import { AssetId } from '@/constants/AssetId';
 import { GameState } from '@/constants/GameState';
 import { ViewId, type HTMLViewId } from '@/constants/ViewId';
 import HTMLEngine from '@/engines/htmls/HTMLEngine';
 import DebugManager from '@/managers/DebugManager';
 import GameManager from '@/managers/GameManager';
+import ThreeAssetManager from '@/managers/threes/ThreeAssetManager';
 import GameModel from '@/models/GameModel';
+import FoamThreeShader from '@/shaders/threes/FoamThreeShader';
 import Waves from '@/tools/Waves';
 import type ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import ThreeViewBase from '@/views/threes/bases/ThreeViewBase';
+import { AssetUtils } from '@benjos/cookware';
 import type { Scene } from 'three';
 import AtmosphereThreeActor from './actors/AtmosphereThreeActor';
 import BoatThreeActor from './actors/BoatThreeActor';
+import BoatSinkFoamThreeActor from './actors/BoatSinkFoamThreeActor';
+import BoatSprayThreeActor from './actors/BoatSprayThreeActor';
+import BoatWakeThreeActor from './actors/BoatWakeThreeActor';
 import GridThreeActor from './actors/GridThreeActor';
 import HitboxesThreeActor from './actors/HitboxesThreeActor';
+import LighthouseMistThreeActor from './actors/LighthouseMistThreeActor';
 import LighthouseThreeActor from './actors/LighthouseThreeActor';
 import MistVeilsThreeActor from './actors/MistVeilsThreeActor';
+import RainThreeActor from './actors/RainThreeActor';
 import RockFoamThreeActor from './actors/RockFoamThreeActor';
 import RocksThreeActor from './actors/RocksThreeActor';
 import RoutesThreeActor from './actors/RoutesThreeActor';
 import SkyThreeActor from './actors/SkyThreeActor';
 import WaterThreeActor from './actors/WaterThreeActor';
+import WhirlpoolsThreeActor from './actors/WhirlpoolsThreeActor';
 import ZonesThreeActor from './actors/ZonesThreeActor';
 
 export default class GameThreeView extends ThreeViewBase {
     private static readonly _STATE_HTML_VIEW_IDS: ReadonlyMap<GameState, HTMLViewId> = new Map<GameState, HTMLViewId>([
         [GameState.MENU, ViewId.HTML_MENU],
+        [GameState.CALIBRATION, ViewId.HTML_CALIBRATION],
         [GameState.SAILING, ViewId.HTML_HUD],
         [GameState.REPAIR, ViewId.HTML_REPAIR],
         [GameState.GAME_OVER, ViewId.HTML_GAME_OVER],
@@ -33,6 +44,12 @@ export default class GameThreeView extends ThreeViewBase {
 
     constructor(scene: Scene) {
         super(ViewId.THREE_GAME, scene);
+    }
+
+    public override declareAssets(): void {
+        ThreeAssetManager.addGltf(AssetId.THREE_GLTF_BOAT, AssetUtils.GetPath('gltfs/boat.glb'));
+        ThreeAssetManager.addGltf(AssetId.THREE_GLTF_LIGHTHOUSE, AssetUtils.GetPath('gltfs/lighthouse.glb'));
+        ThreeAssetManager.addGltf(AssetId.THREE_GLTF_ROCKS, AssetUtils.GetPath('gltfs/rocks.glb'));
     }
 
     public override init(): void {
@@ -76,15 +93,22 @@ export default class GameThreeView extends ThreeViewBase {
         const atmosphere = new AtmosphereThreeActor(this._scene);
         const rocks = new RocksThreeActor(atmosphere.horn, atmosphere.noisyFog, atmosphere.lantern);
         const boat = new BoatThreeActor(waves, atmosphere.lampBeam, atmosphere.lantern);
+        const foam = new FoamThreeShader(waves, atmosphere.noisyFog, atmosphere.lampBeam, atmosphere.lantern);
         const actors: ThreeActorBase[] = [
             atmosphere,
             new SkyThreeActor(atmosphere.noisyFog),
-            new WaterThreeActor(waves, atmosphere.lantern, atmosphere.lampBeam),
+            new WaterThreeActor(waves, atmosphere.lantern, atmosphere.lampBeam, atmosphere.horn),
+            new WhirlpoolsThreeActor(waves, atmosphere.horn, atmosphere.lampBeam),
             new MistVeilsThreeActor(atmosphere.noisyFog, atmosphere.lampBeam, boat.lampShadow),
             new LighthouseThreeActor(atmosphere.noisyFog),
+            new LighthouseMistThreeActor(atmosphere.noisyFog),
             rocks,
-            new RockFoamThreeActor(waves, atmosphere.noisyFog, atmosphere.lampBeam, atmosphere.lantern, rocks),
+            new RockFoamThreeActor(foam, rocks),
+            new BoatWakeThreeActor(waves, foam),
+            new BoatSinkFoamThreeActor(foam),
+            new BoatSprayThreeActor(waves, foam),
             boat,
+            new RainThreeActor(atmosphere.noisyFog, atmosphere.lampBeam, atmosphere.lantern),
         ];
         if (DebugManager.isActive) {
             actors.push(new GridThreeActor(), new HitboxesThreeActor(), new RoutesThreeActor(), new ZonesThreeActor());

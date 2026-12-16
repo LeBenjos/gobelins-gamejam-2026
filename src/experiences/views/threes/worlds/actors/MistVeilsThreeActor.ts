@@ -1,21 +1,21 @@
+import { ThreeLayerId } from '@/constants/ThreeLayerId';
 import { ZoneId } from '@/constants/ZoneId';
-import BoatModel from '@/models/BoatModel';
+import ViewpointModel from '@/models/ViewpointModel';
+import StormModel from '@/models/StormModel';
 import ZoneModel from '@/models/ZoneModel';
 import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
 import type NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
+import SceneDepthThreeShader from '@/shaders/threes/SceneDepthThreeShader';
 import NoiseTextureUtils from '@/utils/NoiseTextureUtils';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import { Color, InstancedBufferAttribute, MathUtils, Sprite, type CanvasTexture } from 'three';
 import {
-    cameraFar,
-    cameraNear,
     cameraViewMatrix,
     cameraWorldMatrix,
     densityFogFactor,
     float,
     instancedBufferAttribute,
     instancedDynamicBufferAttribute,
-    linearDepth,
     mix,
     positionView,
     smoothstep,
@@ -24,7 +24,6 @@ import {
     uniform,
     uv,
     vec4,
-    viewportLinearDepth,
 } from 'three/tsl';
 import { SpriteNodeMaterial, type Node, type UniformNode } from 'three/webgpu';
 import type { FolderApi } from 'tweakpane';
@@ -153,8 +152,7 @@ export default class MistVeilsThreeActor extends ThreeActorBase {
         const occlusion = this._lampShadow.x;
         const light = this._lampBeam.getGlowNode(worldPosition).mul(occlusion).add(this._ambientVisibility).min(1);
         const nearFade = smoothstep(this._nearFadeStart, this._nearFadeEnd, positionView.z.negate());
-        const depthGap = viewportLinearDepth.sub(linearDepth()).mul(cameraFar.sub(cameraNear));
-        const softness = depthGap.div(this._softDistance).clamp(0, 1);
+        const softness = SceneDepthThreeShader.getGapNode().div(this._softDistance).clamp(0, 1);
         const glareBoost = float(1).add(this._glareStrength.mul(glare));
         return texture(this._texture, uv())
             .a.mul(this._opacity)
@@ -170,6 +168,7 @@ export default class MistVeilsThreeActor extends ThreeActorBase {
         const sprite = new Sprite(this._material);
         sprite.count = MistVeilsThreeActor._COUNT;
         sprite.frustumCulled = false;
+        sprite.layers.set(ThreeLayerId.SOFT);
         this.add(sprite);
         return sprite;
     }
@@ -193,9 +192,9 @@ export default class MistVeilsThreeActor extends ThreeActorBase {
         const radius = MathUtils.randFloat(minRadius, maxRadius);
         this._positions.setXYZ(
             index,
-            BoatModel.x + forwardX * ahead + Math.cos(angle) * radius,
+            ViewpointModel.x + forwardX * ahead + Math.cos(angle) * radius,
             MathUtils.randFloat(minHeight, maxHeight),
-            BoatModel.z + forwardZ * ahead + Math.sin(angle) * radius
+            ViewpointModel.z + forwardZ * ahead + Math.sin(angle) * radius
         );
         this._scales.setX(index, MathUtils.randFloat(minSize, maxSize));
         this._scales.needsUpdate = true;
@@ -205,15 +204,19 @@ export default class MistVeilsThreeActor extends ThreeActorBase {
         super.update(dt);
         const { recycleDistance, behind, drift, fogZoneOpacity } = this._params;
         this._zoneOpacity.value = MathUtils.lerp(1, fogZoneOpacity, ZoneModel.getBoatWeight(ZoneId.FOG));
-        const forwardX = Math.sin(BoatModel.heading);
-        const forwardZ = Math.cos(BoatModel.heading);
+        const forwardX = Math.sin(ViewpointModel.heading);
+        const forwardZ = Math.cos(ViewpointModel.heading);
+        const windX = Math.sin(StormModel.windAngle);
+        const windZ = Math.cos(StormModel.windAngle);
         for (let index = 0; index < MistVeilsThreeActor._COUNT; index++) {
-            const deltaX = this._positions.getX(index) - BoatModel.x;
-            const deltaZ = this._positions.getZ(index) - BoatModel.z;
+            const deltaX = this._positions.getX(index) - ViewpointModel.x;
+            const deltaZ = this._positions.getZ(index) - ViewpointModel.z;
             const isFar = deltaX * deltaX + deltaZ * deltaZ > recycleDistance * recycleDistance;
             const isBehind = deltaX * forwardX + deltaZ * forwardZ < -behind;
             if (isFar || isBehind) this._placeAhead(index, forwardX, forwardZ);
-            this._positions.setX(index, this._positions.getX(index) + (this._speeds[index] ?? 0) * drift * dt);
+            const step = (this._speeds[index] ?? 0) * drift * dt;
+            this._positions.setX(index, this._positions.getX(index) + windX * step);
+            this._positions.setZ(index, this._positions.getZ(index) + windZ * step);
         }
         this._positions.needsUpdate = true;
     }

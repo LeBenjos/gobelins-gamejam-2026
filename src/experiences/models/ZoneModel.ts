@@ -36,7 +36,7 @@ class ZoneModel {
     private static readonly _PATCH_SEED_INDEX: number = 4000;
     private static readonly _DEBUG_MAP_OPTION: string = 'MAP';
     private static readonly _DEFAULT_PARAMS: ZoneParams = {
-        forcedZone: ZoneId.NEUTRAL,
+        forcedZone: null,
         blendWidth: 40,
         krakenRadius: 300,
         patches: {
