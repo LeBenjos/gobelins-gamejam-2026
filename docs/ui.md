@@ -1,0 +1,157 @@
+# UI: Le Dernier Passage
+
+How to build the game's interface (menus, tutorial, HUD, notes cards, end screens), for anyone (human or Claude) working on it. The generic HTML view recipes (add a view, layers, clicks, fonts) are in `readme.md`; this file adds the project's own UI tools and rules. Status as of 16 December 2026.
+
+## Use what exists
+
+There is no separate UI manager: the UI is the boilerplate's HTML view system.
+
+- **`HTMLEngine`** (`engines/htmls/HTMLEngine.ts`) shows and hides views: `HTMLEngine.show(ViewId.X)`, `HTMLEngine.hide(ViewId.X)`.
+- **A screen is an HTML view** (`HTMLViewBase`): a `.html`, `.scss` and `.ts` side by side in `views/htmls/<group>/`, declared in `HTMLEngine._declareViews()`.
+- **Layers** `UI_1` to `UI_10`: one view per layer, a new view on an occupied layer crossfades with the old one. Views that replace each other share a layer; views shown together use different layers.
+- **`GameThreeView`** decides which view goes with which `GameState` (`_STATE_HTML_VIEW_IDS`).
+- **Logic goes in models, never in views.** A tutorial page, a hint to show, the cause of a game over: state in a model, which emits an `Action`; the view listens and displays. Controls (the A and X buttons) reach the model through `GameManager`, never through the view.
+
+## Design tokens
+
+All in `styles/abstracts/` and available in every `.scss` that has `@use '<relative path>/styles/abstracts/import.scss' as *;`.
+
+### Colors (`variables.scss`)
+
+| Variable       | Value     | Use                                      |
+| -------------- | --------- | ---------------------------------------- |
+| `$primary`     | `#eceae4` | text and light elements (off-white)      |
+| `$secondary`   | `#313130` | dark backgrounds, dark text on paper     |
+| `$tertiary`    | `#dc171f` | red accents (danger, dying hull cell)    |
+| `$borderColor` | `#2e2e2e` | default color of the brush stroke border |
+
+The `$hud*` variables are from the earlier HUD and are being replaced by these.
+
+### Sizes from the mockups: `toVw()`
+
+The mockups are **5120 px wide** (`$designWidth`). Never copy their pixel values: wrap them in `toVw()` (`functions.scss`), which turns them into a share of the screen width.
+
+```scss
+padding: toVw(80px);
+```
+
+### Fonts (`commons/fonts.scss`)
+
+Self-hosted in `public/assets/fonts/` (the arcade machine may be offline): Crimson Text regular, IM Fell English regular and italic. Use the variables `$crimsonTextFontFamily` and `$imFellEnglishFontFamily`, or better, a text mixin.
+
+### Text styles (`mixins.scss`)
+
+One mixin per text style of the mockups, sizes already through `toVw()`:
+
+| Mixin                  | Mockup name | Font                    | Mockup size |
+| ---------------------- | ----------- | ----------------------- | ----------- |
+| `textPrimary`          | primary     | Crimson Text, centered  | 96          |
+| `textPrimaryTitle`     | primary h1  | Crimson Text, centered  | 250         |
+| `textPrimaryParagraph` | primary p   | Crimson Text, centered  | 100         |
+| `textNotesTitle`       | notes h3    | IM Fell English italic  | 140         |
+| `textNotesParagraph`   | notes p     | IM Fell English italic  | 86          |
+| `textCta`              | cta         | Crimson Text, uppercase | 100         |
+
+```scss
+.tutorial-title {
+    @include textPrimaryTitle;
+    color: $primary;
+}
+```
+
+### Brush stroke border: `brushBorder()`
+
+The hand-drawn frame of the notes cards and the tutorial, on the four edges of an element. It draws on the element's `::before`, so the element needs a `position` (`relative` or `absolute`) and must not use its own `::before`.
+
+```scss
+.note-card {
+    position: relative;
+    @include brushBorder;
+}
+
+.tutorial-frame {
+    position: absolute;
+    @include brushBorder($primary, toVw(12px));
+}
+```
+
+Both arguments are optional: `$color` (default `$borderColor`, dark ink for paper; `$primary` for a light chalk frame on dark) and `$thickness` (default `toVw($borderThickness)`, 16 px in the mockups). The stroke comes from `public/assets/images/border-horizontal.svg` and its turned copy `border-vertical.svg`.
+
+## Icons: `IconHTMLComponent`
+
+Small images used in the UI: the arcade buttons and the hull cells. In a view's markup, an `<img>` with `data-icon-id` is filled in by `HTMLViewBase` when the view is created:
+
+```html
+<p class="cta"><img data-icon-id="BUTTON_A" class="icon" alt="" /> Pour continuer</p>
+```
+
+In code, for an icon created or changed at runtime:
+
+```ts
+const cell = IconHTMLComponent.Create(IconId.CELL_FILL);
+this._hull.appendChild(cell.htmlElement);
+cell.setIconId(IconId.CELL_FILL_DYING);
+```
+
+| `IconId`          | File (`public/assets/icons/`) | What                          |
+| ----------------- | ----------------------------- | ----------------------------- |
+| `BUTTON_A`        | `button-a.svg`                | arcade button A               |
+| `BUTTON_X`        | `button-x.svg`                | arcade button X               |
+| `CELL_EMPTY`      | `cell-empty.svg`              | hull cell, lost               |
+| `CELL_FILL`       | `cell-fill.svg`               | hull cell, full (glow in CSS) |
+| `CELL_FILL_DYING` | `cell-fill-dying.svg`         | hull cell, last one, red      |
+
+- An icon is `1em` square: size it with `font-size` (it follows the text around it) or `width` / `height`.
+- **Add an icon:** the SVG in `public/assets/icons/` (kebab-case name), its id in `constants/IconId.ts`, one line in `registries/IconRegistry.ts`. An unknown id throws.
+- Keep the icons of one family on the same canvas size (the hull cells are 67 × 67), or they will not line up. A drop shadow in the SVG widens its canvas: put it in CSS instead, as `IconHTMLComponent.scss` does for `CELL_FILL`.
+- Only icons go through the registry. Other images (backgrounds, the lamp energy bar frame `images/progress-full.svg`) are plain assets in `public/assets/images/`, read with `getAssetUrl()` in SCSS or `AssetUtils.GetPath()` in code.
+
+## Videos: `VideoHTMLComponent`
+
+Short looping animations, such as the controller tutorial drawings. Same pattern as icons, with a `<video>`:
+
+```html
+<video data-video-id="CRANK_ROTATION" class="video tutorial-video"></video>
+<video data-video-id="JOYSTICK_UP_DOWN" data-video-loop="false" class="video"></video>
+```
+
+```ts
+const video = VideoHTMLComponent.Create(VideoId.CRANK_TILT, false);
+video.play();
+video.stop();
+video.setIsLooping(true);
+video.setVideoId(VideoId.CRANK_ROTATION);
+```
+
+| `VideoId`             | File (`public/assets/videos/`) | Shows                               |
+| --------------------- | ------------------------------ | ----------------------------------- |
+| `JOYSTICK_LEFT_RIGHT` | `joystick-left-right.mp4`      | turning the joystick left and right |
+| `JOYSTICK_UP_DOWN`    | `joystick-up-down.mp4`         | turning the joystick up and down    |
+| `CRANK_ROTATION`      | `crank-rotation.mp4`           | rotating the crank (manivelle)      |
+| `CRANK_TILT`          | `crank-tilt.mp4`               | tilting the controller (gyroscope)  |
+
+- Videos are muted and inline, and **loop by default**: `data-video-loop="false"`, `Create(id, false)` or `setIsLooping(false)` turn it off.
+- A view plays its markup videos from the start when it is shown and stops them when it is hidden: hidden videos cost nothing. A video created in code is not tracked: the view that owns it calls `play()` in `init()` and `stop()` in `reset()`.
+- The drawings are white on black (MP4 has no transparency): `mix-blend-mode: screen` makes the black see-through, but only over a background inside the same view (the tutorial's dark panel). Over the 3D scene directly, ask for a WebM with alpha.
+- **Add a video:** the MP4 in `public/assets/videos/`, its id in `constants/VideoId.ts`, one line in `registries/VideoRegistry.ts`.
+
+## Screens in the mockups (planned)
+
+Where each screen of the mockups goes, as decided for the UI work. Not all of them exist yet.
+
+| Screen                                 | Layer         | Built with                                                                  |
+| -------------------------------------- | ------------- | --------------------------------------------------------------------------- |
+| HUD (Coque, Tempête, Lampe)            | `UI_1`        | hull cell icons, `textPrimary`, lamp bar frame                              |
+| Title, pitch, tutorial                 | `UI_2`        | `textPrimaryTitle`, `textPrimaryParagraph`, videos, `brushBorder($primary)` |
+| "Êtes-vous prêts ?", game over         | `UI_2`        | `textPrimaryTitle`, `textPrimaryParagraph`, `textCta` + `BUTTON_A`          |
+| Notes card ("Notes retrouvées à bord") | `UI_3`        | paper card, `brushBorder`, `textNotesTitle`, `textNotesParagraph`           |
+| "(A) pour continuer" strip             | in its screen | `textCta`, `BUTTON_A` / `BUTTON_X`                                          |
+
+The HUD stays under "Êtes-vous prêts ?" (its storm timer shows) but not under the game over screen.
+
+## Rules
+
+- Follow `AGENTS.md` for every view: markup in `.html` with a single `html-view` root, data with `textContent` (never `innerHTML`), ids as `as const` objects, failures that throw.
+- Colors, fonts and sizes come from the tokens above. Add a token when the mockups introduce a new one, rather than a literal in a view.
+- Performance: the game runs on small machines. Avoid `backdrop-filter` over the full screen (blur the 3D in the render pipeline instead), large animated shadows and videos left playing in hidden views.
+- Check a screen in the browser at 1920 × 1080 with `npm run dev`, then `npm run verify` and `npm run build`.
