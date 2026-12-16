@@ -4,7 +4,7 @@ body {
         .video {
             display: block;
             object-fit: contain;
-            mix-blend-mode: screen;
+            filter: url('#luminance-to-alpha');
             pointer-events: none;
             user-select: none;
         }

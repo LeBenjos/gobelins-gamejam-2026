@@ -1,3 +1,5 @@
+@use 'sass:list';
+@use 'sass:math';
 @use 'variables' as *;
 @use 'functions' as *;
 
@@ -70,5 +72,121 @@
             $thickness 100%,
             $thickness 100%;
         mask-repeat: no-repeat;
+    }
+}
+
+@mixin textGlow {
+    text-shadow: 0 0 toVw(60px) rgba($primary, 0.45);
+}
+
+@mixin ctaStrip {
+    position: absolute;
+    right: toVw(-150px);
+    bottom: toVw(-140px);
+    padding: toVw(80px) toVw(230px) toVw(100px) toVw(80px);
+    background: getAssetUrl('images/note-background.svg') center / 100% 100% no-repeat;
+    color: $secondary;
+    transform: rotate(-2.5deg);
+    transform-origin: right bottom;
+
+    .cta-strip-frame {
+        position: relative;
+        display: flex;
+        gap: toVw(420px);
+        padding: toVw(110px) toVw(240px) toVw(220px) toVw(90px);
+        @include brushBorder($secondary, toVw(14px));
+    }
+
+    .cta {
+        @include textCta;
+        display: flex;
+        align-items: center;
+        gap: toVw(36px);
+        margin: 0;
+        white-space: nowrap;
+    }
+
+    .cta-icon {
+        width: 1.2em;
+        height: 1.2em;
+        filter: brightness(0.2);
+    }
+}
+
+@mixin videoContentBox($frameWidth, $frameHeight, $contentBox, $contentHeight) {
+    $x0: list.nth($contentBox, 1);
+    $y0: list.nth($contentBox, 2);
+    $y1: list.nth($contentBox, 4);
+    $scale: math.div($contentHeight, ($y1 - $y0) * $frameHeight);
+    position: absolute;
+    width: toVw($frameWidth * $scale);
+    height: toVw($frameHeight * $scale);
+    margin: toVw(-$y0 * $frameHeight * $scale) 0 0 toVw(-$x0 * $frameWidth * $scale);
+}
+
+@mixin tutorialPage {
+    color: $primaryMuted;
+    user-select: none;
+
+    .tutorial-panel {
+        position: absolute;
+        inset: 0;
+        background-color: rgba($black, 0.84);
+    }
+
+    .tutorial-frame {
+        position: absolute;
+        inset: toVw(128px) toVw(125px);
+        @include brushBorder($primary, toVw(10px));
+    }
+
+    .tutorial-header {
+        position: absolute;
+        top: toVw(230px);
+        left: 0;
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+    }
+
+    .tutorial-player {
+        @include textPrimary;
+        margin: 0;
+        font-size: toVw(72px);
+        text-transform: uppercase;
+    }
+
+    .tutorial-title {
+        @include textPrimaryTitle;
+        @include textGlow;
+        margin: 0;
+        color: $primary;
+    }
+
+    .tutorial-subtitle {
+        @include textPrimary;
+        margin: toVw(10px) 0 0;
+    }
+
+    .tutorial-label {
+        @include textPrimary;
+        position: absolute;
+        margin: 0;
+        white-space: nowrap;
+        transform: translateX(-50%);
+    }
+
+    .tutorial-arrow {
+        position: absolute;
+        background: center / contain no-repeat;
+    }
+
+    .cta-strip {
+        @include ctaStrip;
+
+        .cta-strip-frame {
+            min-width: toVw(2600px);
+        }
     }
 }

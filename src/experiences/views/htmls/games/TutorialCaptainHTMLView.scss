@@ -1,0 +1,69 @@
+@use '../../../styles/abstracts/import.scss' as *;
+
+body {
+    > #app,
+    > #root {
+        .tutorial-captain {
+            @include tutorialPage;
+
+            .tutorial-captain-faster {
+                top: toVw(1020px);
+                left: toVw(1050px);
+            }
+
+            .tutorial-captain-arrow-throttle {
+                top: toVw(1200px);
+                left: toVw(1017px);
+                width: toVw(67px);
+                height: toVw(720px);
+                background-image: getAssetUrl('images/arrow-updown.svg');
+            }
+
+            .tutorial-captain-slower {
+                top: toVw(1980px);
+                left: toVw(1050px);
+            }
+
+            .tutorial-captain-throttle {
+                @include videoContentBox(1438, 1438, (0.188, 0.192, 0.801, 0.777), 800px);
+                top: toVw(1170px);
+                left: toVw(1240px);
+            }
+
+            .tutorial-captain-left {
+                top: toVw(1040px);
+                left: toVw(3160px);
+                text-align: center;
+            }
+
+            .tutorial-captain-arrow-left,
+            .tutorial-captain-arrow-right {
+                width: toVw(312px);
+                height: toVw(96px);
+                background-image: getAssetUrl('images/arrow-leftright.svg');
+            }
+
+            .tutorial-captain-arrow-left {
+                top: toVw(1250px);
+                left: toVw(3040px);
+                transform: scaleX(-1);
+            }
+
+            .tutorial-captain-steer {
+                @include videoContentBox(1446, 1446, (0.204, 0.225, 0.789, 0.789), 800px);
+                top: toVw(1180px);
+                left: toVw(3300px);
+            }
+
+            .tutorial-captain-right {
+                top: toVw(1240px);
+                left: toVw(4410px);
+            }
+
+            .tutorial-captain-arrow-right {
+                top: toVw(1400px);
+                left: toVw(4210px);
+            }
+        }
+    }
+}

@@ -1,6 +1,7 @@
 import { GameState } from '@/constants/GameState';
 import HullModel from '@/models/HullModel';
 import LighthouseModel from '@/models/LighthouseModel';
+import TutorialModel from '@/models/TutorialModel';
 import { Action } from '@benjos/cookware';
 import { MathUtils } from 'three';
 import type { FolderApi } from 'tweakpane';
@@ -12,6 +13,7 @@ interface GameModelParams {
 class GameModel {
     private static readonly _SEQUENCE: readonly [GameState, ...GameState[]] = [
         GameState.MENU,
+        GameState.TUTORIAL,
         GameState.CALIBRATION,
         GameState.SAILING,
         GameState.REPAIR,
@@ -43,11 +45,13 @@ class GameModel {
         this._removeCallbacks();
         HullModel.onBreak.add(this._onHullBreak);
         LighthouseModel.onReach.add(this._onLighthouseReach);
+        TutorialModel.onComplete.add(this._onTutorialComplete);
     }
 
     private _removeCallbacks(): void {
         HullModel.onBreak.remove(this._onHullBreak);
         LighthouseModel.onReach.remove(this._onLighthouseReach);
+        TutorialModel.onComplete.remove(this._onTutorialComplete);
     }
 
     public next(): void {
@@ -75,6 +79,11 @@ class GameModel {
 
     private readonly _onLighthouseReach = (): void => {
         if (this._state !== GameState.SAILING) return;
+        this.next();
+    };
+
+    private readonly _onTutorialComplete = (): void => {
+        if (this._state !== GameState.TUTORIAL) return;
         this.next();
     };
 

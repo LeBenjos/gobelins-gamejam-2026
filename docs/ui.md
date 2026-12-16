@@ -52,6 +52,8 @@ One mixin per text style of the mockups, sizes already through `toVw()`:
 | `textNotesParagraph`   | notes p     | IM Fell English italic  | 86          |
 | `textCta`              | cta         | Crimson Text, uppercase | 100         |
 
+`textGlow` adds the soft halo of the big titles. Secondary text of the tutorial is `$primaryMuted` (`$primary` at 70 %). Two layout mixins are shared by the onboarding screens: `ctaStrip` (the tilted torn-paper strip `images/note-background.svg`, mostly off screen in the bottom right corner, holding `.cta-strip-frame` and its `.cta` lines, with dark-inked `.cta-icon`s) and `tutorialPage` (dark panel, chalk frame, "Joueur" header, labels, the strip).
+
 ```scss
 .tutorial-title {
     @include textPrimaryTitle;
@@ -132,8 +134,13 @@ video.setVideoId(VideoId.CRANK_ROTATION);
 
 - Videos are muted and inline, and **loop by default**: `data-video-loop="false"`, `Create(id, false)` or `setIsLooping(false)` turn it off.
 - A view plays its markup videos from the start when it is shown and stops them when it is hidden: hidden videos cost nothing. A video created in code is not tracked: the view that owns it calls `play()` in `init()` and `stop()` in `reset()`.
-- The drawings are white on black (MP4 has no transparency): `mix-blend-mode: screen` makes the black see-through, but only over a background inside the same view (the tutorial's dark panel). Over the 3D scene directly, ask for a WebM with alpha.
+- The drawings are white on black (MP4 has no transparency). Every `.video` goes through the SVG filter `#luminance-to-alpha` (in `index.html`): brightness becomes opacity, drawn in `$primary`, so the black disappears over anything, the 3D scene included. A WebM with alpha would avoid the filter; a GIF would not help (1-bit transparency, jagged edges, heavier files).
+- The drawings do not fill their frames the same way. Size and place a video by its drawing with `videoContentBox($frameWidth, $frameHeight, $contentBox, $contentHeight)`: `$contentBox` is the drawing's box in the frame as fractions (left, top, right, bottom, measured over the whole loop), `$contentHeight` the height the drawing must have in mockup pixels; then set `top` and `left` to where the drawing starts.
 - **Add a video:** the MP4 in `public/assets/videos/`, its id in `constants/VideoId.ts`, one line in `registries/VideoRegistry.ts`.
+
+## Onboarding flow
+
+`GameModel` walks `MENU` → `TUTORIAL` → `SAILING`. `TutorialModel` holds the page (`TutorialPageId`: `PITCH`, `SCOUT`, `CAPTAIN`) and emits `onPageChange`, then `onComplete` after the last page or a skip. `GameManager` turns A (continue) and X (skip) from either gamepad into `TutorialModel.next()` / `skip()`, after `menuInputDelay` on each page, and recalibrates the gyroscope when sailing starts. `GameThreeView` shows `MenuHTMLView` for the title, then one view per page (`PitchHTMLView`, `TutorialScoutHTMLView`, `TutorialCaptainHTMLView`), all on `UI_2` so they crossfade.
 
 ## Screens in the mockups (planned)
 

@@ -19,6 +19,7 @@ import LighthouseModel from '@/models/LighthouseModel';
 import RocksModel from '@/models/RocksModel';
 import StormModel from '@/models/StormModel';
 import TornadoesModel from '@/models/TornadoesModel';
+import TutorialModel from '@/models/TutorialModel';
 import TyphoonModel from '@/models/TyphoonModel';
 import ViewpointModel from '@/models/ViewpointModel';
 import ZoneModel from '@/models/ZoneModel';
@@ -54,6 +55,8 @@ class GameManager {
     private static readonly _CONTROLLER_STEER_GAMEPAD_ID: AxisGamepadId = AxisGamepadId.GAMEPAD_2;
     private static readonly _HORN_BUTTON_KEY: AxisButtonKey = AxisButtonKey.A;
     private static readonly _LIGHT_CUT_BUTTON_KEY: AxisButtonKey = AxisButtonKey.X;
+    private static readonly _CONTINUE_BUTTON_KEY: AxisButtonKey = AxisButtonKey.A;
+    private static readonly _SKIP_BUTTON_KEY: AxisButtonKey = AxisButtonKey.X;
     private static readonly _DEFAULT_PARAMS: GameParams = {
         menuInputDelay: 0.5,
         gameOverDuration: 6.5,
@@ -132,6 +135,7 @@ class GameManager {
         HornModel.reset();
         GhostsModel.reset();
         TornadoesModel.reset();
+        TutorialModel.reset();
         GameModel.reset();
     }
 
@@ -144,6 +148,9 @@ class GameManager {
                 ViewpointModel.update(dt);
                 StormModel.updateWeather(dt);
                 LighthouseModel.updateGlitch(dt);
+                break;
+            case GameState.TUTORIAL:
+                TutorialModel.update(dt);
                 break;
             case GameState.SAILING:
                 this._updateSailing(dt);
@@ -243,9 +250,16 @@ class GameManager {
         LevelModel.getPathPoint(progress, out);
     };
 
-    private _leaveMenu(): void {
+    private _leaveMenu(buttonKey: AxisButtonKey): void {
+        if (buttonKey !== GameManager._CONTINUE_BUTTON_KEY) return;
         if (GameModel.stateTime < this._params.menuInputDelay) return;
         GameModel.next();
+    }
+
+    private _useTutorialButton(buttonKey: AxisButtonKey): void {
+        if (TutorialModel.pageTime < this._params.menuInputDelay) return;
+        if (buttonKey === GameManager._CONTINUE_BUTTON_KEY) TutorialModel.next();
+        if (buttonKey === GameManager._SKIP_BUTTON_KEY) TutorialModel.skip();
     }
 
     private readonly _onCalibrating = (): void => {
@@ -264,7 +278,11 @@ class GameManager {
     private readonly _onButtonDown = (buttonKey: AxisButtonKey, gamepadId: AxisGamepadId): void => {
         if (!this._isRunning) return;
         if (GameModel.state === GameState.MENU) {
-            this._leaveMenu();
+            this._leaveMenu(buttonKey);
+            return;
+        }
+        if (GameModel.state === GameState.TUTORIAL) {
+            this._useTutorialButton(buttonKey);
             return;
         }
         const isPilot = gamepadId === GameManager._PILOT_GAMEPAD_ID;
@@ -281,6 +299,7 @@ class GameManager {
         debugFolder.addBinding(this._params, 'gameOverDuration', { min: 0, max: 10, step: 0.1 });
         debugFolder.addBinding(this._params, 'repairDuration', { min: 0, max: 10, step: 0.1 });
         GameModel.setupDebug(debugFolder);
+        TutorialModel.setupDebug(debugFolder);
         BoatModel.setupDebug(debugFolder);
         ViewpointModel.setupDebug(debugFolder);
         HullModel.setupDebug(debugFolder);

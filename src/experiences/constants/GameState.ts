@@ -1,7 +1,7 @@
 export const GameState = {
     MENU: 'MENU',
-    CALIBRATION: 'CALIBRATION',
     TUTORIAL: 'TUTORIAL',
+    CALIBRATION: 'CALIBRATION',
     INTRO: 'INTRO',
     SAILING: 'SAILING',
     REPAIR: 'REPAIR',
