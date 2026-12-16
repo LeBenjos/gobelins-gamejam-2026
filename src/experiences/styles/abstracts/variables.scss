@@ -10,6 +10,11 @@ $primary: #eceae4;
 $secondary: #313130;
 $tertiary: #dc171f;
 
+$crimsonTextFontFamily: 'Crimson Text', Georgia, serif;
+$imFellEnglishFontFamily: 'IM Fell English', Georgia, serif;
+
+$designWidth: 5120px;
+
 $hudInk: var(--screen-ink-color);
 $hudDim: color-mix(in srgb, var(--screen-ink-color) calc(var(--screen-dim-opacity) * 100%), transparent);
 $hudRed: var(--screen-alert-color);

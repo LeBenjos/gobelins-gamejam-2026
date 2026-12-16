@@ -1,0 +1,54 @@
+@use 'variables' as *;
+@use 'functions' as *;
+
+@mixin textPrimary {
+    font-family: $crimsonTextFontFamily;
+    font-weight: 400;
+    font-style: normal;
+    font-size: toVw(96px);
+    line-height: 1.05;
+    text-align: center;
+}
+
+@mixin textPrimaryTitle {
+    font-family: $crimsonTextFontFamily;
+    font-weight: 400;
+    font-style: normal;
+    font-size: toVw(250px);
+    line-height: 1.05;
+    text-align: center;
+}
+
+@mixin textPrimaryParagraph {
+    font-family: $crimsonTextFontFamily;
+    font-weight: 400;
+    font-style: normal;
+    font-size: toVw(100px);
+    line-height: 0.99;
+    text-align: center;
+}
+
+@mixin textNotesTitle {
+    font-family: $imFellEnglishFontFamily;
+    font-weight: 400;
+    font-style: italic;
+    font-size: toVw(140px);
+    line-height: 1;
+}
+
+@mixin textNotesParagraph {
+    font-family: $imFellEnglishFontFamily;
+    font-weight: 400;
+    font-style: italic;
+    font-size: toVw(86px);
+    line-height: 1;
+}
+
+@mixin textCta {
+    font-family: $crimsonTextFontFamily;
+    font-weight: 400;
+    font-style: normal;
+    font-size: toVw(100px);
+    line-height: 1;
+    text-transform: uppercase;
+}
