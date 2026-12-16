@@ -6,6 +6,7 @@ import DebugManager from '@/managers/DebugManager';
 import GameManager from '@/managers/GameManager';
 import ThreeAssetManager from '@/managers/threes/ThreeAssetManager';
 import GameModel from '@/models/GameModel';
+import FoamThreeShader from '@/shaders/threes/FoamThreeShader';
 import Waves from '@/tools/Waves';
 import type ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import ThreeViewBase from '@/views/threes/bases/ThreeViewBase';
@@ -13,6 +14,7 @@ import { AssetUtils } from '@benjos/cookware';
 import type { Scene } from 'three';
 import AtmosphereThreeActor from './actors/AtmosphereThreeActor';
 import BoatThreeActor from './actors/BoatThreeActor';
+import BoatWakeThreeActor from './actors/BoatWakeThreeActor';
 import GridThreeActor from './actors/GridThreeActor';
 import HitboxesThreeActor from './actors/HitboxesThreeActor';
 import LighthouseThreeActor from './actors/LighthouseThreeActor';
@@ -87,6 +89,7 @@ export default class GameThreeView extends ThreeViewBase {
         const atmosphere = new AtmosphereThreeActor(this._scene);
         const rocks = new RocksThreeActor(atmosphere.horn, atmosphere.noisyFog, atmosphere.lantern);
         const boat = new BoatThreeActor(waves, atmosphere.lampBeam, atmosphere.lantern);
+        const foam = new FoamThreeShader(waves, atmosphere.noisyFog, atmosphere.lampBeam, atmosphere.lantern);
         const actors: ThreeActorBase[] = [
             atmosphere,
             new SkyThreeActor(atmosphere.noisyFog),
@@ -95,7 +98,8 @@ export default class GameThreeView extends ThreeViewBase {
             new MistVeilsThreeActor(atmosphere.noisyFog, atmosphere.lampBeam, boat.lampShadow),
             new LighthouseThreeActor(atmosphere.noisyFog),
             rocks,
-            new RockFoamThreeActor(waves, atmosphere.noisyFog, atmosphere.lampBeam, atmosphere.lantern, rocks),
+            new RockFoamThreeActor(foam, rocks),
+            new BoatWakeThreeActor(waves, foam),
             boat,
         ];
         if (DebugManager.isActive) {
