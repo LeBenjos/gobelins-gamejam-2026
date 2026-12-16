@@ -20,6 +20,7 @@ import GridThreeActor from './actors/GridThreeActor';
 import HitboxesThreeActor from './actors/HitboxesThreeActor';
 import LighthouseThreeActor from './actors/LighthouseThreeActor';
 import MistVeilsThreeActor from './actors/MistVeilsThreeActor';
+import RainThreeActor from './actors/RainThreeActor';
 import RockFoamThreeActor from './actors/RockFoamThreeActor';
 import RocksThreeActor from './actors/RocksThreeActor';
 import RoutesThreeActor from './actors/RoutesThreeActor';
@@ -103,6 +104,7 @@ export default class GameThreeView extends ThreeViewBase {
             new BoatWakeThreeActor(waves, foam),
             new BoatSprayThreeActor(waves, foam),
             boat,
+            new RainThreeActor(atmosphere.noisyFog, atmosphere.lampBeam, atmosphere.lantern),
         ];
         if (DebugManager.isActive) {
             actors.push(new GridThreeActor(), new HitboxesThreeActor(), new RoutesThreeActor(), new ZonesThreeActor());

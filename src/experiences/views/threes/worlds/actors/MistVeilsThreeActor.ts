@@ -1,6 +1,7 @@
 import { ThreeLayerId } from '@/constants/ThreeLayerId';
 import { ZoneId } from '@/constants/ZoneId';
 import BoatModel from '@/models/BoatModel';
+import StormModel from '@/models/StormModel';
 import ZoneModel from '@/models/ZoneModel';
 import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
 import type NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
@@ -205,13 +206,17 @@ export default class MistVeilsThreeActor extends ThreeActorBase {
         this._zoneOpacity.value = MathUtils.lerp(1, fogZoneOpacity, ZoneModel.getBoatWeight(ZoneId.FOG));
         const forwardX = Math.sin(BoatModel.heading);
         const forwardZ = Math.cos(BoatModel.heading);
+        const windX = Math.sin(StormModel.windAngle);
+        const windZ = Math.cos(StormModel.windAngle);
         for (let index = 0; index < MistVeilsThreeActor._COUNT; index++) {
             const deltaX = this._positions.getX(index) - BoatModel.x;
             const deltaZ = this._positions.getZ(index) - BoatModel.z;
             const isFar = deltaX * deltaX + deltaZ * deltaZ > recycleDistance * recycleDistance;
             const isBehind = deltaX * forwardX + deltaZ * forwardZ < -behind;
             if (isFar || isBehind) this._placeAhead(index, forwardX, forwardZ);
-            this._positions.setX(index, this._positions.getX(index) + (this._speeds[index] ?? 0) * drift * dt);
+            const step = (this._speeds[index] ?? 0) * drift * dt;
+            this._positions.setX(index, this._positions.getX(index) + windX * step);
+            this._positions.setZ(index, this._positions.getZ(index) + windZ * step);
         }
         this._positions.needsUpdate = true;
     }

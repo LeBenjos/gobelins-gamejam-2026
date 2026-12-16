@@ -18,6 +18,7 @@ interface StormParams {
     waveYaw: number;
     lightningRate: number;
     typhoonLightningRate: number;
+    rainStart: number;
 }
 
 class StormModel {
@@ -54,6 +55,7 @@ class StormModel {
         waveYaw: 25,
         lightningRate: 0.02,
         typhoonLightningRate: 0.15,
+        rainStart: 0.05,
     };
 
     private readonly _params: StormParams = { ...StormModel._DEFAULT_PARAMS };
@@ -116,12 +118,7 @@ class StormModel {
         this._updateIntensity();
         this._updateWind();
         this._updateLightning(dt);
-        BoatModel.drift(
-            Math.sin(this._windAngle) * this._windSpeed,
-            Math.cos(this._windAngle) * this._windSpeed,
-            this._yawSpeed,
-            dt
-        );
+        BoatModel.drift(this.windX, this.windZ, this._yawSpeed, dt);
     }
 
     public setupDebug(folder: FolderApi): void {
@@ -137,6 +134,7 @@ class StormModel {
         stormFolder.addBinding(this._params, 'waveYaw', { min: 0, max: 90, step: 1 });
         stormFolder.addBinding(this._params, 'lightningRate', { min: 0, max: 1, step: 0.01 });
         stormFolder.addBinding(this._params, 'typhoonLightningRate', { min: 0, max: 2, step: 0.01 });
+        stormFolder.addBinding(this._params, 'rainStart', { min: 0, max: 0.95, step: 0.01 });
         stormFolder.addButton({ title: 'strike' }).on('click', () => {
             this._flashTime = 0;
         });
@@ -160,6 +158,23 @@ class StormModel {
 
     public get swell(): number {
         return MathUtils.lerp(1, this._params.maxSwell, this._intensity);
+    }
+
+    public get rain(): number {
+        const { rainStart } = this._params;
+        return MathUtils.clamp((this._intensity - rainStart) / (1 - rainStart), 0, 1);
+    }
+
+    public get windAngle(): number {
+        return this._windAngle;
+    }
+
+    public get windX(): number {
+        return Math.sin(this._windAngle) * this._windSpeed;
+    }
+
+    public get windZ(): number {
+        return Math.cos(this._windAngle) * this._windSpeed;
     }
 }
 
