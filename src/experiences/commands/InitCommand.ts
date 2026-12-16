@@ -14,6 +14,7 @@ import ThreeAssetManager from '@/managers/threes/ThreeAssetManager';
 import GameModel from '@/models/GameModel';
 import AmbienceRegistry from '@/registries/AmbienceRegistry';
 import DebugSectionRegistry from '@/registries/DebugSectionRegistry';
+import IconRegistry from '@/registries/IconRegistry';
 import MusicRegistry from '@/registries/MusicRegistry';
 import SoundRegistry from '@/registries/SoundRegistry';
 import ZoneRegistry from '@/registries/ZoneRegistry';
@@ -48,6 +49,7 @@ class InitCommand {
         AmbienceRegistry.init();
         ZoneRegistry.init();
         DebugSectionRegistry.init();
+        IconRegistry.init();
     }
 
     private _initModels(): void {

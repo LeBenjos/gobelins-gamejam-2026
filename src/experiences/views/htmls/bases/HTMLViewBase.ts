@@ -1,5 +1,6 @@
 import type { HTMLLayerId } from '@/constants/HTMLLayerId';
 import type { HTMLViewId } from '@/constants/ViewId';
+import IconHTMLComponent from '@/views/htmls/components/IconHTMLComponent';
 import './HTMLViewBase.scss';
 
 export default abstract class HTMLViewBase {
@@ -9,11 +10,22 @@ export default abstract class HTMLViewBase {
     private readonly _viewId: HTMLViewId;
     private readonly _layerId: HTMLLayerId;
     protected readonly _htmlElement: HTMLDivElement;
+    protected readonly _icons: readonly IconHTMLComponent[];
 
     constructor(viewId: HTMLViewId, layerId: HTMLLayerId, htmlElement: HTMLDivElement) {
         this._viewId = viewId;
         this._layerId = layerId;
         this._htmlElement = htmlElement;
+        this._icons = this._generateIcons();
+    }
+
+    private _generateIcons(): IconHTMLComponent[] {
+        return Array.from(this._htmlElement.querySelectorAll(IconHTMLComponent.SELECTOR), (element) => {
+            if (!(element instanceof HTMLImageElement)) {
+                throw new Error(`[HTMLViewBase]: icon in '${this._viewId}' must be an <img>`);
+            }
+            return new IconHTMLComponent(element);
+        });
     }
 
     public init(): void {
