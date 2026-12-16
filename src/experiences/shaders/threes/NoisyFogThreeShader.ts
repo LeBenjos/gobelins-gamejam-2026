@@ -1,5 +1,6 @@
 import { ZoneId } from '@/constants/ZoneId';
 import LighthouseModel from '@/models/LighthouseModel';
+import StormModel from '@/models/StormModel';
 import ZoneModel from '@/models/ZoneModel';
 import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
 import type LanternThreeShader from '@/shaders/threes/LanternThreeShader';
@@ -56,6 +57,7 @@ interface NoisyFogParams {
 export default class NoisyFogThreeShader {
     private static readonly _DEFAULT_COLOR: number = 0x050505;
     private static readonly _DEFAULT_GLOW_COLOR: number = 0xff1408;
+    private static readonly _DEFAULT_FLASH_COLOR: number = 0x2a2e36;
     private static readonly _NOISE_CENTER: number = 0.5;
     private static readonly _LOST_FADE_START: number = 0.7;
     private static readonly _WATERLINE_LANTERN_GLOW: number = 0.2;
@@ -115,6 +117,10 @@ export default class NoisyFogThreeShader {
         new Color(NoisyFogThreeShader._DEFAULT_GLOW_COLOR)
     ).setGroup(renderGroup);
     private readonly _glowStrength: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _flashColor: UniformNode<'color', Color> = uniform(
+        new Color(NoisyFogThreeShader._DEFAULT_FLASH_COLOR)
+    ).setGroup(renderGroup);
+    private readonly _flash: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
     private readonly _glowSharpness: UniformNode<'float', number> = uniform(1).setGroup(renderGroup);
     private readonly _glowMist: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
     private readonly _glowMistSoftness: UniformNode<'float', number> = uniform(0.5).setGroup(renderGroup);
@@ -243,7 +249,7 @@ export default class NoisyFogThreeShader {
                 )
             );
         const scatter = light.max(lanternGlow).mul(this._scatter).mul(noise.mul(2));
-        return fog(this._color.mul(tint).add(glow).add(scatter), factor);
+        return fog(this._color.mul(tint).add(glow).add(scatter).add(this.flashNode), factor);
     }
 
     private _getHorizonGlowNode(direction: Node<'vec3'>, buildUp: Node<'float'>): Node<'vec3'> {
@@ -282,6 +288,7 @@ export default class NoisyFogThreeShader {
         this._density.value = density * MathUtils.lerp(1, fogZoneDensity, fogWeight);
         this._beamClear.value = MathUtils.lerp(beamClear, fogZoneBeamClear, fogWeight);
         this._scatter.value = MathUtils.lerp(scatter, fogZoneScatter, fogWeight);
+        this._flash.value = StormModel.flash;
     }
 
     public dispose(): void {
@@ -304,6 +311,7 @@ export default class NoisyFogThreeShader {
         fogFolder.addBinding(this._params, 'scatter', { min: 0, max: 0.5, step: 0.005 });
         fogFolder.addBinding(this._params, 'fogZoneScatter', { min: 0, max: 0.5, step: 0.005 });
         fogFolder.addBinding(this._glowColor, 'value', { label: 'glowColor', color: { type: 'float' } });
+        fogFolder.addBinding(this._flashColor, 'value', { label: 'flashColor', color: { type: 'float' } });
         fogFolder.addBinding(this._params, 'glowStrength', { min: 0, max: 2, step: 0.01 });
         fogFolder.addBinding(this._params, 'glowSharpness', { min: 1, max: 200, step: 1 });
         fogFolder.addBinding(this._params, 'glowHeight', { min: 0, max: 200, step: 1 });
@@ -327,6 +335,10 @@ export default class NoisyFogThreeShader {
 
     public get colorNode(): UniformNode<'color', Color> {
         return this._color;
+    }
+
+    public get flashNode(): Node<'vec3'> {
+        return this._flashColor.mul(this._flash);
     }
 
     public get densityNode(): UniformNode<'float', number> {

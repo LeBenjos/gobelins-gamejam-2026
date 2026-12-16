@@ -46,7 +46,9 @@ export default class SkyThreeActor extends ThreeActorBase {
             smoothstep(0, this._horizonHeight, direction.y)
         );
         const above = this._noisyFog.getAboveHorizonNode(direction);
-        return mix(this._noisyFog.colorNode, sky, above).add(this._noisyFog.getGlowNode(direction, noise));
+        return mix(this._noisyFog.colorNode, sky, above)
+            .add(this._noisyFog.getGlowNode(direction, noise))
+            .add(this._noisyFog.flashNode);
     }
 
     private _generateMaterial(): MeshBasicNodeMaterial {
