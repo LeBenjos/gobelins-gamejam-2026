@@ -3,7 +3,6 @@ import { AssetId } from '@/constants/AssetId';
 import { Object3DId } from '@/constants/Object3DId';
 import BeamThreeMaterial, { type BeamThreeMaterialParameters } from '@/materials/threes/beams/BeamThreeMaterial';
 import ToonThreeMaterial, { type ToonThreeMaterialParameters } from '@/materials/threes/toons/ToonThreeMaterial';
-import BoatModel from '@/models/BoatModel';
 import LighthouseModel from '@/models/LighthouseModel';
 import type NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
 import ThreeGltfActorBase from '@/views/threes/bases/actors/ThreeGltfActorBase';
@@ -17,9 +16,9 @@ import {
     MeshBasicMaterial,
     SRGBColorSpace,
     Sprite,
-    SpriteMaterial,
 } from 'three';
-import { positionWorld } from 'three/tsl';
+import { cameraPosition, modelPosition, positionWorld, uniform } from 'three/tsl';
+import { SpriteNodeMaterial, type UniformNode } from 'three/webgpu';
 import type { FolderApi } from 'tweakpane';
 
 interface BeamParams {
@@ -29,7 +28,8 @@ interface BeamParams {
 }
 
 export default class LighthouseThreeActor extends ThreeGltfActorBase {
-    private static readonly _HALO_OFFSET: number = 1.5;
+    private static readonly _HALO_OFFSET: number = 25;
+    private static readonly _HALO_MAX_CAMERA_SHARE: number = 0.5;
     private static readonly _LIGHT_COLOR: number = 0xff3020;
     private static readonly _HALO_TEXTURE_SIZE: number = 64;
     private static readonly _HALO_GRADIENT_STOPS: readonly [number, string][] = [
@@ -45,18 +45,18 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
     private static readonly _BEAM_MIST_SCALE: number = 0.02;
     private static readonly _BEAM_MATERIAL_PARAMETERS: BeamThreeMaterialParameters = {
         color: LighthouseThreeActor._LIGHT_COLOR,
-        intensity: 0.3,
-        lengthFalloff: 1.5,
-        edgeFalloff: 1.5,
-        coreFalloff: 12,
-        coreStrength: 3,
+        intensity: 0.35,
+        lengthFalloff: 3,
+        edgeFalloff: 3,
+        coreFalloff: 20,
+        coreStrength: 2,
         mist: 1,
         softDistance: 0,
         fog: false,
     };
     private static readonly _DEFAULT_BEAM_PARAMS: BeamParams = {
         length: 1600,
-        halfAngle: 3,
+        halfAngle: 2,
         tilt: -1.5,
     };
     private static readonly _DEFAULT_TOWER_MATERIAL_PARAMETERS: ToonThreeMaterialParameters = {
@@ -80,7 +80,8 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
     private readonly _projectorMaterial: MeshBasicMaterial;
     private readonly _projector: Mesh;
     private readonly _haloTexture: CanvasTexture;
-    private readonly _haloMaterial: SpriteMaterial;
+    private readonly _haloSize: UniformNode<'float', number>;
+    private readonly _haloMaterial: SpriteNodeMaterial;
     private readonly _halo: Sprite;
     private readonly _beamParams: BeamParams = { ...LighthouseThreeActor._DEFAULT_BEAM_PARAMS };
     private readonly _beamGeometry: ConeGeometry;
@@ -99,12 +100,13 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
         this._projectorMaterial = this._generateProjectorMaterial();
         this._projector = this._generateProjector();
         this._fitToLightHeight();
-        this._haloTexture = this._generateHaloTexture();
-        this._haloMaterial = this._generateHaloMaterial();
-        this._halo = this._generateHalo();
         this._beamGeometry = this._generateBeamGeometry();
         this._beamMaterial = this._generateBeamMaterial();
         this._beamPivot = this._generateBeamPivot();
+        this._haloTexture = this._generateHaloTexture();
+        this._haloSize = uniform(LighthouseThreeActor._DEFAULT_HALO_SIZE);
+        this._haloMaterial = this._generateHaloMaterial();
+        this._halo = this._generateHalo();
         this._beams = this._generateBeams();
         this._beamSpinBehavior = this._generateBeamSpinBehavior();
         this.position.set(LighthouseModel.x, 0, LighthouseModel.z);
@@ -157,8 +159,8 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
         return texture;
     }
 
-    private _generateHaloMaterial(): SpriteMaterial {
-        return new SpriteMaterial({
+    private _generateHaloMaterial(): SpriteNodeMaterial {
+        const material = new SpriteNodeMaterial({
             map: this._haloTexture,
             color: LighthouseThreeActor._LIGHT_COLOR,
             blending: AdditiveBlending,
@@ -166,12 +168,19 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
             sizeAttenuation: false,
             fog: false,
         });
+        const toCamera = cameraPosition.sub(modelPosition);
+        const offset = toCamera
+            .length()
+            .mul(LighthouseThreeActor._HALO_MAX_CAMERA_SHARE)
+            .min(LighthouseThreeActor._HALO_OFFSET);
+        material.positionNode = toCamera.normalize().mul(offset);
+        material.scaleNode = this._haloSize;
+        return material;
     }
 
     private _generateHalo(): Sprite {
         const halo = new Sprite(this._haloMaterial);
-        halo.position.y = LighthouseModel.lightHeight;
-        halo.scale.setScalar(LighthouseThreeActor._DEFAULT_HALO_SIZE);
+        halo.position.copy(this._beamPivot.position);
         this.add(halo);
         return halo;
     }
@@ -225,20 +234,6 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
         }
     }
 
-    private _placeHaloTowardBoat(): void {
-        const { x, y, z } = this._beamPivot.position;
-        const deltaX = BoatModel.x - LighthouseModel.x - x;
-        const deltaZ = BoatModel.z - LighthouseModel.z - z;
-        const distance = Math.hypot(deltaX, deltaZ);
-        const offset = distance > 0 ? LighthouseThreeActor._HALO_OFFSET / distance : 0;
-        this._halo.position.set(x + deltaX * offset, y, z + deltaZ * offset);
-    }
-
-    public override update(dt: number): void {
-        super.update(dt);
-        this._placeHaloTowardBoat();
-    }
-
     public override dispose(): void {
         this._towerMaterial.dispose();
         this._rockMaterial.dispose();
@@ -255,9 +250,7 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
         super.setupDebug(lighthouseFolder);
         this._towerMaterial.setupDebug(lighthouseFolder, 'Tower material');
         this._rockMaterial.setupDebug(lighthouseFolder, 'Rock material');
-        lighthouseFolder
-            .addBinding({ haloSize: this._halo.scale.x }, 'haloSize', { min: 0.01, max: 0.3, step: 0.005 })
-            .on('change', (event) => this._halo.scale.setScalar(event.value));
+        lighthouseFolder.addBinding(this._haloSize, 'value', { label: 'haloSize', min: 0.01, max: 0.3, step: 0.005 });
         const beamFolder = lighthouseFolder.addFolder({ title: 'Beams', expanded: false });
         beamFolder.addBinding(this._beamParams, 'length', { min: 100, max: 3000, step: 10 });
         beamFolder.addBinding(this._beamParams, 'halfAngle', { min: 0.2, max: 10, step: 0.1 });
