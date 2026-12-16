@@ -15,6 +15,9 @@ interface BoatParams {
     turnSpeedReference: number;
     turnResponse: number;
     driftGrip: number;
+    sinkDrag: number;
+    sinkDuration: number;
+    snapProgress: number;
     hitboxRadius: number;
     hitboxSpacing: number;
 }
@@ -22,6 +25,7 @@ interface BoatParams {
 class BoatModel {
     private static readonly _HITBOX_CIRCLE_COUNT: number = 3;
     private static readonly _HITBOX_CENTER_INDEX: number = (BoatModel._HITBOX_CIRCLE_COUNT - 1) / 2;
+    private static readonly _BREAK_OFFSET: number = -0.3;
     private static readonly _DEFAULT_PARAMS: BoatParams = {
         cruiseSpeed: 5,
         maxSpeed: 9,
@@ -34,6 +38,9 @@ class BoatModel {
         turnSpeedReference: 3,
         turnResponse: 4,
         driftGrip: 2.5,
+        sinkDrag: 1.5,
+        sinkDuration: 5,
+        snapProgress: 0.35,
         hitboxRadius: 0.6,
         hitboxSpacing: 0.9,
     };
@@ -47,8 +54,12 @@ class BoatModel {
     private _speed = 0;
     private _velocityX = 0;
     private _velocityZ = 0;
+    private _bounceNormalX = 0;
+    private _bounceNormalZ = 0;
     private _angularVelocity = 0;
+    private _sinkTime = 0;
     public readonly onReset = new Action();
+    public readonly onSnap = new Action();
 
     public reset(x: number, z: number, heading: number): void {
         this._x = x;
@@ -57,12 +68,17 @@ class BoatModel {
         this._speed = 0;
         this._velocityX = 0;
         this._velocityZ = 0;
+        this._bounceNormalX = 0;
+        this._bounceNormalZ = 0;
         this._angularVelocity = 0;
+        this._sinkTime = 0;
         this._updateHitbox();
         this.onReset.execute();
     }
 
     public bounce(normalX: number, normalZ: number, depth: number, restitution: number): void {
+        this._bounceNormalX = normalX;
+        this._bounceNormalZ = normalZ;
         this._x += normalX * depth;
         this._z += normalZ * depth;
         const normalVelocity = this._velocityX * normalX + this._velocityZ * normalZ;
@@ -143,13 +159,38 @@ class BoatModel {
         }
     }
 
-    public update(dt: number, throttle: number, steer: number): void {
-        this._updateSpeed(dt, throttle);
-        this._updateHeading(dt, steer);
+    private _move(dt: number): void {
         this._updateVelocity(dt);
+        this._translate(dt);
+    }
+
+    private _translate(dt: number): void {
         this._x += this._velocityX * dt;
         this._z += this._velocityZ * dt;
         this._updateHitbox();
+    }
+
+    public sink(dt: number): void {
+        const { sinkDrag } = this._params;
+        const wasSnapped = this._isSnappedAt(this._sinkTime);
+        this._sinkTime += dt;
+        if (!wasSnapped && this._isSnappedAt(this._sinkTime)) this.onSnap.execute();
+        this._speed = MathUtils.damp(this._speed, 0, sinkDrag, dt);
+        this._angularVelocity = MathUtils.damp(this._angularVelocity, 0, sinkDrag, dt);
+        this._heading += this._angularVelocity * dt;
+        this._velocityX = MathUtils.damp(this._velocityX, 0, sinkDrag, dt);
+        this._velocityZ = MathUtils.damp(this._velocityZ, 0, sinkDrag, dt);
+        this._translate(dt);
+    }
+
+    private _isSnappedAt(sinkTime: number): boolean {
+        return sinkTime > 0 && sinkTime >= this._params.snapProgress * this._params.sinkDuration;
+    }
+
+    public update(dt: number, throttle: number, steer: number): void {
+        this._updateSpeed(dt, throttle);
+        this._updateHeading(dt, steer);
+        this._move(dt);
     }
 
     public setupDebug(folder: FolderApi): void {
@@ -166,6 +207,9 @@ class BoatModel {
         boatFolder.addBinding(this._params, 'turnSpeedReference', { min: 0.1, max: 10, step: 0.1 });
         boatFolder.addBinding(this._params, 'turnResponse', { min: 0.1, max: 20, step: 0.1 });
         boatFolder.addBinding(this._params, 'driftGrip', { min: 0.1, max: 20, step: 0.1 });
+        boatFolder.addBinding(this._params, 'sinkDrag', { min: 0.1, max: 10, step: 0.1 });
+        boatFolder.addBinding(this._params, 'sinkDuration', { min: 0.5, max: 10, step: 0.1 });
+        boatFolder.addBinding(this._params, 'snapProgress', { min: 0, max: 1, step: 0.05 });
         boatFolder.addBinding(this._params, 'hitboxRadius', { min: 0.1, max: 2, step: 0.05 });
         boatFolder.addBinding(this._params, 'hitboxSpacing', { min: 0, max: 2, step: 0.05 });
     }
@@ -214,8 +258,28 @@ class BoatModel {
         return this._velocityZ;
     }
 
+    public get bounceNormalX(): number {
+        return this._bounceNormalX;
+    }
+
+    public get bounceNormalZ(): number {
+        return this._bounceNormalZ;
+    }
+
     public get angularVelocity(): number {
         return this._angularVelocity;
+    }
+
+    public get sinkProgress(): number {
+        return MathUtils.clamp(this._sinkTime / this._params.sinkDuration, 0, 1);
+    }
+
+    public get snapProgress(): number {
+        return this._params.snapProgress;
+    }
+
+    public get breakOffset(): number {
+        return BoatModel._BREAK_OFFSET;
     }
 }
 

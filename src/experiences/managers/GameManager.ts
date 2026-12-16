@@ -33,7 +33,7 @@ class GameManager {
     private static readonly _LIGHT_CUT_BUTTON_KEY: AxisButtonKey = AxisButtonKey.X;
     private static readonly _DEFAULT_PARAMS: GameParams = {
         menuInputDelay: 0.5,
-        gameOverDuration: 3,
+        gameOverDuration: 6.5,
         repairDuration: 3,
     };
 
@@ -99,7 +99,7 @@ class GameManager {
                 this._updateRepair();
                 break;
             case GameState.GAME_OVER:
-                this._updateGameOver();
+                this._updateGameOver(dt);
                 break;
         }
     }
@@ -129,7 +129,9 @@ class GameManager {
         if (GameModel.stateTime >= this._params.repairDuration) this._resetModels(this._getRunSeed());
     }
 
-    private _updateGameOver(): void {
+    private _updateGameOver(dt: number): void {
+        BoatModel.sink(dt);
+        LampModel.sink(dt, GyroDynamoManager.yaw, GyroDynamoManager.pitch);
         if (GameModel.stateTime >= this._params.gameOverDuration) this._resetModels(this._getRunSeed());
     }
 

@@ -43,6 +43,7 @@ interface LampParams {
     minDropoutDuration: number;
     maxDropoutDuration: number;
     dropoutLevel: number;
+    sinkDrainRate: number;
 }
 
 class LampModel {
@@ -95,6 +96,7 @@ class LampModel {
         minDropoutDuration: 0.05,
         maxDropoutDuration: 0.2,
         dropoutLevel: 0.12,
+        sinkDrainRate: 0.5,
     };
 
     private readonly _params: LampParams = { ...LampModel._DEFAULT_PARAMS };
@@ -218,6 +220,11 @@ class LampModel {
         this._angle = BoatModel.heading + this._getRelativeAngle(this._angle);
     }
 
+    public sink(dt: number, yaw: number, pitch: number): void {
+        this._charge = Math.max(0, this._charge - this._params.sinkDrainRate * dt);
+        this.update(dt, yaw, pitch, 0, false);
+    }
+
     public update(dt: number, yaw: number, pitch: number, crankSpeed: number, isCalibrating: boolean): void {
         this.updateCharge(dt, crankSpeed);
         this._updateRecalibration(isCalibrating);
@@ -296,6 +303,7 @@ class LampModel {
         lampFolder.addBinding(this._params, 'dropoutRate', { min: 0, max: 1, step: 0.01 });
         lampFolder.addBinding(this._params, 'unstableDropoutRate', { min: 0, max: 10, step: 0.1 });
         lampFolder.addBinding(this._params, 'dropoutLevel', { min: 0, max: 1, step: 0.01 });
+        lampFolder.addBinding(this._params, 'sinkDrainRate', { min: 0, max: 5, step: 0.05 });
         lampFolder.addBinding(this._params, 'overloadRate', { min: 0, max: 0.5, step: 0.005 });
         lampFolder.addBinding(this._params, 'overloadCooling', { min: 0, max: 1, step: 0.01 });
         lampFolder.addBinding(this._params, 'recoveredCharge', { min: 0, max: 1, step: 0.05 });

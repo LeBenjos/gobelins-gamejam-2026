@@ -26,6 +26,12 @@ interface BoatSprayParams {
     sternVelocityShare: number;
     sternSpreadSpeed: number;
     sternUpSpeed: number;
+    splashCount: number;
+    splashHalfWidth: number;
+    splashSpreadSpeed: number;
+    splashUpSpeed: number;
+    splashMinSize: number;
+    splashMaxSize: number;
 }
 
 export default class BoatSprayThreeActor extends ThreeActorBase {
@@ -55,6 +61,12 @@ export default class BoatSprayThreeActor extends ThreeActorBase {
         sternVelocityShare: 0.4,
         sternSpreadSpeed: 0.8,
         sternUpSpeed: 1.4,
+        splashCount: 260,
+        splashHalfWidth: 0.6,
+        splashSpreadSpeed: 1.6,
+        splashUpSpeed: 3,
+        splashMinSize: 0.03,
+        splashMaxSize: 0.07,
     };
 
     private readonly _waves: Waves;
@@ -108,14 +120,20 @@ export default class BoatSprayThreeActor extends ThreeActorBase {
     private _addCallbacks(): void {
         this._removeCallbacks();
         BoatModel.onReset.add(this._onBoatReset);
+        BoatModel.onSnap.add(this._onBoatSnap);
     }
 
     private _removeCallbacks(): void {
         BoatModel.onReset.remove(this._onBoatReset);
+        BoatModel.onSnap.remove(this._onBoatSnap);
     }
 
     private readonly _onBoatReset = (): void => {
         this._clear();
+    };
+
+    private readonly _onBoatSnap = (): void => {
+        this._splash();
     };
 
     private _clear(): void {
@@ -152,7 +170,8 @@ export default class BoatSprayThreeActor extends ThreeActorBase {
             bowSideOffset * this._bowSide,
             BoatModel.speed * bowVelocityShare,
             outward * this._bowSide,
-            bowUpSpeed * this._getJitter()
+            bowUpSpeed * this._getJitter(),
+            this._getDropSize()
         );
     }
 
@@ -164,12 +183,39 @@ export default class BoatSprayThreeActor extends ThreeActorBase {
             across * sternHalfWidth,
             BoatModel.speed * sternVelocityShare,
             across * sternSpreadSpeed * this._getJitter(),
-            sternUpSpeed * this._getJitter()
+            sternUpSpeed * this._getJitter(),
+            this._getDropSize()
         );
     }
 
-    private _emitDrop(along: number, across: number, forwardSpeed: number, sideSpeed: number, upSpeed: number): void {
-        const { lift, minSize, maxSize } = this._params;
+    private _splash(): void {
+        const { splashCount, splashHalfWidth, splashSpreadSpeed, splashUpSpeed, splashMinSize, splashMaxSize } =
+            this._params;
+        this._forwardX = Math.sin(BoatModel.heading);
+        this._forwardZ = Math.cos(BoatModel.heading);
+        for (let index = 0; index < splashCount; index++) {
+            const across = Math.random() * 2 - 1;
+            this._emitDrop(
+                BoatModel.breakOffset,
+                across * splashHalfWidth,
+                MathUtils.randFloatSpread(splashSpreadSpeed),
+                across * splashSpreadSpeed * this._getJitter(),
+                splashUpSpeed * this._getJitter(),
+                MathUtils.randFloat(splashMinSize, splashMaxSize)
+            );
+        }
+        this._sprite.visible = true;
+    }
+
+    private _emitDrop(
+        along: number,
+        across: number,
+        forwardSpeed: number,
+        sideSpeed: number,
+        upSpeed: number,
+        size: number
+    ): void {
+        const { lift } = this._params;
         const x = BoatModel.x + this._forwardX * along + this._forwardZ * across;
         const z = BoatModel.z + this._forwardZ * along - this._forwardX * across;
         this._origin.set(x, this._waves.getHeightAt(x, z, TickerManager.elapsedTime) + lift, z);
@@ -178,11 +224,15 @@ export default class BoatSprayThreeActor extends ThreeActorBase {
             upSpeed,
             this._forwardZ * forwardSpeed - this._forwardX * sideSpeed
         );
-        this._material.emit(this._origin, this._velocity, MathUtils.lerp(minSize, maxSize, Math.random()));
+        this._material.emit(this._origin, this._velocity, size);
     }
 
     private _getJitter(): number {
         return 1 + this._params.jitter * Math.random();
+    }
+
+    private _getDropSize(): number {
+        return MathUtils.randFloat(this._params.minSize, this._params.maxSize);
     }
 
     public override update(dt: number): void {
@@ -231,5 +281,17 @@ export default class BoatSprayThreeActor extends ThreeActorBase {
         });
         sternFolder.addBinding(this._params, 'sternSpreadSpeed', { label: 'spreadSpeed', min: 0, max: 4, step: 0.05 });
         sternFolder.addBinding(this._params, 'sternUpSpeed', { label: 'upSpeed', min: 0, max: 6, step: 0.05 });
+        const splashFolder = sprayFolder.addFolder({ title: 'Splash', expanded: false });
+        splashFolder.addBinding(this._params, 'splashCount', { label: 'count', min: 0, max: 800, step: 1 });
+        splashFolder.addBinding(this._params, 'splashHalfWidth', { label: 'halfWidth', min: 0, max: 2, step: 0.01 });
+        splashFolder.addBinding(this._params, 'splashSpreadSpeed', {
+            label: 'spreadSpeed',
+            min: 0,
+            max: 6,
+            step: 0.05,
+        });
+        splashFolder.addBinding(this._params, 'splashUpSpeed', { label: 'upSpeed', min: 0, max: 10, step: 0.05 });
+        splashFolder.addBinding(this._params, 'splashMinSize', { label: 'minSize', min: 0.005, max: 0.3, step: 0.001 });
+        splashFolder.addBinding(this._params, 'splashMaxSize', { label: 'maxSize', min: 0.005, max: 0.3, step: 0.001 });
     }
 }

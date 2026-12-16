@@ -32,7 +32,6 @@ export default class LanternThreeShader {
 
     private _applyParams(): void {
         this._radius.value = this._params.radius;
-        this._intensity.value = this._params.intensity;
     }
 
     public getFalloffNode(position: Node<'vec3'>): Node<'float'> {
@@ -49,6 +48,7 @@ export default class LanternThreeShader {
 
     public update(): void {
         this._position.value.set(BoatModel.x, this._params.height, BoatModel.z);
+        this._intensity.value = this._params.intensity * (1 - BoatModel.sinkProgress);
     }
 
     public setupDebug(folder: FolderApi): void {

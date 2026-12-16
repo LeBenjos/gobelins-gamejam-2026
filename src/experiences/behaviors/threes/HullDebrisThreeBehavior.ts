@@ -19,6 +19,7 @@ interface HullDebrisParams {
     dustJitter: number;
     dustSpeed: number;
     dustBoatVelocityShare: number;
+    breakSpread: number;
 }
 
 interface Debris {
@@ -48,6 +49,7 @@ export default class HullDebrisThreeBehavior extends ThreeBehaviorBase {
         dustJitter: 0.25,
         dustSpeed: 1.2,
         dustBoatVelocityShare: 0.85,
+        breakSpread: 1,
     };
     private static readonly _UP: Vector3 = new Vector3(0, 1, 0);
 
@@ -63,6 +65,7 @@ export default class HullDebrisThreeBehavior extends ThreeBehaviorBase {
     private readonly _localFromWorldQuaternion = new Quaternion();
     private readonly _spin = new Quaternion();
     private readonly _outward = new Vector3();
+    private readonly _breakOrigin = new Vector3();
     private readonly _dustOrigin = new Vector3();
     private readonly _dustVelocity = new Vector3();
     private _level = 0;
@@ -93,13 +96,28 @@ export default class HullDebrisThreeBehavior extends ThreeBehaviorBase {
     public override init(): void {
         this.reset();
         super.init();
+        this._addCallbacks();
     }
 
     public override reset(): void {
         super.reset();
+        this._removeCallbacks();
         this._level = this._getLevel();
         this._hideAll();
     }
+
+    private _addCallbacks(): void {
+        this._removeCallbacks();
+        BoatModel.onSnap.add(this._onBoatSnap);
+    }
+
+    private _removeCallbacks(): void {
+        BoatModel.onSnap.remove(this._onBoatSnap);
+    }
+
+    private readonly _onBoatSnap = (): void => {
+        this._launchAtBreak();
+    };
 
     private _getLevel(): number {
         return HullModel.getDamageLevel(this._levels.length + 1);
@@ -140,23 +158,37 @@ export default class HullDebrisThreeBehavior extends ThreeBehaviorBase {
     private _launch(levelDebris: readonly Debris[]): void {
         this._readTarget();
         for (const debris of levelDebris) {
-            debris.position.copy(debris.restPosition).applyMatrix4(this._target.matrixWorld);
-            debris.quaternion.multiplyQuaternions(this._targetQuaternion, debris.restQuaternion);
             this._outward.set(debris.restPosition.x, 0, debris.restPosition.z).normalize();
-            debris.velocity
-                .copy(this._outward)
-                .multiplyScalar(this._params.outwardSpeed * this._getSpread())
-                .addScaledVector(HullDebrisThreeBehavior._UP, this._params.upwardSpeed * this._getSpread())
-                .applyQuaternion(this._targetQuaternion);
-            debris.velocity.x += BoatModel.velocityX * this._params.boatVelocityShare;
-            debris.velocity.z += BoatModel.velocityZ * this._params.boatVelocityShare;
-            debris.spinAxis.randomDirection();
-            debris.spinSpeed = this._params.spinSpeed * this._getSpread();
-            debris.age = 0;
-            if (!debris.mesh.visible) this._flyingCount++;
-            debris.mesh.visible = true;
-            this._emitDust(debris.position);
+            this._launchPiece(debris, debris.restPosition, this._outward);
         }
+    }
+
+    private _launchAtBreak(): void {
+        this._readTarget();
+        for (const debris of this._debris) {
+            const { x, y } = debris.restPosition;
+            this._breakOrigin.set(x, y, BoatModel.breakOffset);
+            this._outward.set(Math.sign(x), 0, MathUtils.randFloatSpread(this._params.breakSpread)).normalize();
+            this._launchPiece(debris, this._breakOrigin, this._outward);
+        }
+    }
+
+    private _launchPiece(debris: Debris, localOrigin: Vector3, outward: Vector3): void {
+        debris.position.copy(localOrigin).applyMatrix4(this._target.matrixWorld);
+        debris.quaternion.multiplyQuaternions(this._targetQuaternion, debris.restQuaternion);
+        debris.velocity
+            .copy(outward)
+            .multiplyScalar(this._params.outwardSpeed * this._getSpread())
+            .addScaledVector(HullDebrisThreeBehavior._UP, this._params.upwardSpeed * this._getSpread())
+            .applyQuaternion(this._targetQuaternion);
+        debris.velocity.x += BoatModel.velocityX * this._params.boatVelocityShare;
+        debris.velocity.z += BoatModel.velocityZ * this._params.boatVelocityShare;
+        debris.spinAxis.randomDirection();
+        debris.spinSpeed = this._params.spinSpeed * this._getSpread();
+        debris.age = 0;
+        if (!debris.mesh.visible) this._flyingCount++;
+        debris.mesh.visible = true;
+        this._emitDust(debris.position);
     }
 
     private _emitDust(origin: Vector3): void {
