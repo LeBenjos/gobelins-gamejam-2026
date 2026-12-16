@@ -1,4 +1,5 @@
 import { ZoneId } from '@/constants/ZoneId';
+import GameModel from '@/models/GameModel';
 import StormModel from '@/models/StormModel';
 import ZoneModel from '@/models/ZoneModel';
 import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
@@ -28,6 +29,13 @@ import {
 } from 'three/tsl';
 import type { Node, UniformNode } from 'three/webgpu';
 import type { FolderApi } from 'tweakpane';
+
+interface GlowColors {
+    storm: Color;
+    stormCore: Color;
+    lit: Color;
+    litCore: Color;
+}
 
 interface NoisyFogParams {
     density: number;
@@ -82,6 +90,8 @@ export default class NoisyFogThreeShader {
     private static readonly _DEFAULT_COLOR: number = 0x050505;
     private static readonly _DEFAULT_GLOW_COLOR: number = 0xff1408;
     private static readonly _DEFAULT_GLOW_CORE_COLOR: number = 0xff3a1e;
+    private static readonly _DEFAULT_LIT_GLOW_COLOR: number = 0xa0a0a0;
+    private static readonly _DEFAULT_LIT_GLOW_CORE_COLOR: number = 0xc8c8c8;
     private static readonly _DEFAULT_FLASH_COLOR: number = 0x2a2e36;
     private static readonly _LOST_FADE_START: number = 0.7;
     private static readonly _WATERLINE_LANTERN_GLOW: number = 0.2;
@@ -154,6 +164,12 @@ export default class NoisyFogThreeShader {
     };
 
     private readonly _params: NoisyFogParams = { ...NoisyFogThreeShader._DEFAULT_PARAMS };
+    private readonly _glowColors: GlowColors = {
+        storm: new Color(NoisyFogThreeShader._DEFAULT_GLOW_COLOR),
+        stormCore: new Color(NoisyFogThreeShader._DEFAULT_GLOW_CORE_COLOR),
+        lit: new Color(NoisyFogThreeShader._DEFAULT_LIT_GLOW_COLOR),
+        litCore: new Color(NoisyFogThreeShader._DEFAULT_LIT_GLOW_CORE_COLOR),
+    };
     private readonly _color: UniformNode<'color', Color> = uniform(
         new Color(NoisyFogThreeShader._DEFAULT_COLOR)
     ).setGroup(renderGroup);
@@ -445,6 +461,12 @@ export default class NoisyFogThreeShader {
         this._glowCenter.value.copy(position);
     }
 
+    private _applyGlowColors(): void {
+        const isLit = GameModel.isLighthouseLit;
+        this._glowColor.value.copy(isLit ? this._glowColors.lit : this._glowColors.storm);
+        this._glowCoreColor.value.copy(isLit ? this._glowColors.litCore : this._glowColors.stormCore);
+    }
+
     public update(time: number): void {
         const { density, beamClear, scatter, fogZoneDensity, fogZoneBeamClear, fogZoneScatter } = this._params;
         const fogWeight = ZoneModel.getBoatWeight(ZoneId.FOG);
@@ -453,6 +475,7 @@ export default class NoisyFogThreeShader {
         this._beamClear.value = MathUtils.lerp(beamClear, fogZoneBeamClear, fogWeight);
         this._scatter.value = MathUtils.lerp(scatter, fogZoneScatter, fogWeight);
         this._flash.value = StormModel.flash;
+        this._applyGlowColors();
     }
 
     public dispose(): void {
@@ -475,11 +498,13 @@ export default class NoisyFogThreeShader {
         fogFolder.addBinding(this._params, 'fogZoneBeamClear', { min: 0, max: 1, step: 0.01 });
         fogFolder.addBinding(this._params, 'scatter', { min: 0, max: 0.5, step: 0.005 });
         fogFolder.addBinding(this._params, 'fogZoneScatter', { min: 0, max: 0.5, step: 0.005 });
-        fogFolder.addBinding(this._glowColor, 'value', { label: 'glowColor', color: { type: 'float' } });
+        fogFolder.addBinding(this._glowColors, 'storm', { label: 'glowColor', color: { type: 'float' } });
+        fogFolder.addBinding(this._glowColors, 'lit', { label: 'litGlowColor', color: { type: 'float' } });
         fogFolder.addBinding(this._flashColor, 'value', { label: 'flashColor', color: { type: 'float' } });
         fogFolder.addBinding(this._params, 'glowStrength', { min: 0, max: 2, step: 0.01 });
         fogFolder.addBinding(this._params, 'glowSharpness', { min: 1, max: 200, step: 1 });
-        fogFolder.addBinding(this._glowCoreColor, 'value', { label: 'glowCoreColor', color: { type: 'float' } });
+        fogFolder.addBinding(this._glowColors, 'stormCore', { label: 'glowCoreColor', color: { type: 'float' } });
+        fogFolder.addBinding(this._glowColors, 'litCore', { label: 'litGlowCoreColor', color: { type: 'float' } });
         fogFolder.addBinding(this._params, 'glowCoreStrength', { min: 0, max: 4, step: 0.01 });
         fogFolder.addBinding(this._params, 'glowCoreSharpness', { min: 10, max: 5000, step: 10 });
         fogFolder.addBinding(this._params, 'glowRise', { min: 0, max: 0.5, step: 0.005 });

@@ -104,6 +104,10 @@ export default class BeamThreeMaterial extends MeshBasicNodeMaterial {
         return mix(float(1), patches.mul(BeamThreeMaterial._MIST_GAIN), this._mist.mul(distance));
     }
 
+    public get beamColor(): Color {
+        return this._beamColor.value;
+    }
+
     public get intensity(): UniformNode<'float', number> {
         return this._intensity;
     }

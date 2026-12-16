@@ -36,7 +36,7 @@ The boat always moves forward at a gentle speed; there is no auto-scroll, the bo
 - **Storm timer:** time limit before the storm catches the boat and it sinks.
 - **Bonuses (secondary):** pick-ups that repair the boat or the lamp.
 - **Lightning:** thunder sometimes lights up the sea and the mist for a moment, rarely in the open sea, often in typhoon zones.
-- **Lighthouse:** its red emergency light stays on, with red beams sweeping the sky; the tower itself is lost in the mist and only shows near the end. There is no HUD marker: the light is the guide.
+- **Lighthouse:** in the menu it still shines white, beams and sky glow included; from the calibration on, its red emergency light stays on, with red beams sweeping the sky; the tower itself, near black, is lost in the mist and only shows near the end: from about 160 m its lantern room, lit red from inside, and a red rim along the top of the tower pierce the mist, fully within 40 m, while the rest stays a dark silhouette. There is no HUD marker: the light is the guide.
 - **Ending:** at the lighthouse both players repair it together in a quick-time event: the pilot mashes a button while the scout cranks fast. Then the light comes back over the sea.
 
 ## Zones (decided 15 December)

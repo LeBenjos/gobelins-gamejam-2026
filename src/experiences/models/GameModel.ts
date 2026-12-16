@@ -16,6 +16,7 @@ class GameModel {
         GameState.SAILING,
         GameState.REPAIR,
     ];
+    private static readonly _LIGHTHOUSE_LIT_STATES: readonly GameState[] = [GameState.MENU];
     private static readonly _DEFAULT_PARAMS: GameModelParams = {
         maxCalibrationMovement: 10,
     };
@@ -107,6 +108,10 @@ class GameModel {
 
     public get state(): GameState {
         return this._state;
+    }
+
+    public get isLighthouseLit(): boolean {
+        return GameModel._LIGHTHOUSE_LIT_STATES.includes(this._state);
     }
 
     public get stateTime(): number {
