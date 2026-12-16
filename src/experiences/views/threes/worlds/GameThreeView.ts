@@ -14,6 +14,7 @@ import { AssetUtils } from '@benjos/cookware';
 import type { Scene } from 'three';
 import AtmosphereThreeActor from './actors/AtmosphereThreeActor';
 import BoatThreeActor from './actors/BoatThreeActor';
+import BoatSinkFoamThreeActor from './actors/BoatSinkFoamThreeActor';
 import BoatSprayThreeActor from './actors/BoatSprayThreeActor';
 import BoatWakeThreeActor from './actors/BoatWakeThreeActor';
 import GridThreeActor from './actors/GridThreeActor';
@@ -102,6 +103,7 @@ export default class GameThreeView extends ThreeViewBase {
             rocks,
             new RockFoamThreeActor(foam, rocks),
             new BoatWakeThreeActor(waves, foam),
+            new BoatSinkFoamThreeActor(foam),
             new BoatSprayThreeActor(waves, foam),
             boat,
             new RainThreeActor(atmosphere.noisyFog, atmosphere.lampBeam, atmosphere.lantern),
