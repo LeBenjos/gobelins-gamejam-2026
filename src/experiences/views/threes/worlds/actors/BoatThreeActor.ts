@@ -24,14 +24,17 @@ import {
     Box3,
     type BufferGeometry,
     type ConeGeometry,
+    EqualStencilFunc,
     Group,
     Mesh,
     MeshBasicMaterial,
     MeshStandardMaterial,
     Object3D,
+    ReplaceStencilOp,
     SpotLight,
     Sprite,
     Vector3,
+    type MaterialParameters,
     type MeshBasicMaterialParameters,
     type MeshStandardMaterialParameters,
 } from 'three';
@@ -52,7 +55,18 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
         ...BoatThreeActor._DEFAULT_MATERIAL_PARAMETERS,
         color: 0x1a1a1a,
     };
-    private static readonly _WATER_MASK_MATERIAL_OPTIONS: MeshBasicMaterialParameters = { colorWrite: false };
+    private static readonly _HULL_STENCIL_REF: number = 1;
+    private static readonly _HULL_STENCIL_OPTIONS: MaterialParameters = {
+        stencilWrite: true,
+        stencilRef: BoatThreeActor._HULL_STENCIL_REF,
+        stencilZPass: ReplaceStencilOp,
+    };
+    private static readonly _WATER_MASK_MATERIAL_OPTIONS: MeshBasicMaterialParameters = {
+        colorWrite: false,
+        stencilWrite: true,
+        stencilRef: BoatThreeActor._HULL_STENCIL_REF,
+        stencilFunc: EqualStencilFunc,
+    };
     private static readonly _HULL_RENDER_ORDER: number = -2;
     private static readonly _WATER_MASK_RENDER_ORDER: number = -1;
     private static readonly _DEFAULT_LAMP_GLASS_MATERIAL_OPTIONS: MeshStandardMaterialParameters = {
@@ -139,7 +153,7 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
         this._wholeGroup = this._generateWholeGroup();
         this._bowPivot = this._generateBreakPivot();
         this._sternPivot = this._generateBreakPivot();
-        this._material = this._generateMaterial(BoatThreeActor._DEFAULT_MATERIAL_PARAMETERS);
+        this._material = this._generateHullMaterial();
         this._hull = this._generateHull();
         this._waterMaskMaterial = this._generateWaterMaskMaterial();
         this._waterMask = this._generateWaterMask();
@@ -198,6 +212,12 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
         const material = new ToonThreeMaterial(parameters);
         const lanternLight = this._lantern.getLightNode(positionWorld, normalWorld);
         material.emissiveNode = diffuseColor.rgb.mul(material.getBandedLightNode(lanternLight));
+        return material;
+    }
+
+    private _generateHullMaterial(): ToonThreeMaterial {
+        const material = this._generateMaterial(BoatThreeActor._DEFAULT_MATERIAL_PARAMETERS);
+        material.setValues(BoatThreeActor._HULL_STENCIL_OPTIONS);
         return material;
     }
 

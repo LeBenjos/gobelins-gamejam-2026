@@ -78,7 +78,10 @@ class MainThreeApp extends ThreeAppBase {
     }
 
     protected override _generateRenderer(): MainThreeWebGPURenderer {
-        return new MainThreeWebGPURenderer(this._scene, this._currentCameraController.camera, { antialias: true });
+        return new MainThreeWebGPURenderer(this._scene, this._currentCameraController.camera, {
+            antialias: true,
+            stencil: true,
+        });
     }
 
     private _generateGameCameraController(): GameThreeCameraController {
