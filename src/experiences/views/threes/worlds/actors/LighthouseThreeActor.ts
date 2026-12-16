@@ -108,6 +108,7 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
         this._beams = this._generateBeams();
         this._beamSpinBehavior = this._generateBeamSpinBehavior();
         this.position.set(LighthouseModel.x, 0, LighthouseModel.z);
+        this._noisyFog.setGlowCenter(this._beamPivot.position.clone().add(this.position));
     }
 
     private _generateTowerMaterial(): ToonThreeMaterial {

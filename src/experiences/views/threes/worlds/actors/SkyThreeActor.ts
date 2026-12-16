@@ -39,15 +39,10 @@ export default class SkyThreeActor extends ThreeActorBase {
 
     private _generateColorNode(): Node<'vec3'> {
         const direction = this._noisyFog.getViewDirectionNode();
-        const noise = this._noisyFog.getSkyNoiseNode(direction);
-        const sky = mix(
-            this._horizonColor.mul(noise.mul(0.5).add(0.8)),
-            this._topColor,
-            smoothstep(0, this._horizonHeight, direction.y)
-        );
+        const sky = mix(this._horizonColor, this._topColor, smoothstep(0, this._horizonHeight, direction.y));
         const above = this._noisyFog.getAboveHorizonNode(direction);
         return mix(this._noisyFog.colorNode, sky, above)
-            .add(this._noisyFog.getGlowNode(direction, noise))
+            .add(this._noisyFog.getGlowNode(direction))
             .add(this._noisyFog.flashNode);
     }
 
