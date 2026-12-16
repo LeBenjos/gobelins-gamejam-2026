@@ -212,6 +212,10 @@ class GameManager {
         HornModel.setupDebug(debugFolder);
         LampModel.setupDebug(debugFolder);
     }
+
+    public get isRunning(): boolean {
+        return this._isRunning;
+    }
 }
 
 export default new GameManager();

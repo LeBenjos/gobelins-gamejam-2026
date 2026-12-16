@@ -1,6 +1,8 @@
+import SpatialSoundThreeBehavior from '@/behaviors/threes/SpatialSoundThreeBehavior';
 import SpinThreeBehavior from '@/behaviors/threes/SpinThreeBehavior';
 import { AssetId } from '@/constants/AssetId';
 import { Object3DId } from '@/constants/Object3DId';
+import { SoundId } from '@/constants/SoundId';
 import BeamThreeMaterial, { type BeamThreeMaterialParameters } from '@/materials/threes/beams/BeamThreeMaterial';
 import ToonThreeMaterial, { type ToonThreeMaterialParameters } from '@/materials/threes/toons/ToonThreeMaterial';
 import GameModel from '@/models/GameModel';
@@ -102,6 +104,7 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
     private readonly _beamPivot: Group;
     private readonly _beams: Mesh[];
     private readonly _beamSpinBehavior: SpinThreeBehavior;
+    private readonly _beaconSoundBehavior: SpatialSoundThreeBehavior;
     private _isLit = false;
 
     constructor(noisyFog: NoisyFogThreeShader) {
@@ -124,6 +127,7 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
         this._halo = this._generateHalo();
         this._beams = this._generateBeams();
         this._beamSpinBehavior = this._generateBeamSpinBehavior();
+        this._beaconSoundBehavior = this._addBehavior(new SpatialSoundThreeBehavior(this, SoundId.LIGHTHOUSE_BEACON));
         this.position.set(LighthouseModel.x, 0, LighthouseModel.z);
         this._light.setPosition(this._beamPivot.position.clone().add(this.position));
         this._noisyFog.setGlowCenter(this._beamPivot.position.clone().add(this.position));

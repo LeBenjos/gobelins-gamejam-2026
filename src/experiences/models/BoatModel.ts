@@ -290,6 +290,10 @@ class BoatModel {
     public get breakOffset(): number {
         return BoatModel._BREAK_OFFSET;
     }
+
+    public get maxSpeed(): number {
+        return this._params.maxSpeed;
+    }
 }
 
 export default new BoatModel();

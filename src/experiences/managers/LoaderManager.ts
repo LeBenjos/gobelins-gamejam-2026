@@ -1,4 +1,5 @@
 import { Action } from '@benjos/cookware';
+import AudioManager from './AudioManager';
 import ThreeAssetManager from './threes/ThreeAssetManager';
 import TickerManager from './TickerManager';
 
@@ -52,21 +53,29 @@ class LoaderManager {
         ThreeAssetManager.onLoad.add(this._onAssetLoad);
         ThreeAssetManager.onProgress.add(this._onAssetProgress);
         ThreeAssetManager.onError.add(this._onAssetError);
+        AudioManager.onLoad.add(this._onAssetLoad);
+        AudioManager.onProgress.add(this._onAssetProgress);
+        AudioManager.onError.add(this._onAssetError);
     }
 
     private _removeCallbacks(): void {
         ThreeAssetManager.onLoad.remove(this._onAssetLoad);
         ThreeAssetManager.onProgress.remove(this._onAssetProgress);
         ThreeAssetManager.onError.remove(this._onAssetError);
+        AudioManager.onLoad.remove(this._onAssetLoad);
+        AudioManager.onProgress.remove(this._onAssetProgress);
+        AudioManager.onError.remove(this._onAssetError);
     }
 
     private _beginLoad(): void {
         ThreeAssetManager.beginLoad();
+        AudioManager.beginLoad();
         this.onBeginLoad.execute();
     }
 
     private _finishLoad(): void {
         ThreeAssetManager.finishLoad();
+        AudioManager.finishLoad();
         this._areAssetsLoaded = true;
         this.onFinishLoad.execute();
     }
@@ -165,6 +174,7 @@ class LoaderManager {
 
     private _checkIsLoaded(): boolean {
         if (!ThreeAssetManager.isLoaded) return false;
+        if (!AudioManager.isLoaded) return false;
         return true;
     }
 
@@ -173,7 +183,7 @@ class LoaderManager {
     };
 
     private _refreshAssetProgress(): void {
-        this._assetProgress = ThreeAssetManager.progress;
+        this._assetProgress = Math.min(ThreeAssetManager.progress, AudioManager.progress);
     }
 
     public get isLoaded(): boolean {
