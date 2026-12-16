@@ -8,7 +8,7 @@ interface HullParams {
 
 class HullModel {
     private static readonly _DEFAULT_PARAMS: HullParams = {
-        points: 5,
+        points: 3,
         invincibilityDuration: 1.5,
     };
 
