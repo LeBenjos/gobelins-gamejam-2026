@@ -7,6 +7,7 @@ import type { FolderApi } from 'tweakpane';
 class GameModel {
     private static readonly _SEQUENCE: readonly [GameState, ...GameState[]] = [
         GameState.MENU,
+        GameState.CALIBRATION,
         GameState.SAILING,
         GameState.REPAIR,
     ];
@@ -14,6 +15,7 @@ class GameModel {
     private _state: GameState = GameModel._SEQUENCE[0];
     private _stateTime = 0;
     private _elapsedTime = 0;
+    private _hasCalibrationStarted = false;
     public readonly onStateChange = new Action<[GameState]>();
 
     public init(): void {
@@ -42,10 +44,15 @@ class GameModel {
         this._setState(GameModel._SEQUENCE[index + 1] ?? GameModel._SEQUENCE[0]);
     }
 
+    public jumpTo(state: GameState): void {
+        this._setState(state);
+    }
+
     private _setState(state: GameState): void {
         if (state === this._state) return;
         this._state = state;
         this._stateTime = 0;
+        this._hasCalibrationStarted = false;
         this.onStateChange.execute(state);
     }
 
@@ -62,6 +69,15 @@ class GameModel {
     public update(dt: number): void {
         this._stateTime += dt;
         if (this._state === GameState.SAILING) this._elapsedTime += dt;
+    }
+
+    public updateCalibration(isCalibrating: boolean): void {
+        if (this._state !== GameState.CALIBRATION) return;
+        if (isCalibrating) {
+            this._hasCalibrationStarted = true;
+            return;
+        }
+        if (this._hasCalibrationStarted) this.next();
     }
 
     public setupDebug(folder: FolderApi): void {

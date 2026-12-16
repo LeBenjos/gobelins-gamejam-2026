@@ -90,6 +90,9 @@ class GameManager {
     private _updateModels(dt: number): void {
         GameModel.update(dt);
         switch (GameModel.state) {
+            case GameState.CALIBRATION:
+                GameModel.updateCalibration(GyroDynamoManager.isCalibrating);
+                break;
             case GameState.SAILING:
                 this._updateSailing(dt);
                 break;
@@ -144,7 +147,7 @@ class GameManager {
     private readonly _onGenerationChange = (): void => {
         const isSailing = GameModel.state === GameState.SAILING;
         this._resetModels(LevelModel.seed);
-        if (isSailing) GameModel.next();
+        if (isSailing) GameModel.jumpTo(GameState.SAILING);
     };
 
     private readonly _sampleLevelPath = (progress: number, out: LevelPoint): void => {
@@ -154,7 +157,6 @@ class GameManager {
     private _leaveMenu(): void {
         if (GameModel.stateTime < this._params.menuInputDelay) return;
         GameModel.next();
-        GyroDynamoManager.recalibrate();
     }
 
     private _usePilotButton(buttonKey: AxisButtonKey): void {

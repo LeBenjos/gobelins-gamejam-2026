@@ -25,6 +25,7 @@ import ZonesThreeActor from './actors/ZonesThreeActor';
 export default class GameThreeView extends ThreeViewBase {
     private static readonly _STATE_HTML_VIEW_IDS: ReadonlyMap<GameState, HTMLViewId> = new Map<GameState, HTMLViewId>([
         [GameState.MENU, ViewId.HTML_MENU],
+        [GameState.CALIBRATION, ViewId.HTML_CALIBRATION],
         [GameState.SAILING, ViewId.HTML_HUD],
         [GameState.REPAIR, ViewId.HTML_REPAIR],
         [GameState.GAME_OVER, ViewId.HTML_GAME_OVER],

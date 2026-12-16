@@ -1,0 +1,67 @@
+@use '../../../styles/abstracts/import.scss' as *;
+
+body {
+    > #app,
+    > #root {
+        .calibration {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 0.75rem;
+            background: radial-gradient(ellipse at center, rgba(5, 5, 5, 0.35) 0%, rgba(5, 5, 5, 0.75) 100%);
+            color: $hudInk;
+            text-align: center;
+            user-select: none;
+
+            .calibration-title {
+                margin: 0;
+                font-family: $hudSerifFontFamily;
+                font-size: 3.25rem;
+            }
+
+            .calibration-hint,
+            .calibration-progress {
+                margin: 0;
+                color: $hudDim;
+                font-family: $hudMonoFontFamily;
+                font-size: 0.85rem;
+                letter-spacing: 0.2em;
+                text-transform: uppercase;
+            }
+
+            .calibration-device,
+            .calibration-progress {
+                display: none;
+            }
+
+            @each $device in CONTROLLER, GAMEPAD, KEYBOARD {
+                &[data-device='#{$device}'] .calibration-device[data-device='#{$device}'] {
+                    display: inline;
+                }
+            }
+
+            &.is-calibrating {
+                .calibration-hint {
+                    display: none;
+                }
+
+                .calibration-progress {
+                    display: block;
+                    color: $hudInk;
+                    animation: calibration-progress 0.8s ease-in-out infinite alternate;
+                }
+            }
+        }
+    }
+}
+
+@keyframes calibration-progress {
+    from {
+        opacity: 0.4;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
