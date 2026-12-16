@@ -19,6 +19,7 @@ import RocksThreeActor from './actors/RocksThreeActor';
 import RoutesThreeActor from './actors/RoutesThreeActor';
 import SkyThreeActor from './actors/SkyThreeActor';
 import WaterThreeActor from './actors/WaterThreeActor';
+import WhirlpoolsThreeActor from './actors/WhirlpoolsThreeActor';
 import ZonesThreeActor from './actors/ZonesThreeActor';
 
 export default class GameThreeView extends ThreeViewBase {
@@ -80,6 +81,7 @@ export default class GameThreeView extends ThreeViewBase {
             atmosphere,
             new SkyThreeActor(atmosphere.noisyFog),
             new WaterThreeActor(waves, atmosphere.lantern, atmosphere.lampBeam),
+            new WhirlpoolsThreeActor(waves, atmosphere.horn, atmosphere.lampBeam),
             new MistVeilsThreeActor(atmosphere.noisyFog, atmosphere.lampBeam, boat.lampShadow),
             new LighthouseThreeActor(atmosphere.noisyFog),
             rocks,

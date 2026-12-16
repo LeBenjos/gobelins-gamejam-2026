@@ -35,6 +35,15 @@ class HullModel {
         return true;
     }
 
+    public wreck(): void {
+        if (this.isBroken) return;
+        while (this._points > 0) {
+            this._points--;
+            this.onHit.execute(this._points);
+        }
+        this.onBreak.execute();
+    }
+
     public update(dt: number): void {
         this._invincibilityTime = Math.max(0, this._invincibilityTime - dt);
     }

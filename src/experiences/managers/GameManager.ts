@@ -14,6 +14,7 @@ import LevelModel, { type LevelPoint } from '@/models/LevelModel';
 import LighthouseModel from '@/models/LighthouseModel';
 import RocksModel from '@/models/RocksModel';
 import StormModel from '@/models/StormModel';
+import TyphoonModel from '@/models/TyphoonModel';
 import ZoneModel from '@/models/ZoneModel';
 
 interface GameParams {
@@ -47,6 +48,7 @@ class GameManager {
         ZoneModel.onForcedZoneChange.add(this._onForcedZoneChange);
         LevelModel.onGenerationChange.add(this._onGenerationChange);
         ZoneModel.onGenerationChange.add(this._onGenerationChange);
+        TyphoonModel.onGenerationChange.add(this._onGenerationChange);
         if (DebugManager.isActive) this._setupDebug();
     }
 
@@ -106,6 +108,7 @@ class GameManager {
         HullModel.update(dt);
         BoatModel.update(dt, throttle, steer);
         StormModel.update(dt);
+        TyphoonModel.update(dt);
         ZoneModel.update();
         HornModel.update(dt);
         LevelModel.update();
@@ -130,6 +133,7 @@ class GameManager {
 
     private _generateZones(seed: number): void {
         ZoneModel.generate(seed, LevelModel.radius, LevelModel.startX, LevelModel.startZ, this._sampleLevelPath);
+        TyphoonModel.generate(seed);
     }
 
     private readonly _onForcedZoneChange = (): void => {
@@ -184,6 +188,7 @@ class GameManager {
         RocksModel.setupDebug(debugFolder);
         LighthouseModel.setupDebug(debugFolder);
         StormModel.setupDebug(debugFolder);
+        TyphoonModel.setupDebug(debugFolder);
         ZoneModel.setupDebug(debugFolder);
         HornModel.setupDebug(debugFolder);
         LampModel.setupDebug(debugFolder);
