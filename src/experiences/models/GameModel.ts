@@ -117,6 +117,10 @@ class GameModel {
         return this._elapsedTime;
     }
 
+    public get isCalibrating(): boolean {
+        return this._hasCalibrationStarted;
+    }
+
     public get hasCalibrationFailed(): boolean {
         return this._hasCalibrationFailed;
     }

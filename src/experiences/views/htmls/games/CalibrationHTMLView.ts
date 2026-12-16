@@ -57,7 +57,7 @@ export default class CalibrationHTMLView extends HTMLViewBase {
     }
 
     private _updateCalibrating(): void {
-        const isCalibrating = GyroDynamoManager.isCalibrating;
+        const isCalibrating = GameModel.isCalibrating;
         if (isCalibrating === this._isShownCalibrating) return;
         this._isShownCalibrating = isCalibrating;
         this._htmlElement.classList.toggle(CalibrationHTMLView._CALIBRATING_CLASS_NAME, isCalibrating);
