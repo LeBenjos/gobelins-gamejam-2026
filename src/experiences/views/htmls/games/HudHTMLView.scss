@@ -1,120 +1,146 @@
 @use '../../../styles/abstracts/import.scss' as *;
 
+$hudInset: toVw(140px);
+$hudTransition: 0.5s ease;
+$hullCellSize: toVw(67px);
+$lampBarWidth: toVw(1002px);
+$lampBarHeight: toVw(60px);
+$lampBarRadius: toVw(10px);
+
+@mixin dangerText {
+    color: $tertiary;
+    text-shadow: 0 0 toVw(60px) rgba($tertiary, 0.6);
+}
+
 body {
     > #app,
     > #root {
         .hud {
-            color: $hudInk;
-            font-family: $hudMonoFontFamily;
+            color: $primary;
             user-select: none;
 
             .hud-flash {
                 position: absolute;
                 inset: 0;
-                background: radial-gradient(ellipse at center, transparent 45%, $hudRed 130%);
+                background: radial-gradient(ellipse at center, transparent 45%, $tertiary 130%);
                 opacity: 0;
-            }
-
-            .hud-gauges {
-                position: absolute;
-                top: calc(var(--hud-margin) * 1rem);
-                left: calc(var(--hud-margin) * 1rem);
-                display: flex;
-                flex-direction: column;
-                gap: calc(var(--hud-gauges-gap) * 1rem);
             }
 
             .hud-label {
+                @include textPrimary;
+                @include textGlow;
                 margin: 0;
-                color: $hudDim;
-                font-size: calc(var(--hud-label-size) * 1rem);
-                letter-spacing: 0.3em;
-                text-transform: uppercase;
+                white-space: nowrap;
+            }
+
+            .hud-hull,
+            .hud-lamp {
+                position: absolute;
+                display: flex;
+                align-items: center;
+                opacity: 0;
+                transition: opacity $hudTransition;
+            }
+
+            &.is-sailing {
+                .hud-hull,
+                .hud-lamp {
+                    opacity: 1;
+                }
             }
 
             .hud-hull {
+                top: $hudInset;
+                left: $hudInset;
+                gap: toVw(67px);
+
+                &.is-critical .hud-label {
+                    @include dangerText;
+                }
+            }
+
+            .hud-hull-cells {
                 display: flex;
-                gap: calc(var(--hud-hull-cells-gap) * 1rem);
+                gap: toVw(25px);
+                font-size: $hullCellSize;
             }
 
-            .hud-hull-cell {
-                width: calc(var(--hud-hull-cell-width) * 1rem);
-                height: calc(var(--hud-hull-cell-height) * 1rem);
-                background: $hudInk;
-                opacity: 0.85;
+            .hud-storm {
+                position: absolute;
+                top: $hudInset;
+                left: 50%;
+                text-align: center;
+                transform: translateX(-50%);
 
-                &.is-lost {
-                    animation: hud-hull-cell-lost 1.2s ease-out forwards;
+                &.is-running-out {
+                    .hud-label,
+                    .hud-storm-time {
+                        @include dangerText;
+                    }
                 }
             }
 
-            .hud-charge {
-                width: calc(var(--hud-gauge-width) * 1rem);
-                height: calc(var(--hud-gauge-height) * 1rem);
-                background: rgba(255, 255, 255, 0.1);
-
-                &.is-heating .hud-charge-fill {
-                    background: $hudRed;
-                    opacity: 1;
-                    animation: hud-charge-low 0.15s ease-in-out infinite alternate;
-                }
-
-                &.is-low .hud-charge-fill {
-                    background: $hudRed;
-                    opacity: 1;
-                    animation: hud-charge-low 0.8s ease-in-out infinite alternate;
-                }
+            .hud-storm-time {
+                @include textPrimary;
+                @include textGlow;
+                margin: 0;
+                font-size: toVw(180px);
+                font-variant-numeric: tabular-nums;
             }
 
-            .hud-horn {
-                width: calc(var(--hud-gauge-width) * 1rem);
-                height: calc(var(--hud-gauge-height) * 1rem);
-                background: rgba(255, 255, 255, 0.1);
+            .hud-lamp {
+                bottom: $hudInset;
+                left: 50%;
+                gap: toVw(100px);
+                transform: translateX(-50%);
 
-                &.is-ready .hud-horn-fill {
-                    opacity: 1;
-                    box-shadow: 0 0 0.5rem rgba(255, 255, 255, 0.6);
+                &.is-heating .hud-lamp-fill {
+                    background: $tertiary;
+                    animation: hud-lamp-blink 0.15s ease-in-out infinite alternate;
+                }
+
+                &.is-low .hud-lamp-fill {
+                    background: $tertiary;
+                    animation: hud-lamp-blink 0.8s ease-in-out infinite alternate;
                 }
             }
 
-            .hud-horn-fill {
-                display: block;
-                width: 100%;
-                height: 100%;
-                background: $hudInk;
-                opacity: 0.35;
-                transform: scaleX(var(--horn, 1));
-                transform-origin: left center;
+            .hud-lamp-bar {
+                position: relative;
+                width: $lampBarWidth;
+                height: $lampBarHeight;
+                filter: drop-shadow(0 toVw(10px) toVw(35px) rgba($white, 0.47));
+
+                &::after {
+                    content: '';
+                    position: absolute;
+                    inset: 0;
+                    background: getAssetUrl('images/progress-full.svg') center / 100% 100% no-repeat;
+                }
             }
 
-            .hud-charge-fill {
-                display: block;
-                width: 100%;
-                height: 100%;
-                background: $hudInk;
-                opacity: 0.85;
-                transform: scaleX(var(--charge, 1));
-                transform-origin: left center;
+            .hud-lamp-fill {
+                position: absolute;
+                inset: 0;
+                border-radius: $lampBarRadius;
+                background: $primary;
+                clip-path: inset(0 calc((1 - var(--charge, 1)) * 100%) 0 0 round $lampBarRadius);
             }
 
             .hud-alert {
+                @include textPrimary;
+                @include dangerText;
                 position: absolute;
-                top: calc(var(--hud-alert-top) * 1%);
-                left: 50%;
+                top: 30%;
+                left: 0;
+                width: 100%;
                 margin: 0;
-                color: $hudRed;
-                font-size: calc(var(--hud-alert-size) * 1rem);
-                letter-spacing: 0.2em;
-                text-align: center;
-                text-shadow: 0 0 0.75rem color-mix(in srgb, $hudRed 60%, transparent);
-                text-transform: uppercase;
                 opacity: 0;
-                transform: translateX(-50%);
                 transition: opacity 0.2s ease;
 
                 &.is-overloaded {
                     opacity: 1;
-                    animation: hud-charge-low 0.5s ease-in-out infinite alternate;
+                    animation: hud-lamp-blink 0.5s ease-in-out infinite alternate;
                 }
 
                 .hud-alert-calibrating,
@@ -140,39 +166,11 @@ body {
                     }
                 }
             }
-
-            .hud-stats {
-                position: absolute;
-                bottom: calc(var(--hud-stats-bottom) * 1rem);
-                left: 50%;
-                display: flex;
-                gap: 2rem;
-                margin: 0;
-                color: $hudDim;
-                font-size: calc(var(--hud-stats-size) * 1rem);
-                font-variant-numeric: tabular-nums;
-                letter-spacing: 0.08em;
-                transform: translateX(-50%);
-            }
         }
     }
 }
 
-@keyframes hud-hull-cell-lost {
-    0% {
-        background: $hudRed;
-        opacity: 1;
-        box-shadow: 0 0 0.75rem $hudRed;
-    }
-
-    100% {
-        background: $hudInk;
-        opacity: 0.12;
-        box-shadow: none;
-    }
-}
-
-@keyframes hud-charge-low {
+@keyframes hud-lamp-blink {
     to {
         opacity: 0.35;
     }

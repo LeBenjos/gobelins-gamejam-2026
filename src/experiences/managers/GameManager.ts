@@ -33,6 +33,7 @@ interface ForcedZoneShortcut {
 
 interface GameParams {
     menuInputDelay: number;
+    readyDuration: number;
     gameOverDuration: number;
     repairDuration: number;
 }
@@ -59,7 +60,8 @@ class GameManager {
     private static readonly _SKIP_BUTTON_KEY: AxisButtonKey = AxisButtonKey.X;
     private static readonly _DEFAULT_PARAMS: GameParams = {
         menuInputDelay: 0.5,
-        gameOverDuration: 6.5,
+        readyDuration: 3,
+        gameOverDuration: 30,
         repairDuration: 3,
     };
 
@@ -85,7 +87,7 @@ class GameManager {
     }
 
     public start(): void {
-        this._resetModels(this._getRunSeed());
+        this._resetModels(this._getRunSeed(), GameState.MENU);
         this._isRunning = true;
     }
 
@@ -120,7 +122,7 @@ class GameManager {
         return this._urlSeed ?? Math.floor(Math.random() * GameManager._SEED_RANGE);
     }
 
-    private _resetModels(seed: number): void {
+    private _resetModels(seed: number, state: GameState): void {
         LevelModel.generate(seed);
         this._generateZones(seed);
         BoatModel.reset(LevelModel.startX, LevelModel.startZ, LevelModel.startHeading);
@@ -136,7 +138,7 @@ class GameManager {
         GhostsModel.reset();
         TornadoesModel.reset();
         TutorialModel.reset();
-        GameModel.reset();
+        GameModel.reset(state);
     }
 
     private _updateModels(dt: number): void {
@@ -152,6 +154,9 @@ class GameManager {
             case GameState.TUTORIAL:
                 TutorialModel.update(dt);
                 break;
+            case GameState.READY:
+                this._updateReady();
+                break;
             case GameState.SAILING:
                 this._updateSailing(dt);
                 break;
@@ -162,6 +167,10 @@ class GameManager {
                 this._updateGameOver(dt);
                 break;
         }
+    }
+
+    private _updateReady(): void {
+        if (GameModel.stateTime >= this._params.readyDuration) GameModel.next();
     }
 
     private _updateSailing(dt: number): void {
@@ -194,7 +203,7 @@ class GameManager {
 
     private _updateRepair(): void {
         if (this._isHoldingScreen) return;
-        if (GameModel.stateTime >= this._params.repairDuration) this._resetModels(this._getRunSeed());
+        if (GameModel.stateTime >= this._params.repairDuration) this._resetModels(this._getRunSeed(), GameState.MENU);
     }
 
     private _updateGameOver(dt: number): void {
@@ -204,7 +213,7 @@ class GameManager {
         GhostsModel.dismiss(dt);
         TornadoesModel.dismiss(dt);
         if (this._isHoldingScreen) return;
-        if (GameModel.stateTime >= this._params.gameOverDuration) this._resetModels(this._getRunSeed());
+        if (GameModel.stateTime >= this._params.gameOverDuration) this._resetModels(this._getRunSeed(), GameState.MENU);
     }
 
     private _protectRun(): void {
@@ -233,8 +242,7 @@ class GameManager {
     private readonly _onDebugSectionShow = (sectionId: DebugSectionId): void => {
         const { state, zone, isWreck, isHeld } = DebugSectionRegistry.get(sectionId);
         ZoneModel.setForcedZone(zone);
-        this._resetModels(LevelModel.seed);
-        GameModel.jumpTo(state);
+        this._resetModels(LevelModel.seed, state);
         if (state === GameState.SAILING) this._protectRun();
         if (isWreck) HullModel.wreck();
         this._isHoldingScreen = isHeld;
@@ -242,8 +250,7 @@ class GameManager {
 
     private readonly _onGenerationChange = (): void => {
         const isSailing = GameModel.state === GameState.SAILING;
-        this._resetModels(LevelModel.seed);
-        if (isSailing) GameModel.jumpTo(GameState.SAILING);
+        this._resetModels(LevelModel.seed, isSailing ? GameState.SAILING : GameState.MENU);
     };
 
     private readonly _sampleLevelPath = (progress: number, out: LevelPoint): void => {
@@ -260,6 +267,12 @@ class GameManager {
         if (TutorialModel.pageTime < this._params.menuInputDelay) return;
         if (buttonKey === GameManager._CONTINUE_BUTTON_KEY) TutorialModel.next();
         if (buttonKey === GameManager._SKIP_BUTTON_KEY) TutorialModel.skip();
+    }
+
+    private _replay(buttonKey: AxisButtonKey): void {
+        if (buttonKey !== GameManager._CONTINUE_BUTTON_KEY) return;
+        if (GameModel.stateTime < this._params.menuInputDelay) return;
+        this._resetModels(this._getRunSeed(), GameState.CALIBRATION);
     }
 
     private readonly _onCalibrating = (): void => {
@@ -285,6 +298,10 @@ class GameManager {
             this._useTutorialButton(buttonKey);
             return;
         }
+        if (GameModel.state === GameState.GAME_OVER) {
+            this._replay(buttonKey);
+            return;
+        }
         const isPilot = gamepadId === GameManager._PILOT_GAMEPAD_ID;
         if (GameModel.state === GameState.SAILING && isPilot) this._usePilotButton(buttonKey);
     };
@@ -296,7 +313,8 @@ class GameManager {
     private _setupDebug(): void {
         const debugFolder = DebugManager.addFolder(GameManager._DEBUG_TITLE);
         debugFolder.addBinding(this._params, 'menuInputDelay', { min: 0, max: 3, step: 0.1 });
-        debugFolder.addBinding(this._params, 'gameOverDuration', { min: 0, max: 10, step: 0.1 });
+        debugFolder.addBinding(this._params, 'readyDuration', { min: 0, max: 10, step: 0.1 });
+        debugFolder.addBinding(this._params, 'gameOverDuration', { min: 0, max: 120, step: 1 });
         debugFolder.addBinding(this._params, 'repairDuration', { min: 0, max: 10, step: 0.1 });
         GameModel.setupDebug(debugFolder);
         TutorialModel.setupDebug(debugFolder);
@@ -317,6 +335,10 @@ class GameManager {
 
     public get isRunning(): boolean {
         return this._isRunning;
+    }
+
+    public get readyDuration(): number {
+        return this._params.readyDuration;
     }
 }
 

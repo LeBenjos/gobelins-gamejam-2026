@@ -1,0 +1,53 @@
+@use '../../../styles/abstracts/import.scss' as *;
+
+body {
+    > #app,
+    > #root {
+        .ready {
+            color: $primary;
+            user-select: none;
+
+            .ready-title {
+                @include textPrimaryTitle;
+                @include textGlow;
+                position: absolute;
+                top: 50%;
+                left: 0;
+                width: 100%;
+                margin: 0;
+                opacity: 0;
+                transform: translateY(-50%);
+            }
+
+            &.show .ready-title {
+                animation: ready-glow-out var(--ready-duration) ease-in-out both;
+            }
+        }
+    }
+}
+
+@keyframes ready-glow-out {
+    0% {
+        opacity: 0;
+        filter: blur(toVw(12px));
+        text-shadow: 0 0 toVw(120px) rgba($primary, 0.8);
+    }
+
+    15% {
+        opacity: 1;
+        filter: blur(0);
+        text-shadow: 0 0 toVw(80px) rgba($primary, 0.7);
+    }
+
+    60% {
+        opacity: 1;
+        filter: blur(0);
+        text-shadow: 0 0 toVw(60px) rgba($primary, 0.45);
+    }
+
+    100% {
+        opacity: 0;
+        filter: blur(toVw(16px));
+        text-shadow: 0 0 toVw(160px) rgba($primary, 0);
+    }
+}

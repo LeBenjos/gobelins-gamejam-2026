@@ -106,7 +106,7 @@ cell.setIconId(IconId.CELL_FILL_DYING);
 - An icon is `1em` square: size it with `font-size` (it follows the text around it) or `width` / `height`.
 - **Add an icon:** the SVG in `public/assets/icons/` (kebab-case name), its id in `constants/IconId.ts`, one line in `registries/IconRegistry.ts`. An unknown id throws.
 - Keep the icons of one family on the same canvas size (the hull cells are 67 × 67), or they will not line up. A drop shadow in the SVG widens its canvas: put it in CSS instead, as `IconHTMLComponent.scss` does for `CELL_FILL`.
-- Only icons go through the registry. Other images (backgrounds, the lamp energy bar frame `images/progress-full.svg`) are plain assets in `public/assets/images/`, read with `getAssetUrl()` in SCSS or `AssetUtils.GetPath()` in code.
+- Only icons go through the registry. Other images (backgrounds, the lamp energy bar frame `images/progress-full.svg`, 1002 × 60 like the bar in the mockups) are plain assets in `public/assets/images/`, read with `getAssetUrl()` in SCSS or `AssetUtils.GetPath()` in code.
 
 ## Videos: `VideoHTMLComponent`
 
@@ -140,11 +140,23 @@ video.setVideoId(VideoId.CRANK_ROTATION);
 
 ## Onboarding flow
 
-`GameModel` walks `MENU` → `TUTORIAL` → `SAILING`. `TutorialModel` holds the page (`TutorialPageId`: `PITCH`, `SCOUT`, `CAPTAIN`) and emits `onPageChange`, then `onComplete` after the last page or a skip. `GameManager` turns A (continue) and X (skip) from either gamepad into `TutorialModel.next()` / `skip()`, after `menuInputDelay` on each page, and recalibrates the gyroscope when sailing starts. `GameThreeView` shows `MenuHTMLView` for the title, then one view per page (`PitchHTMLView`, `TutorialScoutHTMLView`, `TutorialCaptainHTMLView`), all on `UI_2` so they crossfade.
+`GameModel` walks `MENU` → `TUTORIAL` → `READY` → `SAILING`. `TutorialModel` holds the page (`TutorialPageId`: `PITCH`, `SCOUT`, `CAPTAIN`) and emits `onPageChange`, then `onComplete` after the last page or a skip. `GameManager` turns A (continue) and X (skip) from either gamepad into `TutorialModel.next()` / `skip()`, after `menuInputDelay` on each page, and recalibrates the gyroscope when the tutorial ends. `GameThreeView` shows `MenuHTMLView` for the title, then one view per page (`PitchHTMLView`, `TutorialScoutHTMLView`, `TutorialCaptainHTMLView`), all on `UI_2` so they crossfade.
 
-## Screens in the mockups (planned)
+`READY` shows `ReadyHTMLView` ("Êtes-vous prêts ?") over the HUD for `readyDuration` (3 s, `GameManager`); nothing moves yet, then `GameManager` moves on to `SAILING`. The title glows out over that duration: the view passes it to its CSS animation as `--ready-duration`.
 
-Where each screen of the mockups goes, as decided for the UI work. Not all of them exist yet.
+## In game
+
+`GameThreeView._STATE_HTML_VIEW_IDS` lists the views of each `GameState`; views of the previous state that are not in the new list are hidden. `READY` shows the HUD and `ReadyHTMLView`, `SAILING` the HUD alone, `GAME_OVER` `GameOverHTMLView` alone.
+
+- **HUD** (`HudHTMLView`, `UI_1`): hull and lamp show only while sailing (`is-sailing`), so the ready screen keeps the storm timer alone.
+    - **Coque**: one `IconHTMLComponent` per hull point, `CELL_FILL` or `CELL_EMPTY`. When `HullModel.isCritical` (at most `criticalPoints` left, 2 by default) the full cells turn `CELL_FILL_DYING` and the label red.
+    - **Tempête**: the time left before the storm wins (`StormModel.remainingTime`, from `timeLimit`, 3 min), `m:ss`. It turns red when `StormModel.isRunningOut` (`warningTime`, 10 s); at 0 `StormModel.onTimeOut` ends the run.
+    - **Lampe**: the frame `images/progress-full.svg` is drawn on the bar's `::after`; `.hud-lamp-fill`, a `$primary` rounded rectangle under the frame (drawn on `::after`, so the frame stays on top while the fill blinks), is cut by `clip-path: inset()` from the right by `1 - --charge`, so its rounded corners never stretch. The SVG's drop shadow is a CSS `drop-shadow` on the bar, so it follows the fill. Low charge or overheating turn the fill red and make it blink.
+- **Game over** (`GameOverHTMLView`, `UI_2`): header, title and paragraph come from `GameOverTextRegistry`, a table of texts by `GameOverTextId`. `GameModel` draws one at random when the run is lost (never the same twice in a row) and exposes it as `gameOverTextId`. **Add a text:** its id in `constants/GameOverTextId.ts`, its entry in `registries/GameOverTextRegistry.ts`, the id in `GameModel._GAME_OVER_TEXT_IDS`. A (either gamepad, after `menuInputDelay`) replays a new map from `READY`; without input the game goes back to the title after `gameOverDuration` (30 s).
+
+## Screens in the mockups
+
+Where each screen of the mockups goes, as decided for the UI work. All but the notes card exist.
 
 | Screen                                 | Layer         | Built with                                                                  |
 | -------------------------------------- | ------------- | --------------------------------------------------------------------------- |

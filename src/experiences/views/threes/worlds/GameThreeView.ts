@@ -38,25 +38,29 @@ import WaterThreeActor from './actors/WaterThreeActor';
 import ZonesThreeActor from './actors/ZonesThreeActor';
 
 export default class GameThreeView extends ThreeViewBase {
-    private static readonly _STATE_HTML_VIEW_IDS: ReadonlyMap<GameState, HTMLViewId> = new Map<GameState, HTMLViewId>([
-        [GameState.MENU, ViewId.HTML_MENU],
-        [GameState.CALIBRATION, ViewId.HTML_CALIBRATION],
-        [GameState.SAILING, ViewId.HTML_HUD],
-        [GameState.REPAIR, ViewId.HTML_REPAIR],
-        [GameState.GAME_OVER, ViewId.HTML_GAME_OVER],
+    private static readonly _STATE_HTML_VIEW_IDS: ReadonlyMap<GameState, readonly HTMLViewId[]> = new Map<
+        GameState,
+        readonly HTMLViewId[]
+    >([
+        [GameState.MENU, [ViewId.HTML_MENU]],
+        [GameState.CALIBRATION, [ViewId.HTML_CALIBRATION]],
+        [GameState.READY, [ViewId.HTML_HUD, ViewId.HTML_READY]],
+        [GameState.SAILING, [ViewId.HTML_HUD]],
+        [GameState.REPAIR, [ViewId.HTML_REPAIR]],
+        [GameState.GAME_OVER, [ViewId.HTML_GAME_OVER]],
+    ]);
+    private static readonly _TUTORIAL_PAGE_HTML_VIEW_IDS: ReadonlyMap<TutorialPageId, readonly HTMLViewId[]> = new Map<
+        TutorialPageId,
+        readonly HTMLViewId[]
+    >([
+        [TutorialPageId.PITCH, [ViewId.HTML_PITCH]],
+        [TutorialPageId.SCOUT, [ViewId.HTML_TUTORIAL_SCOUT]],
+        [TutorialPageId.CAPTAIN, [ViewId.HTML_TUTORIAL_CAPTAIN]],
     ]);
     private static readonly _TOGGLE_ZONE_MAP_KEYS: string[] = [KeyboardCode.SHIFT_LEFT, KeyboardCode.KEY_M];
     private static readonly _DEFAULT_IS_ZONE_MAP_ACTIVE: boolean = true;
-    private static readonly _TUTORIAL_PAGE_HTML_VIEW_IDS: ReadonlyMap<TutorialPageId, HTMLViewId> = new Map<
-        TutorialPageId,
-        HTMLViewId
-    >([
-        [TutorialPageId.PITCH, ViewId.HTML_PITCH],
-        [TutorialPageId.SCOUT, ViewId.HTML_TUTORIAL_SCOUT],
-        [TutorialPageId.CAPTAIN, ViewId.HTML_TUTORIAL_CAPTAIN],
-    ]);
 
-    private _shownHTMLViewId: HTMLViewId | null = null;
+    private _shownHTMLViewIds: readonly HTMLViewId[] = [];
     private _isZoneMapActive = GameThreeView._DEFAULT_IS_ZONE_MAP_ACTIVE;
 
     constructor(scene: Scene) {
@@ -82,8 +86,8 @@ export default class GameThreeView extends ThreeViewBase {
         super.reset();
         GameManager.stop();
         this._removeCallbacks();
-        if (this._shownHTMLViewId) void HTMLEngine.hide(this._shownHTMLViewId);
-        this._shownHTMLViewId = null;
+        for (const htmlViewId of this._shownHTMLViewIds) void HTMLEngine.hide(htmlViewId);
+        this._shownHTMLViewIds = [];
         void HTMLEngine.hide(ViewId.HTML_ZONE_MAP);
     }
 
@@ -128,20 +132,23 @@ export default class GameThreeView extends ThreeViewBase {
             this._showTutorialPageHTMLView(TutorialModel.page);
             return;
         }
-        const htmlViewId = GameThreeView._STATE_HTML_VIEW_IDS.get(state);
-        if (!htmlViewId) throw new Error(`[GameThreeView]: no HTML view for the state '${state}'`);
-        this._showHTMLView(htmlViewId);
+        const htmlViewIds = GameThreeView._STATE_HTML_VIEW_IDS.get(state);
+        if (!htmlViewIds) throw new Error(`[GameThreeView]: no HTML view for the state '${state}'`);
+        this._showHTMLViews(htmlViewIds);
     }
 
     private _showTutorialPageHTMLView(page: TutorialPageId): void {
-        const htmlViewId = GameThreeView._TUTORIAL_PAGE_HTML_VIEW_IDS.get(page);
-        if (!htmlViewId) throw new Error(`[GameThreeView]: no HTML view for the tutorial page '${page}'`);
-        this._showHTMLView(htmlViewId);
+        const htmlViewIds = GameThreeView._TUTORIAL_PAGE_HTML_VIEW_IDS.get(page);
+        if (!htmlViewIds) throw new Error(`[GameThreeView]: no HTML view for the tutorial page '${page}'`);
+        this._showHTMLViews(htmlViewIds);
     }
 
-    private _showHTMLView(htmlViewId: HTMLViewId): void {
-        this._shownHTMLViewId = htmlViewId;
-        void HTMLEngine.show(htmlViewId);
+    private _showHTMLViews(htmlViewIds: readonly HTMLViewId[]): void {
+        for (const htmlViewId of this._shownHTMLViewIds) {
+            if (!htmlViewIds.includes(htmlViewId)) void HTMLEngine.hide(htmlViewId);
+        }
+        this._shownHTMLViewIds = htmlViewIds;
+        for (const htmlViewId of htmlViewIds) void HTMLEngine.show(htmlViewId);
     }
 
     protected override _generateActors(): ThreeActorBase[] {
