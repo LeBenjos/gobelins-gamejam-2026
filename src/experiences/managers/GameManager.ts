@@ -49,6 +49,8 @@ class GameManager {
         LevelModel.onGenerationChange.add(this._onGenerationChange);
         ZoneModel.onGenerationChange.add(this._onGenerationChange);
         TyphoonModel.onGenerationChange.add(this._onGenerationChange);
+        GyroDynamoManager.onCalibrating.add(this._onCalibrating);
+        GyroDynamoManager.onCalibrated.add(this._onCalibrated);
         if (DebugManager.isActive) this._setupDebug();
     }
 
@@ -90,9 +92,6 @@ class GameManager {
     private _updateModels(dt: number): void {
         GameModel.update(dt);
         switch (GameModel.state) {
-            case GameState.CALIBRATION:
-                GameModel.updateCalibration(GyroDynamoManager.isCalibrating);
-                break;
             case GameState.SAILING:
                 this._updateSailing(dt);
                 break;
@@ -158,6 +157,14 @@ class GameManager {
         if (GameModel.stateTime < this._params.menuInputDelay) return;
         GameModel.next();
     }
+
+    private readonly _onCalibrating = (): void => {
+        if (this._isRunning) GameModel.startCalibration();
+    };
+
+    private readonly _onCalibrated = (): void => {
+        if (this._isRunning) GameModel.endCalibration(GyroDynamoManager.calibrationMovement);
+    };
 
     private _usePilotButton(buttonKey: AxisButtonKey): void {
         if (buttonKey === GameManager._HORN_BUTTON_KEY) HornModel.sound();

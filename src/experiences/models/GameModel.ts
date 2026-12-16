@@ -2,7 +2,12 @@ import { GameState } from '@/constants/GameState';
 import HullModel from '@/models/HullModel';
 import LighthouseModel from '@/models/LighthouseModel';
 import { Action } from '@benjos/cookware';
+import { MathUtils } from 'three';
 import type { FolderApi } from 'tweakpane';
+
+interface GameModelParams {
+    maxCalibrationMovement: number;
+}
 
 class GameModel {
     private static readonly _SEQUENCE: readonly [GameState, ...GameState[]] = [
@@ -11,11 +16,16 @@ class GameModel {
         GameState.SAILING,
         GameState.REPAIR,
     ];
+    private static readonly _DEFAULT_PARAMS: GameModelParams = {
+        maxCalibrationMovement: 10,
+    };
 
+    private readonly _params: GameModelParams = { ...GameModel._DEFAULT_PARAMS };
     private _state: GameState = GameModel._SEQUENCE[0];
     private _stateTime = 0;
     private _elapsedTime = 0;
     private _hasCalibrationStarted = false;
+    private _hasCalibrationFailed = false;
     public readonly onStateChange = new Action<[GameState]>();
 
     public init(): void {
@@ -53,6 +63,7 @@ class GameModel {
         this._state = state;
         this._stateTime = 0;
         this._hasCalibrationStarted = false;
+        this._hasCalibrationFailed = false;
         this.onStateChange.execute(state);
     }
 
@@ -71,19 +82,27 @@ class GameModel {
         if (this._state === GameState.SAILING) this._elapsedTime += dt;
     }
 
-    public updateCalibration(isCalibrating: boolean): void {
+    public startCalibration(): void {
         if (this._state !== GameState.CALIBRATION) return;
-        if (isCalibrating) {
-            this._hasCalibrationStarted = true;
+        this._hasCalibrationStarted = true;
+        this._hasCalibrationFailed = false;
+    }
+
+    public endCalibration(movement: number): void {
+        if (this._state !== GameState.CALIBRATION || !this._hasCalibrationStarted) return;
+        this._hasCalibrationStarted = false;
+        if (movement > this._params.maxCalibrationMovement * MathUtils.DEG2RAD) {
+            this._hasCalibrationFailed = true;
             return;
         }
-        if (this._hasCalibrationStarted) this.next();
+        this.next();
     }
 
     public setupDebug(folder: FolderApi): void {
         const gameFolder = folder.addFolder({ title: 'Game Model', expanded: false });
         gameFolder.addBinding(this, 'state', { readonly: true });
         gameFolder.addBinding(this, 'elapsedTime', { readonly: true });
+        gameFolder.addBinding(this._params, 'maxCalibrationMovement', { min: 1, max: 45, step: 1 });
     }
 
     public get state(): GameState {
@@ -96,6 +115,10 @@ class GameModel {
 
     public get elapsedTime(): number {
         return this._elapsedTime;
+    }
+
+    public get hasCalibrationFailed(): boolean {
+        return this._hasCalibrationFailed;
     }
 }
 

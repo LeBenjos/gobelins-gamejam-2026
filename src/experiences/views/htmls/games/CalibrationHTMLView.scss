@@ -30,9 +30,24 @@ body {
                 text-transform: uppercase;
             }
 
+            .calibration-failed {
+                margin: 0;
+                color: $hudRed;
+                font-family: $hudMonoFontFamily;
+                font-size: 0.85rem;
+                letter-spacing: 0.2em;
+                text-shadow: 0 0 0.75rem rgba($hudRed, 0.6);
+                text-transform: uppercase;
+            }
+
             .calibration-device,
-            .calibration-progress {
+            .calibration-progress,
+            .calibration-failed {
                 display: none;
+            }
+
+            &.is-failed .calibration-failed {
+                display: block;
             }
 
             @each $device in CONTROLLER, GAMEPAD, KEYBOARD {
