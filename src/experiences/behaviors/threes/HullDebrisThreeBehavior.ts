@@ -3,6 +3,8 @@ import type DustThreeMaterial from '@/materials/threes/dusts/DustThreeMaterial';
 import BoatModel from '@/models/BoatModel';
 import HullModel from '@/models/HullModel';
 import { MathUtils, Matrix4, Quaternion, Vector3, type Mesh, type Object3D, type Sprite } from 'three';
+import { DebugSectionId } from '@/constants/DebugSectionId';
+import DebugManager from '@/managers/DebugManager';
 import type { FolderApi } from 'tweakpane';
 
 interface HullDebrisParams {
@@ -244,18 +246,31 @@ export default class HullDebrisThreeBehavior extends ThreeBehaviorBase {
     public override setupDebug(folder: FolderApi): void {
         const hullDebrisFolder = folder.addFolder({ title: 'Hull Debris Behavior', expanded: false });
         hullDebrisFolder.addBinding(this, 'isEnabled');
-        hullDebrisFolder.addBinding(this._params, 'outwardSpeed', { min: 0, max: 6, step: 0.1 });
-        hullDebrisFolder.addBinding(this._params, 'upwardSpeed', { min: 0, max: 8, step: 0.1 });
-        hullDebrisFolder.addBinding(this._params, 'boatVelocityShare', { min: 0, max: 1, step: 0.05 });
-        hullDebrisFolder.addBinding(this._params, 'speedSpread', { min: 0, max: 1, step: 0.05 });
-        hullDebrisFolder.addBinding(this._params, 'spinSpeed', { min: 0, max: 30, step: 0.5 });
-        hullDebrisFolder.addBinding(this._params, 'gravity', { min: 0, max: 30, step: 0.1 });
-        hullDebrisFolder.addBinding(this._params, 'waterDrag', { min: 0, max: 20, step: 0.5 });
-        hullDebrisFolder.addBinding(this._params, 'lifetime', { min: 0.5, max: 8, step: 0.1 });
-        hullDebrisFolder.addBinding(this._params, 'dustPerPiece', { min: 0, max: 4, step: 1 });
-        hullDebrisFolder.addBinding(this._params, 'dustSize', { min: 0.1, max: 4, step: 0.05 });
-        hullDebrisFolder.addBinding(this._params, 'dustJitter', { min: 0, max: 2, step: 0.05 });
-        hullDebrisFolder.addBinding(this._params, 'dustSpeed', { min: 0, max: 6, step: 0.1 });
-        hullDebrisFolder.addBinding(this._params, 'dustBoatVelocityShare', { min: 0, max: 1, step: 0.05 });
+        const sectionFolder = DebugManager.getSectionFolder(DebugSectionId.SHIPWRECK, 'Debris and dust');
+        this._setupPiecesDebug(sectionFolder);
+        this._setupDustDebug(sectionFolder);
+    }
+
+    private _setupPiecesDebug(folder: FolderApi): void {
+        const piecesFolder = folder.addFolder({ title: 'Hull pieces', expanded: false });
+        piecesFolder.addBinding(this._params, 'outwardSpeed', { min: 0, max: 6, step: 0.1 });
+        piecesFolder.addBinding(this._params, 'upwardSpeed', { min: 0, max: 8, step: 0.1 });
+        piecesFolder.addBinding(this._params, 'spinSpeed', { min: 0, max: 30, step: 0.5 });
+        piecesFolder.addBinding(this._params, 'lifetime', { min: 0.5, max: 8, step: 0.1 });
+        const detailsFolder = piecesFolder.addFolder({ title: 'Details', expanded: false });
+        detailsFolder.addBinding(this._params, 'boatVelocityShare', { min: 0, max: 1, step: 0.05 });
+        detailsFolder.addBinding(this._params, 'speedSpread', { min: 0, max: 1, step: 0.05 });
+        detailsFolder.addBinding(this._params, 'gravity', { min: 0, max: 30, step: 0.1 });
+        detailsFolder.addBinding(this._params, 'waterDrag', { min: 0, max: 20, step: 0.5 });
+    }
+
+    private _setupDustDebug(folder: FolderApi): void {
+        const dustFolder = folder.addFolder({ title: 'Dust from the pieces', expanded: false });
+        dustFolder.addBinding(this._params, 'dustPerPiece', { min: 0, max: 4, step: 1 });
+        dustFolder.addBinding(this._params, 'dustSize', { min: 0.1, max: 4, step: 0.05 });
+        dustFolder.addBinding(this._params, 'dustSpeed', { min: 0, max: 6, step: 0.1 });
+        const detailsFolder = dustFolder.addFolder({ title: 'Details', expanded: false });
+        detailsFolder.addBinding(this._params, 'dustJitter', { min: 0, max: 2, step: 0.05 });
+        detailsFolder.addBinding(this._params, 'dustBoatVelocityShare', { min: 0, max: 1, step: 0.05 });
     }
 }

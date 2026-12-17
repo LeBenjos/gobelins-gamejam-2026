@@ -1,7 +1,8 @@
+import { DebugSectionId } from '@/constants/DebugSectionId';
+import DebugManager from '@/managers/DebugManager';
 import { MathUtils, Vector2, Vector4 } from 'three';
 import { cos, dot, float, sin, step, uniform, vec2, vec3 } from 'three/tsl';
 import type { Node, UniformNode } from 'three/webgpu';
-import type { FolderApi } from 'tweakpane';
 
 interface WavesParams {
     windDirection: number;
@@ -228,18 +229,36 @@ export default class Waves {
         this._chop.value = Math.min(this._params.steepness * swell, Waves._MAX_STEEPNESS) / this._waveUniforms.length;
     }
 
-    public setupDebug(folder: FolderApi): void {
-        const wavesFolder = folder.addFolder({ title: 'Waves', expanded: false });
-        wavesFolder.addBinding(this._params, 'windDirection', { min: -180, max: 180, step: 1 });
-        wavesFolder.addBinding(this._params, 'spread', { min: 0, max: 90, step: 1 });
-        wavesFolder.addBinding(this._params, 'longestWavelength', { min: 4, max: 80, step: 0.5 });
-        wavesFolder.addBinding(this._params, 'shortestWavelength', { min: 1, max: 20, step: 0.5 });
-        wavesFolder.addBinding(this._params, 'heightRatio', { min: 0, max: 0.03, step: 0.0005 });
-        wavesFolder.addBinding(this._params, 'steepness', { min: 0, max: 1, step: 0.01 });
-        wavesFolder.addBinding(this._params, 'timeScale', { min: 0, max: 3, step: 0.05 });
-        wavesFolder.addBinding(this._params, 'whirlpoolDepth', { min: 0, max: 15, step: 0.1 });
-        wavesFolder.addBinding(this._params, 'whirlpoolEye', { min: 0.5, max: 15, step: 0.1 });
-        wavesFolder.on('change', () => this._applyParams());
+    private readonly _onParamChange = (): void => {
+        this._applyParams();
+    };
+
+    public setupDebug(): void {
+        const swellFolder = DebugManager.getSectionFolder(DebugSectionId.SEA, 'Swell');
+        swellFolder
+            .addBinding(this._params, 'heightRatio', { min: 0, max: 0.03, step: 0.0005 })
+            .on('change', this._onParamChange);
+        swellFolder
+            .addBinding(this._params, 'steepness', { min: 0, max: 1, step: 0.01 })
+            .on('change', this._onParamChange);
+        swellFolder
+            .addBinding(this._params, 'timeScale', { min: 0, max: 3, step: 0.05 })
+            .on('change', this._onParamChange);
+        swellFolder
+            .addBinding(this._params, 'windDirection', { min: -180, max: 180, step: 1 })
+            .on('change', this._onParamChange);
+        const detailsFolder = swellFolder.addFolder({ title: 'Details', expanded: false });
+        detailsFolder.addBinding(this._params, 'spread', { min: 0, max: 90, step: 1 });
+        detailsFolder.addBinding(this._params, 'longestWavelength', { min: 4, max: 80, step: 0.5 });
+        detailsFolder.addBinding(this._params, 'shortestWavelength', { min: 1, max: 20, step: 0.5 });
+        detailsFolder.on('change', this._onParamChange);
+        const whirlpoolsFolder = DebugManager.getSectionFolder(DebugSectionId.TYPHOON, 'Whirlpools');
+        whirlpoolsFolder
+            .addBinding(this._params, 'whirlpoolDepth', { min: 0, max: 15, step: 0.1 })
+            .on('change', this._onParamChange);
+        whirlpoolsFolder
+            .addBinding(this._params, 'whirlpoolEye', { min: 0.5, max: 15, step: 0.1 })
+            .on('change', this._onParamChange);
     }
 
     public get timeNode(): UniformNode<'float', number> {

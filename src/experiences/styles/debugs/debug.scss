@@ -3,13 +3,56 @@
 $statsPanelWidth: 90px;
 $statsPanelHeight: 48px;
 $statsPanelCount: 3;
+$debugPanelMargin: 8px;
+$debugChangedColor: #ffb547;
+$debugBeforeColor: #7fb2ff;
 
 body {
     .debug-panel {
+        --tp-blade-value-width: 150px;
+
         position: fixed;
-        top: 8px;
-        right: 8px;
-        width: 300px;
+        top: $debugPanelMargin;
+        right: $debugPanelMargin;
+        width: 380px;
+        max-height: calc(100vh - #{$debugPanelMargin * 2});
+        overflow-y: auto;
+
+        .debug-filtered {
+            display: none;
+        }
+
+        .debug-section-show {
+            flex-wrap: wrap;
+        }
+
+        .debug-section-hint {
+            flex-basis: 100%;
+            margin: 2px 4px 6px;
+            color: var(--tp-label-foreground-color);
+            line-height: 1.5;
+            white-space: normal;
+        }
+
+        .debug-changed > .tp-lblv_l {
+            color: $debugChangedColor;
+
+            &::before {
+                content: '● ';
+            }
+        }
+
+        .debug-has-changes > .tp-fldv_b .tp-fldv_t::after {
+            content: ' ●';
+            color: $debugChangedColor;
+        }
+
+        .debug-showing-before {
+            .debug-changed > .tp-lblv_l,
+            .debug-has-changes > .tp-fldv_b .tp-fldv_t::after {
+                color: $debugBeforeColor;
+            }
+        }
     }
 
     .debug-perfs {

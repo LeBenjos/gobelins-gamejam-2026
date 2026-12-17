@@ -541,14 +541,20 @@ Add `#debug` to the URL: `http://localhost:5173/#debug`.
 - `Left Shift + M`, in the game world: hide or show the map of the zones in the bottom right corner, shown by default, with the route, the lighthouse and the boat; the zone the boat is in is underlined in the legend
 - `Left Ctrl + Click`, with the debug camera on: center it on an object
 
-The panel's "Experience" folder shows the refresh rate, the frame budget, the JS time per frame and the dropped frames, and can pause the experience. The "Main App" folder shows the draw calls and triangles of the last frame. Each world has its folder, filled by its actors.
+The panel puts what changes the look first, for the art direction, and the rest in "Dev":
 
-The "Shortcuts" folder, at the top of the panel, lists the debug keys with the keyboard's own letters.
+- "Search" filters the panel while typing: every word must appear in the label or in its folders ("water foam", "fog color"). Clearing it folds the folders back.
+- "Changes" lists each value changed since the page loaded, as "folder › label: before → after"; clicking one puts it back. "Show before" shows the values as they were, to compare, and "Show after" brings the changes back; "Reset all" puts everything back. A changed value is drawn in orange, with a dot on its folders (blue while showing before).
+- "Shortcuts" lists the debug keys with the keyboard's own letters.
+- Then one numbered section per moment of the game, in the order a player meets them: "1 · Menu", "2 · Calibration", "3 · At sea", "4 · Rocks zone", "5 · Fog zone", "6 · Typhoon zone", "7 · Ghost ships zone", "8 · Shipwreck", "9 · Repair". Each one starts with a sentence saying what is seen there and a "Show" button that puts the game there (the zone forced over the whole sea, the boat unsinkable while sailing, the boat sunk for the shipwreck), then one folder per thing on screen ("Sea", "Fog", "Lighthouse", "Camera", "Screen" for the HTML screen…), main settings first, technical ones in a "Details" folder. "3 · At sea" sets what shows in every zone; a zone section only holds what that zone changes on top of it. The sections and their folders are listed in `DebugSectionRegistry`; an actor puts a value in one with `DebugManager.getSectionFolder(DebugSectionId.SEA, 'Sea')`.
+- "Dev" holds the rest: "Experience" shows the refresh rate, the frame budget, the JS time per frame and the dropped frames, and can pause the experience; "Main App" shows the draw calls and triangles of the last frame; then the controllers, the audio and the game models.
+
+Labels are shown as words ("Foam softness"); the code names stay in the exported file. Keys typed in a panel field do not reach the game nor the debug shortcuts.
 
 Values tuned in the panel can be handed over and written into the code:
 
-1. `exportChangedValues`, at the top of the panel, downloads `debug-values.json`: each value changed since the page loaded, by folder path and label, with its value before (`from`) and after (`to`), colours as hex. A reload forgets the changes: export before.
-2. `importValues` applies such a file to the panel, to look at someone's tuning or carry on with it. An entry whose folder or label no longer exists is listed in an error; the others still apply.
+1. "Export changes", at the top of the panel, downloads `debug-values.json`: each value changed since the page loaded, by folder path and label, with its value before (`from`) and after (`to`), colours as hex. A reload forgets the changes: export before.
+2. "Import changes" applies such a file to the panel, to look at someone's tuning or carry on with it. An entry whose folder or label no longer exists is listed in an error; the others still apply.
 3. `npm run debug-values:apply -- debug-values.json` writes the `to` values into the code: for each entry, it looks for a declaration named after the label (or the binding key, `_DEFAULT_LABEL`, `_LABEL`, or a constant ending in `_LABEL`) whose literal equals `from`, preferring the files and objects named like the entry's folders, and replaces the literal. It prints what it wrote, and lists what it could not place (no such literal, several candidates, a computed default): set those by hand. Review the diff before committing.
 
 ## 📦 Optional libraries

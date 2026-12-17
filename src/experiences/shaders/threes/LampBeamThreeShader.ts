@@ -1,9 +1,10 @@
+import { DebugSectionId } from '@/constants/DebugSectionId';
+import DebugManager from '@/managers/DebugManager';
 import LampModel from '@/models/LampModel';
 import NoiseTextureUtils from '@/utils/NoiseTextureUtils';
 import { Vector2, Vector3, type CanvasTexture } from 'three';
 import { atan, exp, float, renderGroup, smoothstep, step, texture, uniform, vec2 } from 'three/tsl';
 import type { Node, UniformNode } from 'three/webgpu';
-import type { FolderApi } from 'tweakpane';
 
 interface LampBeamParams {
     softness: number;
@@ -199,22 +200,24 @@ export default class LampBeamThreeShader {
         this._noiseTexture.dispose();
     }
 
-    public setupDebug(folder: FolderApi): void {
-        const lampBeamFolder = folder.addFolder({ title: 'Lamp Beam', expanded: false });
-        lampBeamFolder.addBinding(this._params, 'softness', { min: 0, max: 1, step: 0.01 });
-        lampBeamFolder.addBinding(this._params, 'edgeNoise', { min: 0, max: 1, step: 0.01 });
-        lampBeamFolder.addBinding(this._params, 'noiseScale', { min: 0.05, max: 4, step: 0.05 });
-        lampBeamFolder.addBinding(this._params, 'hotspot', { min: 0, max: 5, step: 0.05 });
-        lampBeamFolder.addBinding(this._params, 'coreRadius', { min: 0.05, max: 1, step: 0.01 });
-        lampBeamFolder.addBinding(this._params, 'glowFalloff', { min: 0.5, max: 10, step: 0.1 });
-        lampBeamFolder.addBinding(this._params, 'ringRadius', { min: 0, max: 1, step: 0.01 });
-        lampBeamFolder.addBinding(this._params, 'ringWidth', { min: 0.01, max: 0.5, step: 0.01 });
-        lampBeamFolder.addBinding(this._params, 'ringStrength', { min: 0, max: 2, step: 0.05 });
-        lampBeamFolder.addBinding(this._params, 'spillStrength', { min: 0, max: 1, step: 0.01 });
-        lampBeamFolder.addBinding(this._params, 'smudgeScale', { min: 0.1, max: 6, step: 0.1 });
-        lampBeamFolder.addBinding(this._params, 'smudgeStrength', { min: 0, max: 1, step: 0.01 });
-        lampBeamFolder.addBinding(this._params, 'glowCenterRatio', { min: 0, max: 1.5, step: 0.01 });
-        lampBeamFolder.on('change', () => this._applyParams());
+    public setupDebug(): void {
+        const lampFolder = DebugManager.getSectionFolder(DebugSectionId.SEA, 'Lamp');
+        const beamFolder = lampFolder.addFolder({ title: 'Beam in the mist', expanded: false });
+        beamFolder.addBinding(this._params, 'softness', { min: 0, max: 1, step: 0.01 });
+        beamFolder.addBinding(this._params, 'edgeNoise', { min: 0, max: 1, step: 0.01 });
+        beamFolder.addBinding(this._params, 'hotspot', { min: 0, max: 5, step: 0.05 });
+        beamFolder.addBinding(this._params, 'ringStrength', { min: 0, max: 2, step: 0.05 });
+        beamFolder.addBinding(this._params, 'spillStrength', { min: 0, max: 1, step: 0.01 });
+        beamFolder.addBinding(this._params, 'smudgeStrength', { min: 0, max: 1, step: 0.01 });
+        const detailsFolder = beamFolder.addFolder({ title: 'Details', expanded: false });
+        detailsFolder.addBinding(this._params, 'noiseScale', { min: 0.05, max: 4, step: 0.05 });
+        detailsFolder.addBinding(this._params, 'coreRadius', { min: 0.05, max: 1, step: 0.01 });
+        detailsFolder.addBinding(this._params, 'glowFalloff', { min: 0.5, max: 10, step: 0.1 });
+        detailsFolder.addBinding(this._params, 'ringRadius', { min: 0, max: 1, step: 0.01 });
+        detailsFolder.addBinding(this._params, 'ringWidth', { min: 0.01, max: 0.5, step: 0.01 });
+        detailsFolder.addBinding(this._params, 'smudgeScale', { min: 0.1, max: 6, step: 0.1 });
+        detailsFolder.addBinding(this._params, 'glowCenterRatio', { min: 0, max: 1.5, step: 0.01 });
+        beamFolder.on('change', () => this._applyParams());
     }
 
     public get pivot(): UniformNode<'vec3', Vector3> {

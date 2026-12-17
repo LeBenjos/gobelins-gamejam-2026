@@ -7,8 +7,12 @@ body {
             display: flex;
             align-items: flex-end;
             justify-content: center;
-            padding-bottom: 10vh;
-            background: linear-gradient(to top, rgba(5, 5, 5, 0.85) 0%, rgba(5, 5, 5, 0) 45%);
+            padding-bottom: calc(var(--game-over-bottom-margin) * 1vh);
+            background: linear-gradient(
+                to top,
+                rgba(5, 5, 5, var(--game-over-backdrop-strength)) 0%,
+                rgba(5, 5, 5, 0) calc(var(--game-over-backdrop-height) * 1%)
+            );
             color: $hudInk;
             text-align: center;
             user-select: none;
@@ -24,21 +28,21 @@ body {
                 position: relative;
                 display: flex;
                 flex-direction: column;
-                gap: 0.75rem;
+                gap: calc(var(--game-over-gap) * 1rem);
             }
 
             .game-over-title {
                 margin: 0;
                 color: $hudRed;
                 font-family: $hudSerifFontFamily;
-                font-size: 3.25rem;
+                font-size: calc(var(--game-over-title-size) * 1rem);
             }
 
             .game-over-subtitle {
                 margin: 0;
                 color: $hudDim;
                 font-family: $hudMonoFontFamily;
-                font-size: 0.85rem;
+                font-size: calc(var(--game-over-subtitle-size) * 1rem);
                 letter-spacing: 0.2em;
             }
         }

@@ -13,6 +13,7 @@ import SerialControllerManager from '@/managers/SerialControllerManager';
 import ThreeAssetManager from '@/managers/threes/ThreeAssetManager';
 import GameModel from '@/models/GameModel';
 import AmbienceRegistry from '@/registries/AmbienceRegistry';
+import DebugSectionRegistry from '@/registries/DebugSectionRegistry';
 import MusicRegistry from '@/registries/MusicRegistry';
 import SoundRegistry from '@/registries/SoundRegistry';
 import ZoneRegistry from '@/registries/ZoneRegistry';
@@ -46,6 +47,7 @@ class InitCommand {
         MusicRegistry.init();
         AmbienceRegistry.init();
         ZoneRegistry.init();
+        DebugSectionRegistry.init();
     }
 
     private _initModels(): void {

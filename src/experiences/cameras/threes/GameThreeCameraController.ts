@@ -1,6 +1,8 @@
 import { CameraId } from '@/constants/CameraId';
+import { DebugSectionId } from '@/constants/DebugSectionId';
 import { GameState } from '@/constants/GameState';
 import { ThreeCameraType } from '@/constants/ThreeCameraType';
+import DebugManager from '@/managers/DebugManager';
 import BoatModel from '@/models/BoatModel';
 import GameModel from '@/models/GameModel';
 import HullModel from '@/models/HullModel';
@@ -9,7 +11,7 @@ import TyphoonModel from '@/models/TyphoonModel';
 import ViewpointModel from '@/models/ViewpointModel';
 import AngleUtils from '@/utils/AngleUtils';
 import HarmonicUtils, { type Harmonic } from '@/utils/HarmonicUtils';
-import { MathUtils, Vector3 } from 'three';
+import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
 import type { FolderApi } from 'tweakpane';
 import ThreeCameraControllerBase, { type ThreeCameraOptions } from './bases/ThreeCameraControllerBase';
 
@@ -300,36 +302,76 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
         this._applyShake(dt);
     }
 
-    public setupDebug(folder: FolderApi): void {
-        const cameraFolder = folder.addFolder({ title: 'Game Camera', expanded: false });
-        cameraFolder.addBinding(this._params, 'distance', { min: 3, max: 40, step: 0.5 });
-        cameraFolder.addBinding(this._params, 'height', { min: 1, max: 30, step: 0.5 });
-        cameraFolder.addBinding(this._params, 'lookAhead', { min: 0, max: 60, step: 0.5 });
-        cameraFolder.addBinding(this._params, 'positionResponse', { min: 0.5, max: 30, step: 0.5 });
-        cameraFolder.addBinding(this._params, 'headingResponse', { min: 0.5, max: 30, step: 0.5 });
-        cameraFolder.addBinding(this._params, 'orbitDistance', { min: 3, max: 40, step: 0.5 });
-        cameraFolder.addBinding(this._params, 'orbitHeight', { min: 0.5, max: 20, step: 0.1 });
-        cameraFolder.addBinding(this._params, 'orbitLookHeight', { min: 0, max: 5, step: 0.1 });
-        cameraFolder.addBinding(this._params, 'whirlpoolOrbitHeight', { min: 0.5, max: 20, step: 0.1 });
-        cameraFolder.addBinding(this._params, 'whirlpoolLookHeight', { min: -15, max: 5, step: 0.1 });
-        cameraFolder.addBinding(this._params, 'lighthouseFramingAngle', { min: -15, max: 15, step: 0.5 });
-        cameraFolder.addBinding(this._params, 'driftAngle', { min: -180, max: 180, step: 1 });
-        cameraFolder.addBinding(this._params, 'driftSwing', { min: 0, max: 180, step: 1 });
-        cameraFolder.addBinding(this._params, 'driftDistanceSwing', { min: 0, max: 5, step: 0.1 });
-        cameraFolder.addBinding(this._params, 'driftBob', { min: 0, max: 1, step: 0.01 });
-        cameraFolder.addBinding(this._params, 'driftRoll', { min: 0, max: 10, step: 0.1 });
-        cameraFolder.addBinding(this._params, 'lookDelay', { min: 0, max: 0.95, step: 0.05 });
-        cameraFolder.addBinding(this._params, 'departureDuration', { min: 0, max: 10, step: 0.1 });
-        cameraFolder.addBinding(this._params, 'departureShakeDuration', { min: 0, max: 2, step: 0.05 });
-        cameraFolder.addBinding(this._params, 'departureShakeAmplitude', { min: 0, max: 1, step: 0.01 });
-        cameraFolder.addBinding(this._params, 'wreckAngle', { min: -180, max: 180, step: 1 });
-        cameraFolder.addBinding(this._params, 'wreckFocusDuration', { min: 0, max: 5, step: 0.1 });
-        cameraFolder.addBinding(this._params, 'snapShakeDuration', { min: 0, max: 2, step: 0.05 });
-        cameraFolder.addBinding(this._params, 'snapShakeAmplitude', { min: 0, max: 2, step: 0.01 });
-        cameraFolder.addBinding(this._params, 'shakeFrequency', { min: 1, max: 60, step: 1 });
-        cameraFolder.addBinding(this._params, 'hitShakeDuration', { min: 0, max: 2, step: 0.05 });
-        cameraFolder.addBinding(this._params, 'hitShakeAmplitude', { min: 0, max: 2, step: 0.01 });
-        cameraFolder.addBinding(this._params, 'gameOverShakeDuration', { min: 0, max: 2, step: 0.05 });
-        cameraFolder.addBinding(this._params, 'gameOverShakeAmplitude', { min: 0, max: 2, step: 0.01 });
+    private _setupLensDebug(): void {
+        const camera = this._camera;
+        if (!(camera instanceof PerspectiveCamera)) return;
+        const folder = DebugManager.getSectionFolder(DebugSectionId.SEA, 'Camera');
+        folder
+            .addBinding(camera, 'fov', { label: 'fieldOfView', min: 10, max: 90, step: 0.5 })
+            .on('change', () => camera.updateProjectionMatrix());
+    }
+
+    private _setupSailingDebug(): void {
+        const folder = DebugManager.getSectionFolder(DebugSectionId.SEA, 'Camera');
+        folder.addBinding(this._params, 'distance', { min: 3, max: 40, step: 0.5 });
+        folder.addBinding(this._params, 'height', { min: 1, max: 30, step: 0.5 });
+        folder.addBinding(this._params, 'lookAhead', { min: 0, max: 60, step: 0.5 });
+        const detailsFolder = folder.addFolder({ title: 'Follow response', expanded: false });
+        detailsFolder.addBinding(this._params, 'positionResponse', { min: 0.5, max: 30, step: 0.5 });
+        detailsFolder.addBinding(this._params, 'headingResponse', { min: 0.5, max: 30, step: 0.5 });
+    }
+
+    private _setupMenuDebug(): void {
+        const folder = DebugManager.getSectionFolder(DebugSectionId.MENU, 'Camera');
+        folder.addBinding(this._params, 'orbitDistance', { min: 3, max: 40, step: 0.5 });
+        folder.addBinding(this._params, 'orbitHeight', { min: 0.5, max: 20, step: 0.1 });
+        folder.addBinding(this._params, 'orbitLookHeight', { min: 0, max: 5, step: 0.1 });
+        folder.addBinding(this._params, 'lighthouseFramingAngle', { min: -15, max: 15, step: 0.5 });
+        const driftFolder = folder.addFolder({ title: 'Orbit drift', expanded: false });
+        driftFolder.addBinding(this._params, 'driftAngle', { min: -180, max: 180, step: 1 });
+        driftFolder.addBinding(this._params, 'driftSwing', { min: 0, max: 180, step: 1 });
+        driftFolder.addBinding(this._params, 'driftDistanceSwing', { min: 0, max: 5, step: 0.1 });
+        driftFolder.addBinding(this._params, 'driftBob', { min: 0, max: 1, step: 0.01 });
+        driftFolder.addBinding(this._params, 'driftRoll', { min: 0, max: 10, step: 0.1 });
+    }
+
+    private _setupDepartureDebug(): void {
+        const folder = DebugManager.getSectionFolder(DebugSectionId.CALIBRATION, 'Camera');
+        folder.addBinding(this._params, 'departureDuration', { min: 0, max: 10, step: 0.1 });
+        folder.addBinding(this._params, 'departureShakeDuration', { min: 0, max: 2, step: 0.05 });
+        folder.addBinding(this._params, 'departureShakeAmplitude', { min: 0, max: 1, step: 0.01 });
+        const detailsFolder = folder.addFolder({ title: 'Details', expanded: false });
+        detailsFolder.addBinding(this._params, 'lookDelay', { min: 0, max: 0.95, step: 0.05 });
+    }
+
+    private _setupHitDebug(): void {
+        const hitFolder = DebugManager.getSectionFolder(DebugSectionId.ROCKS, 'Hit on a rock');
+        const folder = hitFolder.addFolder({ title: 'Camera shake', expanded: false });
+        folder.addBinding(this._params, 'hitShakeAmplitude', { min: 0, max: 2, step: 0.01 });
+        folder.addBinding(this._params, 'hitShakeDuration', { min: 0, max: 2, step: 0.05 });
+        folder.addBinding(this._params, 'snapShakeAmplitude', { min: 0, max: 2, step: 0.01 });
+        folder.addBinding(this._params, 'snapShakeDuration', { min: 0, max: 2, step: 0.05 });
+        const detailsFolder = folder.addFolder({ title: 'Details', expanded: false });
+        detailsFolder.addBinding(this._params, 'shakeFrequency', { min: 1, max: 60, step: 1 });
+    }
+
+    private _setupWreckDebug(): void {
+        const folder = DebugManager.getSectionFolder(DebugSectionId.SHIPWRECK, 'Camera');
+        folder.addBinding(this._params, 'wreckAngle', { min: -180, max: 180, step: 1 });
+        folder.addBinding(this._params, 'wreckFocusDuration', { min: 0, max: 5, step: 0.1 });
+        folder.addBinding(this._params, 'gameOverShakeAmplitude', { min: 0, max: 2, step: 0.01 });
+        folder.addBinding(this._params, 'gameOverShakeDuration', { min: 0, max: 2, step: 0.05 });
+        const detailsFolder = folder.addFolder({ title: 'Details', expanded: false });
+        detailsFolder.addBinding(this._params, 'whirlpoolOrbitHeight', { min: 0.5, max: 20, step: 0.1 });
+        detailsFolder.addBinding(this._params, 'whirlpoolLookHeight', { min: -15, max: 5, step: 0.1 });
+    }
+
+    public setupDebug(_folder: FolderApi): void {
+        this._setupMenuDebug();
+        this._setupDepartureDebug();
+        this._setupLensDebug();
+        this._setupSailingDebug();
+        this._setupHitDebug();
+        this._setupWreckDebug();
     }
 }
