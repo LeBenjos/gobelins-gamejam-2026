@@ -2,7 +2,6 @@ import BoatBreakThreeBehavior from '@/behaviors/threes/BoatBreakThreeBehavior';
 import BoatFloatThreeBehavior from '@/behaviors/threes/BoatFloatThreeBehavior';
 import BoatMotionThreeBehavior from '@/behaviors/threes/BoatMotionThreeBehavior';
 import BoatSinkThreeBehavior from '@/behaviors/threes/BoatSinkThreeBehavior';
-import HullBlinkThreeBehavior from '@/behaviors/threes/HullBlinkThreeBehavior';
 import HullDamageThreeBehavior from '@/behaviors/threes/HullDamageThreeBehavior';
 import HullDebrisThreeBehavior from '@/behaviors/threes/HullDebrisThreeBehavior';
 import LampAimThreeBehavior from '@/behaviors/threes/LampAimThreeBehavior';
@@ -141,7 +140,6 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
     private readonly _breakBehavior: BoatBreakThreeBehavior;
     private readonly _hullDamageBehavior: HullDamageThreeBehavior;
     private readonly _hullDebrisBehavior: HullDebrisThreeBehavior;
-    private readonly _hullBlinkBehavior: HullBlinkThreeBehavior;
     private readonly _lampAimBehavior: LampAimThreeBehavior;
     private readonly _lampPowerBehavior: LampPowerThreeBehavior;
 
@@ -180,7 +178,6 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
         this._breakBehavior = this._generateBreakBehavior();
         this._hullDamageBehavior = this._generateHullDamageBehavior();
         this._hullDebrisBehavior = this._generateHullDebrisBehavior();
-        this._hullBlinkBehavior = this._generateHullBlinkBehavior();
         this._lampAimBehavior = this._generateLampAimBehavior();
         this._lampPowerBehavior = this._generateLampPowerBehavior();
     }
@@ -392,10 +389,6 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
         }
         group.removeFromParent();
         return pieces;
-    }
-
-    private _generateHullBlinkBehavior(): HullBlinkThreeBehavior {
-        return this._addBehavior(new HullBlinkThreeBehavior(this._hull, this._hullDamageBehavior.levelCount));
     }
 
     private _generateLampAimBehavior(): LampAimThreeBehavior {
