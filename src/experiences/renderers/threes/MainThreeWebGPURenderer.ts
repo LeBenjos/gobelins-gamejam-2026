@@ -31,7 +31,7 @@ export default class MainThreeWebGPURenderer extends ThreeWebGPURendererBase {
     private static readonly _DEFAULT_TONE_MAPPING_EXPOSURE: number = 5;
     private static readonly _DEFAULT_CLEAR_ALPHA: number = 0;
     private static readonly _DEFAULT_PARAMS: MainRendererParams = {
-        renderScale: 0.5,
+        renderScale: 0.75,
     };
 
     private readonly _params: MainRendererParams = { ...MainThreeWebGPURenderer._DEFAULT_PARAMS };
