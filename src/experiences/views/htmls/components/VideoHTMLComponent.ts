@@ -60,6 +60,7 @@ export default class VideoHTMLComponent {
     }
 
     public play(): void {
+        if (this._htmlElement.networkState === HTMLMediaElement.NETWORK_NO_SOURCE) this._htmlElement.load();
         this._htmlElement.currentTime = 0;
         this._htmlElement.play().catch(this._onPlayError);
     }
