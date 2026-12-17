@@ -21,7 +21,7 @@ class GameModel {
         GameState.SAILING,
         GameState.REPAIR,
     ];
-    private static readonly _LIGHTHOUSE_LIT_STATES: readonly GameState[] = [GameState.MENU];
+    private static readonly _LIGHTHOUSE_LIT_STATES: readonly GameState[] = [GameState.MENU, GameState.TUTORIAL];
     private static readonly _DEFAULT_PARAMS: GameModelParams = {
         maxCalibrationMovement: 10,
     };

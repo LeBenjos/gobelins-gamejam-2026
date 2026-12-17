@@ -147,11 +147,10 @@ class GameManager {
         LighthouseModel.updateLight(dt);
         switch (GameModel.state) {
             case GameState.MENU:
-                ViewpointModel.update(dt);
-                StormModel.updateWeather(dt);
-                LighthouseModel.updateGlitch(dt);
+                this._updateTitle(dt);
                 break;
             case GameState.TUTORIAL:
+                this._updateTitle(dt);
                 TutorialModel.update(dt);
                 break;
             case GameState.READY:
@@ -167,6 +166,12 @@ class GameManager {
                 this._updateGameOver(dt);
                 break;
         }
+    }
+
+    private _updateTitle(dt: number): void {
+        ViewpointModel.update(dt);
+        StormModel.updateWeather(dt);
+        LighthouseModel.updateGlitch(dt);
     }
 
     private _updateReady(): void {
