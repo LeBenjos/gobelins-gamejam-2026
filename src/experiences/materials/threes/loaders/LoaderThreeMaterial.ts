@@ -4,7 +4,7 @@ import { positionGeometry, uniform, vec4 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type UniformNode } from 'three/webgpu';
 
 export default class LoaderThreeMaterial extends MeshBasicNodeMaterial {
-    private static readonly _DEFAULT_COLOR: number = 0x3f79f3;
+    private static readonly _DEFAULT_COLOR: number = 0x050505;
     private static readonly _FADE_IN_DURATION: number = 0.5;
     private static readonly _FADE_IN_EASE: string = 'power2.out';
     private static readonly _FADE_OUT_DURATION: number = 1.5;
