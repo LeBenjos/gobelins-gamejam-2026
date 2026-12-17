@@ -108,11 +108,7 @@ class StormModel {
     }
 
     private _updateLightning(dt: number): void {
-        if (this._flashTime >= 0) {
-            this._flashTime += dt;
-            if (this._flashTime > StormModel._FLASH_DURATION) this._flashTime = -1;
-            return;
-        }
+        if (this._flashTime >= 0) return;
         if (Math.random() < this._getLightningRate() * dt) this._flashTime = 0;
     }
 
@@ -132,6 +128,12 @@ class StormModel {
         this._updateIntensity();
         this._updateWind();
         this._updateLightning(dt);
+    }
+
+    public updateFlash(dt: number): void {
+        if (this._flashTime < 0) return;
+        this._flashTime += dt;
+        if (this._flashTime > StormModel._FLASH_DURATION) this._flashTime = -1;
     }
 
     public setupDebug(folder: FolderApi): void {
