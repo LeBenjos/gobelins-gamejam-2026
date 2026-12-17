@@ -400,7 +400,7 @@ export default class NoisyFogThreeShader {
     }
 
     public getGlowNode(direction: Node<'vec3'>): Node<'vec3'> {
-        return this._getSkyGlowNode(direction)
+        return this._getSkyGlowNode(direction, float(1))
             .mul(this._fogZoneWeight.oneMinus())
             .add(this._getFogZoneGlowNode(direction));
     }
@@ -411,7 +411,7 @@ export default class NoisyFogThreeShader {
         return this._glowColor.mul(halo.mul(this._fogZoneGlowStrength).mul(this._fogZoneWeight));
     }
 
-    private _getSkyGlowNode(direction: Node<'vec3'>): Node<'vec3'> {
+    private _getSkyGlowNode(direction: Node<'vec3'>, skyDetail: Node<'float'>): Node<'vec3'> {
         const lightDirection = this._glowCenter.sub(cameraPosition).normalize();
         const skyDirection = lightDirection.add(vec3(0, this._glowRise, 0)).normalize();
         const facing = dot(direction, skyDirection).max(0);
@@ -421,15 +421,16 @@ export default class NoisyFogThreeShader {
             .mul(this._glowCoreStrength)
             .mul(dot(direction, lightDirection).max(0).pow(this._glowCoreSharpness))
             .mul(this.getAboveHorizonNode(direction));
-        return this._getCloudsNode(direction, halo, ambientColor)
+        return this._getCloudsNode(direction, halo, ambientColor, skyDetail)
             .mul(smoothstep(this._horizonEdgeBelow, this._glowHorizonFade, direction.y))
-            .add(core);
+            .add(core.mul(skyDetail));
     }
 
     private _getCloudsNode(
         direction: Node<'vec3'>,
         backlight: Node<'float'>,
-        ambientColor: Node<'vec3'>
+        ambientColor: Node<'vec3'>,
+        skyDetail: Node<'float'>
     ): Node<'vec3'> {
         const bank = this._getRingNode(direction, backlight, ambientColor, {
             tiles: this._bankTiles,
@@ -444,11 +445,11 @@ export default class NoisyFogThreeShader {
             drift: this._puffDrift,
         });
         const gap = ambientColor.mul(this._glowSky.mul(this._cloudGapSky)).add(this._glowColor.mul(backlight));
-        const bankCover = bank.a.mul(this._cloudVisibility);
+        const cloudCover = this._cloudVisibility.mul(skyDetail);
         const overcastFlash = this._flashColor
             .mul(this._flash.mul(this._cloudFlash))
             .mul(float(1).sub(this._cloudVisibility));
-        return mix(mix(gap, bank.rgb, bankCover), puffs.rgb, puffs.a.mul(this._cloudVisibility)).add(overcastFlash);
+        return mix(mix(gap, bank.rgb, bank.a.mul(cloudCover)), puffs.rgb, puffs.a.mul(cloudCover)).add(overcastFlash);
     }
 
     private _getRingNode(
@@ -529,8 +530,16 @@ export default class NoisyFogThreeShader {
     }
 
     public getLostInFogNode(): Node<'float'> {
+        return smoothstep(this._getLostHalfwayNode(), this._glowFar, positionView.z.negate());
+    }
+
+    private _getSkyDetailNode(): Node<'float'> {
         const fadeStart = this._glowFar.mul(this._lostFadeStart);
-        return smoothstep(fadeStart, this._glowFar, positionView.z.negate());
+        return smoothstep(fadeStart, this._getLostHalfwayNode(), positionView.z.negate());
+    }
+
+    private _getLostHalfwayNode(): Node<'float'> {
+        return this._glowFar.mul(this._lostFadeStart.add(1).mul(0.5));
     }
 
     public getDriftingNoiseNode(position: Node<'vec3'>): Node<'float'> {
@@ -545,7 +554,7 @@ export default class NoisyFogThreeShader {
         const tint = float(1).add(this._colorVariation.mul(noise.sub(0.5)).mul(float(1).sub(factor)));
         const viewDirection = this.getViewDirectionNode();
         const glowBuildUp = smoothstep(this._glowNear, this._glowFar, positionView.z.negate());
-        const glow = this._getHorizonGlowNode(viewDirection, glowBuildUp);
+        const glow = this._getHorizonGlowNode(viewDirection, glowBuildUp, this._getSkyDetailNode());
         const lanternGlow = lantern
             .add(this._ghostLights.getFalloffNode(positionWorld))
             .mul(this._lanternGlow)
@@ -560,11 +569,15 @@ export default class NoisyFogThreeShader {
         return fog(this._color.mul(tint).add(glow).add(scatter).add(this.flashNode), factor);
     }
 
-    private _getHorizonGlowNode(direction: Node<'vec3'>, buildUp: Node<'float'>): Node<'vec3'> {
+    private _getHorizonGlowNode(
+        direction: Node<'vec3'>,
+        buildUp: Node<'float'>,
+        skyDetail: Node<'float'>
+    ): Node<'vec3'> {
         return Fn(() => {
             const glow = this._getFogZoneGlowNode(direction).toVar();
             If(direction.y.greaterThan(this._horizonEdgeBelow), () => {
-                glow.addAssign(this._getSkyGlowNode(direction).mul(this._fogZoneWeight.oneMinus()));
+                glow.addAssign(this._getSkyGlowNode(direction, skyDetail).mul(this._fogZoneWeight.oneMinus()));
             });
             return glow.mul(buildUp);
         })();
