@@ -1,5 +1,6 @@
 export const TutorialPageId = {
     PITCH: 'PITCH',
+    SETUP: 'SETUP',
     SCOUT: 'SCOUT',
     CAPTAIN: 'CAPTAIN',
     TOOLS: 'TOOLS',

@@ -54,6 +54,7 @@ export default class GameThreeView extends ThreeViewBase {
         readonly HTMLViewId[]
     >([
         [TutorialPageId.PITCH, [ViewId.HTML_PITCH]],
+        [TutorialPageId.SETUP, [ViewId.HTML_TUTORIAL_SETUP]],
         [TutorialPageId.SCOUT, [ViewId.HTML_TUTORIAL_SCOUT]],
         [TutorialPageId.CAPTAIN, [ViewId.HTML_TUTORIAL_CAPTAIN]],
         [TutorialPageId.TOOLS, [ViewId.HTML_TUTORIAL_TOOLS]],

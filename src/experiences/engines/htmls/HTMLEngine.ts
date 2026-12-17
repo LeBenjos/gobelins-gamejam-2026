@@ -13,6 +13,7 @@ import ReadyHTMLView from '@/views/htmls/games/ReadyHTMLView';
 import RepairHTMLView from '@/views/htmls/games/RepairHTMLView';
 import TutorialCaptainHTMLView from '@/views/htmls/games/TutorialCaptainHTMLView';
 import TutorialToolsHTMLView from '@/views/htmls/games/TutorialToolsHTMLView';
+import TutorialSetupHTMLView from '@/views/htmls/games/TutorialSetupHTMLView';
 import TutorialScoutHTMLView from '@/views/htmls/games/TutorialScoutHTMLView';
 import InputsHTMLView from '@/views/htmls/inputs/InputsHTMLView';
 import LoaderHTMLView from '@/views/htmls/loaders/LoaderHTMLView';
@@ -40,6 +41,7 @@ class HTMLEngine {
         this._viewBuilder.set(ViewId.HTML_MENU, MenuHTMLView);
         this._viewBuilder.set(ViewId.HTML_CALIBRATION, CalibrationHTMLView);
         this._viewBuilder.set(ViewId.HTML_PITCH, PitchHTMLView);
+        this._viewBuilder.set(ViewId.HTML_TUTORIAL_SETUP, TutorialSetupHTMLView);
         this._viewBuilder.set(ViewId.HTML_TUTORIAL_SCOUT, TutorialScoutHTMLView);
         this._viewBuilder.set(ViewId.HTML_TUTORIAL_CAPTAIN, TutorialCaptainHTMLView);
         this._viewBuilder.set(ViewId.HTML_TUTORIAL_TOOLS, TutorialToolsHTMLView);

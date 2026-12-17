@@ -5,6 +5,7 @@ import type { FolderApi } from 'tweakpane';
 class TutorialModel {
     private static readonly _SEQUENCE: readonly [TutorialPageId, ...TutorialPageId[]] = [
         TutorialPageId.PITCH,
+        TutorialPageId.SETUP,
         TutorialPageId.SCOUT,
         TutorialPageId.CAPTAIN,
         TutorialPageId.TOOLS,
