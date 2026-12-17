@@ -152,12 +152,11 @@ class GyroDynamoManager {
     };
 
     private readonly _onKeyDown = (e: KeyboardEvent): void => {
+        this._emulatedDevice = InputDevice.KEYBOARD;
         if (e.repeat) return;
         if (e.code === GyroDynamoManager._CRANK_COUNTER_CLOCKWISE_KEYBOARD_CODE) {
-            this._emulatedDevice = InputDevice.KEYBOARD;
             this._crank(GyroDynamoManager._COUNTER_CLOCKWISE);
         } else if (e.code === GyroDynamoManager._CALIBRATE_KEYBOARD_CODE) {
-            this._emulatedDevice = InputDevice.KEYBOARD;
             this._calibrateEmulated();
         }
     };
@@ -303,9 +302,17 @@ class GyroDynamoManager {
         if (isCrankingClockwise) this._crank(GyroDynamoManager._CLOCKWISE);
         if (isCrankingCounterClockwise) this._crank(GyroDynamoManager._COUNTER_CLOCKWISE);
         if (isCalibrating) this._calibrateEmulated();
-        const isUsingGamepad =
-            this._gamepadStick.lengthSq() > 0 || isCrankingClockwise || isCrankingCounterClockwise || isCalibrating;
-        if (isUsingGamepad) this._emulatedDevice = InputDevice.GAMEPAD;
+        if (gamepad && this._isGamepadActive(gamepad)) this._emulatedDevice = InputDevice.GAMEPAD;
+    }
+
+    private _isGamepadActive(gamepad: Gamepad): boolean {
+        for (const button of gamepad.buttons) {
+            if (button.pressed) return true;
+        }
+        for (const axis of gamepad.axes) {
+            if (Math.abs(axis) >= GyroDynamoManager._GAMEPAD_STICK_DEADZONE) return true;
+        }
+        return false;
     }
 
     private _isGamepadButtonPressed(gamepad: Gamepad | null, index: number): boolean {

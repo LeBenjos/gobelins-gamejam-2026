@@ -30,7 +30,7 @@ Four setups play the same game:
 - **Computer with keyboard and mouse:** the boat on Z Q S D (W A S D on QWERTY), W horn, X light cut; the lamp on the mouse (left click to crank, R the other way, T to recalibrate) or, as on the machine's group 2, on the arrows, J and K.
 - **Computer with one USB gamepad:** the boat on the left stick, A / Cross horn, B / Circle light cut; the lamp on the right stick, the triggers to crank, a right-stick click to recalibrate.
 
-So the game can also be exported to the web.
+The menu names the setup in use and lists its controls; on a computer it follows the last device touched (keyboard or mouse, or the gamepad). So the game can also be exported to the web.
 
 ## Core mechanics
 

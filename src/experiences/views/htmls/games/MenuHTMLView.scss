@@ -31,6 +31,24 @@ body {
                 height: auto;
             }
 
+            .menu-mode {
+                margin: 0;
+                color: $hudDim;
+                font-size: 0.75rem;
+                letter-spacing: 0.3em;
+                text-transform: uppercase;
+            }
+
+            .menu-device {
+                display: none;
+            }
+
+            @each $device in CONTROLLER, MACHINE, KEYBOARD, GAMEPAD {
+                &[data-device='#{$device}'] .menu-device[data-device~='#{$device}'] {
+                    display: inline;
+                }
+            }
+
             .menu-roles {
                 display: flex;
                 gap: 3rem;
