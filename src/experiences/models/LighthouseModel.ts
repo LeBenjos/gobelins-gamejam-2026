@@ -7,6 +7,10 @@ interface LighthouseParams {
     hitboxRadius: number;
     minGlitchDelay: number;
     maxGlitchDelay: number;
+    minLightDelay: number;
+    maxLightDelay: number;
+    lightDuration: number;
+    lightFade: number;
 }
 
 class LighthouseModel {
@@ -22,18 +26,30 @@ class LighthouseModel {
         hitboxRadius: 13.7,
         minGlitchDelay: 3,
         maxGlitchDelay: 8,
+        minLightDelay: 10,
+        maxLightDelay: 20,
+        lightDuration: 1,
+        lightFade: 0.15,
     };
 
     private readonly _params: LighthouseParams = { ...LighthouseModel._DEFAULT_PARAMS };
     private _isReached = false;
     private _glitchDelay = 0;
     private _glitchTime = -1;
+    private _lightDelay = 0;
+    private _lightTime = -1;
     public readonly onReach = new Action();
 
     public reset(): void {
         this._isReached = false;
         this._glitchTime = -1;
         this._glitchDelay = this._getGlitchDelay();
+        this._lightTime = -1;
+        this._lightDelay = this._getLightDelay();
+    }
+
+    private _getLightDelay(): number {
+        return MathUtils.randFloat(this._params.minLightDelay, this._params.maxLightDelay);
     }
 
     private _getGlitchDelay(): number {
@@ -68,6 +84,18 @@ class LighthouseModel {
         this._glitchDelay = this._getGlitchDelay();
     }
 
+    public updateLight(dt: number): void {
+        if (this._lightTime < 0) {
+            this._lightDelay -= dt;
+            if (this._lightDelay <= 0) this._lightTime = 0;
+            return;
+        }
+        this._lightTime += dt;
+        if (this._lightTime < this._params.lightDuration) return;
+        this._lightTime = -1;
+        this._lightDelay = this._getLightDelay();
+    }
+
     public setupDebug(folder: FolderApi): void {
         const lighthouseFolder = folder.addFolder({ title: 'Lighthouse Model', expanded: false });
         lighthouseFolder.addBinding(this._params, 'hitboxRadius', { min: 0.5, max: 20, step: 0.1 });
@@ -75,6 +103,13 @@ class LighthouseModel {
         lighthouseFolder.addBinding(this._params, 'maxGlitchDelay', { min: 0.2, max: 20, step: 0.1 });
         lighthouseFolder.addButton({ title: 'glitch' }).on('click', () => {
             this._glitchTime = 0;
+        });
+        lighthouseFolder.addBinding(this._params, 'minLightDelay', { min: 0.5, max: 60, step: 0.5 });
+        lighthouseFolder.addBinding(this._params, 'maxLightDelay', { min: 0.5, max: 60, step: 0.5 });
+        lighthouseFolder.addBinding(this._params, 'lightDuration', { min: 0.1, max: 10, step: 0.05 });
+        lighthouseFolder.addBinding(this._params, 'lightFade', { min: 0, max: 1, step: 0.01 });
+        lighthouseFolder.addButton({ title: 'light' }).on('click', () => {
+            this._lightTime = 0;
         });
     }
 
@@ -103,6 +138,15 @@ class LighthouseModel {
             if (this._glitchTime < end) return index % 2 === 0;
         }
         return false;
+    }
+
+    public get lightPower(): number {
+        if (this._lightTime < 0) return 0;
+        const { lightDuration, lightFade } = this._params;
+        if (lightFade <= 0) return 1;
+        const fadeIn = this._lightTime / lightFade;
+        const fadeOut = (lightDuration - this._lightTime) / lightFade;
+        return MathUtils.clamp(Math.min(fadeIn, fadeOut), 0, 1);
     }
 }
 

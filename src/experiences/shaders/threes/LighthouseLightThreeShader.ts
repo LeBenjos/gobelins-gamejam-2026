@@ -17,7 +17,7 @@ interface LighthouseLightParams {
 export default class LighthouseLightThreeShader {
     private static readonly _DEFAULT_PARAMS: LighthouseLightParams = {
         intensity: 40,
-        radius: 6,
+        radius: 8,
         rimIntensity: 0.15,
         rimThreshold: 0.55,
         rimHeight: 12,

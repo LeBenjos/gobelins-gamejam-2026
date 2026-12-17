@@ -58,7 +58,7 @@ class ZoneModel {
             [ZoneId.FOG]: 1,
             [ZoneId.TYPHOON]: 0.5,
             [ZoneId.GHOSTS]: 0.5,
-            [ZoneId.ROCKS]: 2,
+            [ZoneId.ROCKS]: 3.5,
             [ZoneId.KRAKEN]: 0.5,
         },
     };
@@ -294,7 +294,7 @@ class ZoneModel {
         patchesFolder.addBinding(patches, 'startClearRadius', { min: 0, max: 300, step: 5 });
         const rocksFolder = generationFolder.addFolder({ title: 'Rock density', expanded: false });
         for (const zone of Object.values(ZoneId)) {
-            rocksFolder.addBinding(this._params.rockDensities, zone, { min: 0, max: 3, step: 0.05 });
+            rocksFolder.addBinding(this._params.rockDensities, zone, { min: 0, max: 5, step: 0.05 });
         }
     }
 
