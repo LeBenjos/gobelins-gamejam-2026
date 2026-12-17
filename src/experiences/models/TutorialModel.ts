@@ -7,6 +7,7 @@ class TutorialModel {
         TutorialPageId.PITCH,
         TutorialPageId.SCOUT,
         TutorialPageId.CAPTAIN,
+        TutorialPageId.TOOLS,
     ];
 
     private _page: TutorialPageId = TutorialModel._SEQUENCE[0];

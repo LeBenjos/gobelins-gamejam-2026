@@ -56,6 +56,7 @@ export default class GameThreeView extends ThreeViewBase {
         [TutorialPageId.PITCH, [ViewId.HTML_PITCH]],
         [TutorialPageId.SCOUT, [ViewId.HTML_TUTORIAL_SCOUT]],
         [TutorialPageId.CAPTAIN, [ViewId.HTML_TUTORIAL_CAPTAIN]],
+        [TutorialPageId.TOOLS, [ViewId.HTML_TUTORIAL_TOOLS]],
     ]);
     private static readonly _TOGGLE_ZONE_MAP_KEYS: string[] = [KeyboardCode.SHIFT_LEFT, KeyboardCode.KEY_M];
     private static readonly _DEFAULT_IS_ZONE_MAP_ACTIVE: boolean = true;
