@@ -62,7 +62,6 @@ class GyroDynamoManager {
 
     private readonly _rawOrientation = new Quaternion();
     private readonly _stabilityAnchor = new Quaternion();
-    private readonly _calibrationAnchor = new Quaternion();
     private readonly _referenceInverse = new Quaternion();
     private readonly _orientation = new Quaternion();
     private readonly _euler = new Euler(0, 0, 0, GyroDynamoManager._EULER_ORDER);
@@ -80,7 +79,6 @@ class GyroDynamoManager {
     private _emulatedCalibrationEvent: string | undefined;
     private _emulatedDevice: InputDevice = InputDevice.KEYBOARD;
     private _isCalibrating = false;
-    private _calibrationMovement = 0;
     private _isWaitingForReference = false;
     private _stableDuration = 0;
     private _referenceWait = 0;
@@ -184,7 +182,6 @@ class GyroDynamoManager {
         const w = this._parseField(data.w);
         if ([x, y, z, w].some((value) => Number.isNaN(value))) return;
         this._setFromSensorFrame(this._rawOrientation, x, y, z, w);
-        if (this._isCalibrating && !this.isEmulated) this._measureCalibrationMovement();
         if (this._isWaitingForReference) this._referenceInverse.copy(this._rawOrientation).invert();
         this._updateOrientation();
     }
@@ -200,19 +197,12 @@ class GyroDynamoManager {
         if (event === GyroDynamoManager._CALIBRATING_EVENT) {
             this._debugCounts.calibrations++;
             this._isCalibrating = true;
-            this._calibrationAnchor.copy(this._rawOrientation);
-            this._calibrationMovement = 0;
             this.onCalibrating.execute();
         } else if (event === GyroDynamoManager._CALIBRATED_EVENT) {
             this._isCalibrating = false;
             if (!this.isEmulated) this._waitForReference();
             this.onCalibrated.execute();
         }
-    }
-
-    private _measureCalibrationMovement(): void {
-        const angle = this._calibrationAnchor.angleTo(this._rawOrientation);
-        this._calibrationMovement = Math.max(this._calibrationMovement, angle);
     }
 
     private _setFromSensorFrame(target: Quaternion, x: number, y: number, z: number, w: number): void {
@@ -392,10 +382,6 @@ class GyroDynamoManager {
 
     public get dynamoSpeed(): number {
         return this._dynamoSpeed;
-    }
-
-    public get calibrationMovement(): number {
-        return this._calibrationMovement;
     }
 
     public get isEmulated(): boolean {

@@ -285,7 +285,7 @@ class GameManager {
     };
 
     private readonly _onCalibrated = (): void => {
-        if (this._isRunning) GameModel.endCalibration(GyroDynamoManager.calibrationMovement);
+        if (this._isRunning) GameModel.endCalibration();
     };
 
     private _usePilotButton(buttonKey: AxisButtonKey): void {
