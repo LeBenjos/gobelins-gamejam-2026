@@ -3,9 +3,13 @@ import type { AmbienceScatterId } from '@/constants/AmbienceScatterId';
 import type { SoundId } from '@/constants/SoundId';
 import AmbienceRegistry, { type AmbienceBedData, type AmbienceScatterData } from '@/registries/AmbienceRegistry';
 import SoundRegistry from '@/registries/SoundRegistry';
+import { MathUtils } from 'three';
 import type { FolderApi } from 'tweakpane';
+import type { AudioGetBuffer } from './AudioLoop';
+import AudioVariants from './AudioVariants';
+import type { VoiceOptions } from './AudioVoices';
 
-export type AmbiencePlaySound = (id: SoundId, volumeScale: number, pan: number) => void;
+export type AmbiencePlaySound = (id: SoundId, options: Readonly<VoiceOptions>) => void;
 
 interface AmbienceBed {
     readonly data: Readonly<AmbienceBedData>;
@@ -20,8 +24,8 @@ interface AmbienceBed {
 
 interface AmbienceScatter {
     readonly data: Readonly<AmbienceScatterData>;
+    readonly variants: AudioVariants;
     timer: number;
-    lastIndex: number;
 }
 
 export default class AudioAmbience {
@@ -29,20 +33,16 @@ export default class AudioAmbience {
     private static readonly _TARGET_EPSILON: number = 0.005;
 
     private readonly _context: AudioContext;
-    private readonly _getBuffer: (id: SoundId) => AudioBuffer;
+    private readonly _getBuffer: AudioGetBuffer;
     private readonly _playSound: AmbiencePlaySound;
     private readonly _beds: ReadonlyMap<AmbienceBedId, AmbienceBed>;
     private readonly _scatters: ReadonlyMap<AmbienceScatterId, AmbienceScatter>;
+    private readonly _voiceOptions: VoiceOptions = { volume: 1, pan: 0, rate: 1, cutoff: 0, delay: 0 };
     private _areBedsStarted = false;
-    private _isActive = false;
+    private _areScattersActive = false;
     private _time = 0;
 
-    constructor(
-        context: AudioContext,
-        output: AudioNode,
-        getBuffer: (id: SoundId) => AudioBuffer,
-        playSound: AmbiencePlaySound
-    ) {
+    constructor(context: AudioContext, output: AudioNode, getBuffer: AudioGetBuffer, playSound: AmbiencePlaySound) {
         this._context = context;
         this._getBuffer = getBuffer;
         this._playSound = playSound;
@@ -77,28 +77,29 @@ export default class AudioAmbience {
     private _generateScatters(): ReadonlyMap<AmbienceScatterId, AmbienceScatter> {
         const scatters = new Map<AmbienceScatterId, AmbienceScatter>();
         for (const [id, data] of AmbienceRegistry.scatters) {
-            scatters.set(id, { data, timer: AudioAmbience._GetRandomInterval(data), lastIndex: -1 });
+            scatters.set(id, { data, variants: new AudioVariants(data.soundIds), timer: data.firstDelay });
         }
         return scatters;
     }
 
     private static _GetRandomInterval(data: Readonly<AmbienceScatterData>): number {
-        return data.minInterval + Math.random() * (data.maxInterval - data.minInterval);
+        return MathUtils.lerp(data.minInterval, data.maxInterval, Math.random());
     }
 
     public setBedLevel(id: AmbienceBedId, level: number): void {
         const bed = this._beds.get(id);
         if (!bed) throw new Error(`[AudioAmbience]: Bed '${id}' not found`);
-        bed.level = Math.min(Math.max(level, 0), 1);
+        bed.level = Math.max(level, 0);
     }
 
-    public update(dt: number, isActive: boolean): void {
-        this._isActive = isActive;
+    public update(dt: number, areScattersActive: boolean): void {
         if (this._context.state !== 'running') return;
         if (!this._areBedsStarted) this._startBeds();
+        if (areScattersActive && !this._areScattersActive) this._resetScatters();
+        this._areScattersActive = areScattersActive;
         this._time += dt;
         this._updateBeds();
-        if (isActive) this._updateScatters(dt);
+        if (areScattersActive) this._updateScatters(dt);
     }
 
     private _startBeds(): void {
@@ -113,9 +114,13 @@ export default class AudioAmbience {
         this._areBedsStarted = true;
     }
 
+    private _resetScatters(): void {
+        for (const scatter of this._scatters.values()) scatter.timer = scatter.data.firstDelay;
+    }
+
     private _updateBeds(): void {
         for (const bed of this._beds.values()) {
-            const target = this._isActive ? bed.level * bed.volume : 0;
+            const target = bed.level * bed.volume;
             if (Math.abs(target - bed.appliedTarget) > AudioAmbience._TARGET_EPSILON) {
                 const now = this._context.currentTime;
                 bed.gain.gain.cancelScheduledValues(now);
@@ -137,36 +142,29 @@ export default class AudioAmbience {
     }
 
     private _playScatter(scatter: AmbienceScatter): void {
-        const { soundIds, minVolume, maxVolume, panRange } = scatter.data;
-        const index = this._pickIndex(soundIds.length, scatter.lastIndex);
-        const soundId = soundIds[index];
-        if (!soundId) return;
-        scatter.lastIndex = index;
-        const volumeScale = minVolume + Math.random() * (maxVolume - minVolume);
-        const pan = (Math.random() * 2 - 1) * panRange;
-        this._playSound(soundId, volumeScale, pan);
-    }
-
-    private _pickIndex(count: number, lastIndex: number): number {
-        if (count <= 1) return 0;
-        const index = Math.floor(Math.random() * (count - 1));
-        return index >= lastIndex && lastIndex >= 0 ? index + 1 : index;
+        const { minVolume, maxVolume, panRange, minRate, maxRate, cutoff } = scatter.data;
+        const options = this._voiceOptions;
+        options.volume = MathUtils.lerp(minVolume, maxVolume, Math.random());
+        options.pan = (Math.random() * 2 - 1) * panRange;
+        options.rate = MathUtils.lerp(minRate, maxRate, Math.random());
+        options.cutoff = cutoff;
+        this._playSound(scatter.variants.next(), options);
     }
 
     private _triggerScatter(id: AmbienceScatterId): void {
         const scatter = this._scatters.get(id);
-        if (scatter) scatter.timer = 0;
+        if (scatter) this._playScatter(scatter);
     }
 
     public setupDebug(folder: FolderApi): void {
-        const ambienceFolder = folder.addFolder({ title: 'Ambience', expanded: true });
-        ambienceFolder.addBinding(this, 'isActive', { readonly: true });
+        const ambienceFolder = folder.addFolder({ title: 'Ambience', expanded: false });
+        ambienceFolder.addBinding(this, 'areScattersActive', { readonly: true });
         for (const id of this._scatters.keys()) {
             ambienceFolder.addButton({ title: `trigger ${id}` }).on('click', () => this._triggerScatter(id));
         }
     }
 
-    public get isActive(): boolean {
-        return this._isActive;
+    public get areScattersActive(): boolean {
+        return this._areScattersActive;
     }
 }

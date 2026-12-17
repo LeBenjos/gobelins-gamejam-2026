@@ -13,43 +13,68 @@ export interface SoundData {
 }
 
 class SoundRegistry {
+    private static readonly _DEFAULT_REF_DISTANCE: number = 5;
+
     private readonly _sounds = new Map<SoundId, Readonly<SoundData>>();
 
     public init(): void {
-        this._add(SoundId.TEMPLATE, {
-            path: AssetUtils.GetPath('sounds/template.wav'),
-            busId: AudioBusId.SFX,
-            volume: 1,
-            pitchVariation: 0.1,
-            priority: 0,
-            refDistance: 5,
-            duckAmount: 0.6,
-        });
-        this._addAmbience(SoundId.AMBIENCE_SEA, 'sounds/ambience-sea.wav', 0.8);
-        this._addAmbience(SoundId.AMBIENCE_WIND, 'sounds/ambience-wind.wav', 0.4);
-        this._addAmbience(SoundId.AMBIENCE_WATER_RUSH, 'sounds/ambience-water-rush.wav', 0.3);
-        this._addAmbience(SoundId.CREAK_1, 'sounds/creak-1.wav', 0.5);
-        this._addAmbience(SoundId.CREAK_2, 'sounds/creak-2.wav', 0.5);
-        this._addAmbience(SoundId.BUOY_BELL, 'sounds/buoy-bell.wav', 0.6);
-        this._add(SoundId.LIGHTHOUSE_BEACON, {
-            path: AssetUtils.GetPath('sounds/lighthouse-beacon.wav'),
-            busId: AudioBusId.SFX,
-            volume: 1,
-            pitchVariation: 0,
-            priority: 1,
-            refDistance: 80,
-            duckAmount: 0,
-        });
+        this._addAmbience(SoundId.AMBIENCE_WAVES, 'amb_vagues_boucle.mp3', 1, 0, 0);
+        this._addAmbience(SoundId.AMBIENCE_RAIN, 'amb_pluie_boucle.mp3', 1, 0, 0);
+        this._addAmbience(SoundId.THUNDER_1, 'amb_tonnerre_01.mp3', 1, 0.06, 1);
+        this._addAmbience(SoundId.THUNDER_2, 'amb_tonnerre_02.mp3', 1, 0.06, 1);
+        this._addAmbience(SoundId.THUNDER_3, 'amb_tonnerre_03.mp3', 1, 0.06, 1);
+        this._addAmbience(SoundId.THUNDER_4, 'amb_tonnerre_04.mp3', 1, 0.06, 1);
+        this._addAmbience(SoundId.THUNDER_5, 'amb_tonnerre_05.mp3', 1, 0.06, 1);
+        this._addAmbience(SoundId.THUNDER_6, 'amb_tonnerre_06.mp3', 1, 0.06, 1);
+        this._addAmbience(SoundId.THUNDER_7, 'amb_tonnerre_07.mp3', 1, 0.06, 1);
+        this._addAmbience(SoundId.WHALE_1, 'amb_baleine_01.mp3', 0.32, 0, 0);
+        this._addAmbience(SoundId.WHALE_2, 'amb_baleine_02.mp3', 0.32, 0, 0);
+        this._addAmbience(SoundId.WHALE_3, 'amb_baleine_03.mp3', 0.32, 0, 0);
+        this._addAmbience(SoundId.WHALE_4, 'amb_baleine_04.mp3', 0.32, 0, 0);
+        this._addSfx(SoundId.ENGINE_IDLE, 'bat_moteur_arret_boucle.wav', 1, 0, 0);
+        this._addSfx(SoundId.ENGINE_SLOW, 'bat_moteur_lent_boucle.wav', 1, 0, 0);
+        this._addSfx(SoundId.ENGINE_FAST, 'bat_moteur_rapide_boucle.wav', 1, 0, 0);
+        this._addSfx(SoundId.ENGINE_DECELERATION, 'bat_moteur_deceleration_boucle.wav', 1, 0, 0);
+        this._addSfx(SoundId.HULL_CREAK_1, 'bat_coque_craquement_01.mp3', 1, 0.05, 0);
+        this._addSfx(SoundId.HULL_CREAK_2, 'bat_coque_craquement_02.mp3', 1, 0.05, 0);
+        this._addSfx(SoundId.HULL_CREAK_3, 'bat_coque_craquement_03.mp3', 1, 0.05, 0);
+        this._addSfx(SoundId.HULL_CREAK_4, 'bat_coque_craquement_04.mp3', 1, 0.05, 0);
+        this._addSfx(SoundId.HULL_CREAK_5, 'bat_coque_craquement_05.mp3', 1, 0.05, 0);
+        this._addSfx(SoundId.HULL_CREAK_6, 'bat_coque_craquement_06.mp3', 1, 0.05, 0);
+        this._addSfx(SoundId.HULL_CREAK_7, 'bat_coque_craquement_07.mp3', 1, 0.05, 0);
+        this._addSfx(SoundId.HULL_CREAK_8, 'bat_coque_craquement_08.mp3', 1, 0.05, 0);
+        this._addSfx(SoundId.HORN, 'bat_corne_sonar.mp3', 0.8, 0, 2);
+        this._addSfx(SoundId.ROCK_IMPACT, 'bat_impact_rocher.mp3', 1.4, 0.04, 2);
+        this._addSfx(SoundId.SINK, 'bat_naufrage_explosion.mp3', 2.6, 0, 3);
+        this._addSfx(SoundId.LAMP_CRANK, 'proj_manivelle_recharge_boucle.mp3', 1, 0, 0);
+        this._addSfx(SoundId.LAMP_COAST, 'proj_decharge_roue_libre_boucle.mp3', 1, 0, 0);
+        this._addSfx(SoundId.LAMP_LOW_CHARGE, 'proj_surchauffe_alerte.mp3', 2.2, 0, 1);
+        this._addSfx(SoundId.LAMP_SQUEAK, 'proj_rotation_grincement_boucle.wav', 1, 0, 0);
     }
 
-    private _addAmbience(id: SoundId, path: string, volume: number): void {
+    private _addAmbience(id: SoundId, file: string, volume: number, pitchVariation: number, priority: number): void {
+        this._addOnBus(id, AudioBusId.AMBIENCE, file, volume, pitchVariation, priority);
+    }
+
+    private _addSfx(id: SoundId, file: string, volume: number, pitchVariation: number, priority: number): void {
+        this._addOnBus(id, AudioBusId.SFX, file, volume, pitchVariation, priority);
+    }
+
+    private _addOnBus(
+        id: SoundId,
+        busId: AudioBusId,
+        file: string,
+        volume: number,
+        pitchVariation: number,
+        priority: number
+    ): void {
         this._add(id, {
-            path: AssetUtils.GetPath(path),
-            busId: AudioBusId.AMBIENCE,
+            path: AssetUtils.GetPath(`sounds/${file}`),
+            busId,
             volume,
-            pitchVariation: 0.08,
-            priority: 0,
-            refDistance: 1,
+            pitchVariation,
+            priority,
+            refDistance: SoundRegistry._DEFAULT_REF_DISTANCE,
             duckAmount: 0,
         });
     }

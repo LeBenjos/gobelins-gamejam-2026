@@ -10,11 +10,15 @@ export interface AmbienceBedData {
 
 export interface AmbienceScatterData {
     soundIds: readonly SoundId[];
+    firstDelay: number;
     minInterval: number;
     maxInterval: number;
     minVolume: number;
     maxVolume: number;
     panRange: number;
+    minRate: number;
+    maxRate: number;
+    cutoff: number;
 }
 
 class AmbienceRegistry {
@@ -22,28 +26,19 @@ class AmbienceRegistry {
     private readonly _scatters = new Map<AmbienceScatterId, Readonly<AmbienceScatterData>>();
 
     public init(): void {
-        this._addBed(AmbienceBedId.SEA, { soundId: SoundId.AMBIENCE_SEA, panDrift: 0.3, panDriftSpeed: 0.07 });
-        this._addBed(AmbienceBedId.WIND, { soundId: SoundId.AMBIENCE_WIND, panDrift: 0.6, panDriftSpeed: 0.11 });
-        this._addBed(AmbienceBedId.WATER_RUSH, {
-            soundId: SoundId.AMBIENCE_WATER_RUSH,
-            panDrift: 0.1,
-            panDriftSpeed: 0.2,
-        });
-        this._addScatter(AmbienceScatterId.HULL_CREAKS, {
-            soundIds: [SoundId.CREAK_1, SoundId.CREAK_2],
-            minInterval: 4,
-            maxInterval: 10,
-            minVolume: 0.4,
+        this._addBed(AmbienceBedId.WAVES, { soundId: SoundId.AMBIENCE_WAVES, panDrift: 0.15, panDriftSpeed: 0.05 });
+        this._addBed(AmbienceBedId.RAIN, { soundId: SoundId.AMBIENCE_RAIN, panDrift: 0.25, panDriftSpeed: 0.08 });
+        this._addScatter(AmbienceScatterId.WHALES, {
+            soundIds: [SoundId.WHALE_1, SoundId.WHALE_2, SoundId.WHALE_3, SoundId.WHALE_4],
+            firstDelay: 12,
+            minInterval: 18,
+            maxInterval: 35,
+            minVolume: 1,
             maxVolume: 1,
-            panRange: 0.7,
-        });
-        this._addScatter(AmbienceScatterId.BUOY_BELL, {
-            soundIds: [SoundId.BUOY_BELL],
-            minInterval: 12,
-            maxInterval: 25,
-            minVolume: 0.2,
-            maxVolume: 0.6,
-            panRange: 1,
+            panRange: 0.6,
+            minRate: 0.82,
+            maxRate: 0.98,
+            cutoff: 1600,
         });
     }
 
