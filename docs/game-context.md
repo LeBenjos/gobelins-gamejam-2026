@@ -74,6 +74,6 @@ The map is a set of rings around the lighthouse. From the edge inward: the open 
 ## Where things stand
 
 - The jam prototype (separate repo, `gamejam-prototype`) validated the duo; this repo is the real game, rebuilt in the boilerplate's architecture.
-- Built: sailing, rocks as reefs, the hull and its damaged boat models, the lamp (charge, overload and recalibration, flashlight look), the storm, the zone layout with the neutral, rocks and fog zones, the horn and the light cut, the HUD, the menu, the look (fog, mist, lighthouse, post-processing). In `#debug`, `forcedZone` (Zone Model) turns the whole sea into one zone for testing.
+- Built: sailing, rocks as reefs, the hull and its damaged boat models, the lamp (charge, overload and recalibration, flashlight look), the storm, the zone layout with the neutral, rocks and fog zones, the horn and the light cut, the HUD, the menu, the look (fog, mist, lighthouse, post-processing). In `#debug`, `forcedZone` (Zone Model), or Left Shift + 1 to 6 (Left Shift + 0 for the map), turns the whole sea into one zone for testing; `?zone=fog` in the URL keeps it across reloads.
 - To do: the typhoon, ghost and kraken monsters, the storm timer, the final repair, lightning, bonuses, tutorial, intro and outro, sound and music.
 - Roadmap: GitHub project [specs-gamejam-gobelins-2026](https://github.com/users/ZeToMane/projects/3). Epics are issues labelled `epic` (E0 foundations → E7 climax); open team questions are issues labelled `decision`.

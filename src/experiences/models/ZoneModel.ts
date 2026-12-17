@@ -83,6 +83,8 @@ class ZoneModel {
     private _sampledZone: ZoneId = ZoneId.NEUTRAL;
     private _sampledWeight = 0;
     private _currentZone: ZoneId = ZoneId.NEUTRAL;
+    private readonly _debugForcedZone = { zone: ZoneModel._DEBUG_MAP_OPTION };
+    private _forcedZoneBinding: ReturnType<FolderApi['addBinding']> | null = null;
     public readonly onGenerate = new Action();
     public readonly onZoneChange = new Action<[ZoneId]>();
     public readonly onForcedZoneChange = new Action();
@@ -245,6 +247,14 @@ class ZoneModel {
         return zone;
     }
 
+    public setForcedZone(zone: ZoneId | null): void {
+        if (zone === this._params.forcedZone) return;
+        this._params.forcedZone = zone;
+        this._debugForcedZone.zone = zone ?? ZoneModel._DEBUG_MAP_OPTION;
+        this._forcedZoneBinding?.refresh();
+        this.onForcedZoneChange.execute();
+    }
+
     public update(): void {
         this._updateBoatWeights();
         const zone = this.getZoneAt(BoatModel.x, BoatModel.z);
@@ -256,14 +266,13 @@ class ZoneModel {
     public setupDebug(folder: FolderApi): void {
         const zoneFolder = folder.addFolder({ title: 'Zone Model', expanded: false });
         zoneFolder.addBinding(this, 'currentZone', { readonly: true });
-        const forcedZoneState = { zone: this._params.forcedZone ?? ZoneModel._DEBUG_MAP_OPTION };
+        this._debugForcedZone.zone = this._params.forcedZone ?? ZoneModel._DEBUG_MAP_OPTION;
         const forcedZoneOptions: Record<string, string> = { map: ZoneModel._DEBUG_MAP_OPTION };
         for (const zone of Object.values(ZoneId)) forcedZoneOptions[zone] = zone;
-        zoneFolder
-            .addBinding(forcedZoneState, 'zone', { label: 'forcedZone', options: forcedZoneOptions })
+        this._forcedZoneBinding = zoneFolder
+            .addBinding(this._debugForcedZone, 'zone', { label: 'forcedZone', options: forcedZoneOptions })
             .on('change', (event) => {
-                this._params.forcedZone = Object.values(ZoneId).find((zone) => zone === event.value) ?? null;
-                this.onForcedZoneChange.execute();
+                this.setForcedZone(Object.values(ZoneId).find((zone) => zone === event.value) ?? null);
             });
         zoneFolder.addBinding(this._params, 'blendWidth', { min: 0, max: 150, step: 5 });
         const generationFolder = zoneFolder.addFolder({ title: 'Generation', expanded: false });

@@ -1,8 +1,10 @@
 import { AxisButtonKey } from '@/constants/AxisButtonKey';
 import { AxisGamepadId } from '@/constants/AxisGamepadId';
 import { GameState } from '@/constants/GameState';
+import { ZoneId } from '@/constants/ZoneId';
 import AxisManager from '@/managers/AxisManager';
 import DebugManager from '@/managers/DebugManager';
+import DomKeyboardManager from '@/managers/doms/DomKeyboardManager';
 import GyroDynamoManager from '@/managers/GyroDynamoManager';
 import TickerManager from '@/managers/TickerManager';
 import BoatModel from '@/models/BoatModel';
@@ -17,6 +19,12 @@ import StormModel from '@/models/StormModel';
 import TyphoonModel from '@/models/TyphoonModel';
 import ViewpointModel from '@/models/ViewpointModel';
 import ZoneModel from '@/models/ZoneModel';
+import { KeyboardCode } from '@benjos/spices';
+
+interface ForcedZoneShortcut {
+    keys: string[];
+    zone: ZoneId | null;
+}
 
 interface GameParams {
     menuInputDelay: number;
@@ -28,6 +36,16 @@ class GameManager {
     private static readonly _DEBUG_TITLE: string = 'Game';
     private static readonly _SEED_SEARCH_PARAM: string = 'seed';
     private static readonly _SEED_RANGE: number = 2 ** 32;
+    private static readonly _ZONE_SEARCH_PARAM: string = 'zone';
+    private static readonly _FORCED_ZONE_SHORTCUTS: readonly ForcedZoneShortcut[] = [
+        { keys: [KeyboardCode.SHIFT_LEFT, KeyboardCode.DIGIT_0], zone: null },
+        { keys: [KeyboardCode.SHIFT_LEFT, KeyboardCode.DIGIT_1], zone: ZoneId.NEUTRAL },
+        { keys: [KeyboardCode.SHIFT_LEFT, KeyboardCode.DIGIT_2], zone: ZoneId.FOG },
+        { keys: [KeyboardCode.SHIFT_LEFT, KeyboardCode.DIGIT_3], zone: ZoneId.TYPHOON },
+        { keys: [KeyboardCode.SHIFT_LEFT, KeyboardCode.DIGIT_4], zone: ZoneId.GHOSTS },
+        { keys: [KeyboardCode.SHIFT_LEFT, KeyboardCode.DIGIT_5], zone: ZoneId.ROCKS },
+        { keys: [KeyboardCode.SHIFT_LEFT, KeyboardCode.DIGIT_6], zone: ZoneId.KRAKEN },
+    ];
     private static readonly _THROTTLE_GAMEPAD_ID: AxisGamepadId = AxisGamepadId.GAMEPAD_1;
     private static readonly _STEER_GAMEPAD_ID: AxisGamepadId = AxisGamepadId.GAMEPAD_2;
     private static readonly _HORN_BUTTON_KEY: AxisButtonKey = AxisButtonKey.A;
@@ -44,6 +62,7 @@ class GameManager {
 
     public init(): void {
         this._urlSeed = this._readUrlSeed();
+        if (DebugManager.isActive) ZoneModel.setForcedZone(this._readUrlZone());
         TickerManager.add(this._update);
         AxisManager.onButtonDown.add(this._onButtonDown);
         ZoneModel.onForcedZoneChange.add(this._onForcedZoneChange);
@@ -53,6 +72,7 @@ class GameManager {
         GyroDynamoManager.onCalibrating.add(this._onCalibrating);
         GyroDynamoManager.onCalibrated.add(this._onCalibrated);
         if (DebugManager.isActive) this._setupDebug();
+        if (DebugManager.isActive) DomKeyboardManager.onKeyDown.add(this._onKeyDown);
     }
 
     public start(): void {
@@ -70,6 +90,21 @@ class GameManager {
         const seed = Number(value);
         if (!Number.isInteger(seed)) throw new Error(`[GameManager]: the seed '${value}' is not an integer`);
         return seed;
+    }
+
+    private _readUrlZone(): ZoneId | null {
+        const value = new URLSearchParams(window.location.search).get(GameManager._ZONE_SEARCH_PARAM);
+        if (value === null) return null;
+        const zone = Object.values(ZoneId).find((id) => id === value.toUpperCase());
+        if (!zone) throw new Error(`[GameManager]: the zone '${value}' does not exist`);
+        return zone;
+    }
+
+    private _writeUrlZone(): void {
+        const url = new URL(window.location.href);
+        if (ZoneModel.forcedZone === null) url.searchParams.delete(GameManager._ZONE_SEARCH_PARAM);
+        else url.searchParams.set(GameManager._ZONE_SEARCH_PARAM, ZoneModel.forcedZone);
+        window.history.replaceState(null, '', url);
     }
 
     private _getRunSeed(): number {
@@ -150,6 +185,13 @@ class GameManager {
     private readonly _onForcedZoneChange = (): void => {
         this._generateZones(LevelModel.seed);
         RocksModel.reset();
+        this._writeUrlZone();
+    };
+
+    private readonly _onKeyDown = (e: KeyboardEvent): void => {
+        if (e.repeat) return;
+        const shortcut = GameManager._FORCED_ZONE_SHORTCUTS.find(({ keys }) => DomKeyboardManager.areAllKeysDown(keys));
+        if (shortcut) ZoneModel.setForcedZone(shortcut.zone);
     };
 
     private readonly _onGenerationChange = (): void => {
