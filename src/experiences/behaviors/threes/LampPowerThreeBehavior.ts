@@ -14,7 +14,7 @@ interface LampPowerParams {
 }
 
 export default class LampPowerThreeBehavior extends ThreeBehaviorBase<SpotLight> {
-    private static readonly _DEFAULT_FOG_BEAM_BOOST: number = 1;
+    private static readonly _DEFAULT_FOG_BEAM_BOOST: number = 0.95;
 
     private readonly _material: MeshStandardMaterial;
     private readonly _beamMaterial: BeamThreeMaterial | null;

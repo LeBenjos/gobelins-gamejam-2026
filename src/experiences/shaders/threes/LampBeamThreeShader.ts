@@ -38,7 +38,7 @@ export default class LampBeamThreeShader {
     private static readonly _NOISE_CENTER: number = 0.5;
     private static readonly _WORLD_UP: Vector3 = new Vector3(0, 1, 0);
     private static readonly _DEFAULT_PARAMS: LampBeamParams = {
-        softness: 0.6,
+        softness: 1,
         edgeNoise: 0.35,
         noiseScale: 0.6,
         hotspot: 1.5,

@@ -17,10 +17,10 @@ interface AtmosphereParams {
 }
 
 export default class AtmosphereThreeActor extends ThreeActorBase {
-    private static readonly _DEFAULT_SKY_COLOR: number = 0xb0b0b0;
-    private static readonly _DEFAULT_GROUND_COLOR: number = 0x080808;
+    private static readonly _DEFAULT_SKY_COLOR: number = 0x000000;
+    private static readonly _DEFAULT_GROUND_COLOR: number = 0x000000;
     private static readonly _DEFAULT_PARAMS: AtmosphereParams = {
-        lightIntensity: 0.02,
+        lightIntensity: 0.21,
         flashIntensity: 1.5,
     };
     private static readonly _DEBUG_SKY_COLOR: number = 0x9fb4d8;

@@ -125,15 +125,15 @@ interface CloudRing {
 }
 
 export default class NoisyFogThreeShader {
-    private static readonly _DEFAULT_COLOR: number = 0x383838;
-    private static readonly _DEFAULT_FOG_ZONE_COLOR: number = 0x1a1a1a;
+    private static readonly _DEFAULT_COLOR: number = 0x191919;
+    private static readonly _DEFAULT_FOG_ZONE_COLOR: number = 0x454545;
     private static readonly _DEFAULT_LIGHTHOUSE_VIEW_COLOR: number = 0x000000;
-    private static readonly _DEFAULT_GLOW_COLOR: number = 0xff1408;
-    private static readonly _DEFAULT_GLOW_CORE_COLOR: number = 0xff3a1e;
+    private static readonly _DEFAULT_GLOW_COLOR: number = 0xcd2222;
+    private static readonly _DEFAULT_GLOW_CORE_COLOR: number = 0xff5849;
     private static readonly _DEFAULT_LIT_GLOW_COLOR: number = 0xa0a0a0;
     private static readonly _DEFAULT_LIT_GLOW_CORE_COLOR: number = 0xc8c8c8;
     private static readonly _DEFAULT_FLASH_COLOR: number = 0x2a2e36;
-    private static readonly _DEFAULT_CLOUD_COLOR: number = 0x808080;
+    private static readonly _DEFAULT_CLOUD_COLOR: number = 0x4b4b4b;
     private static readonly _CLOUD_TEXTURE_SIZE: number = 256;
     private static readonly _CLOUD_SEED: number = 7;
     private static readonly _NOISE_TEXTURE_SIZE: number = 32;
@@ -152,10 +152,10 @@ export default class NoisyFogThreeShader {
         haze: 0.2,
         hazeFalloff: 0.1,
         beamClear: 0.6,
-        fogZoneDensity: 1.8,
-        fogZoneBeamClear: 0.35,
+        fogZoneDensity: 1.1,
+        fogZoneBeamClear: 0.13,
         scatter: 0.16,
-        fogZoneScatter: 0.22,
+        fogZoneScatter: 0.5,
         glowStrength: 0.25,
         glowSharpness: 50,
         glowCoreStrength: 0.8,
@@ -163,27 +163,27 @@ export default class NoisyFogThreeShader {
         glowRise: 0.06,
         glowSky: 0.12,
         glowHorizonFade: 0.08,
-        fogZoneGlowStrength: 0.25,
+        fogZoneGlowStrength: 0,
         fogZoneGlowSharpness: 40000,
-        cloudErosion: 0.4,
-        cloudThickness: 8,
-        cloudRelief: 8,
-        cloudAmbient: 0.6,
-        cloudGlow: 2.5,
-        cloudSilver: 2,
+        cloudErosion: 0,
+        cloudThickness: 1.3,
+        cloudRelief: 10,
+        cloudAmbient: 0,
+        cloudGlow: 2.35,
+        cloudSilver: 0,
         cloudFlash: 2,
-        cloudLitSharpness: 40,
-        bankTop: 0.8,
-        bankCover: 0.97,
+        cloudLitSharpness: 171,
+        bankTop: 1.735,
+        bankCover: 0.7,
         bankDrift: 0.002,
-        puffHeight: 0.25,
+        puffHeight: 0.3,
         puffCover: 1,
-        puffDrift: 0.012,
+        puffDrift: 0.0055,
         lighthouseViewClouds: 0,
         glowNear: 15,
         glowFar: 90,
-        fogZoneGlowNear: 5,
-        fogZoneGlowFar: 25,
+        fogZoneGlowNear: 0,
+        fogZoneGlowFar: 1,
         lanternClear: 1,
         lanternGlow: 1,
         lostFadeStart: 0.7,
@@ -192,9 +192,9 @@ export default class NoisyFogThreeShader {
         waterlineGlowTop: 3,
         horizonEdgeBelow: -0.01,
         horizonEdgeAbove: 0.04,
-        cloudReliefMin: 0.15,
-        cloudReliefMax: 2,
-        cloudBellyShade: 0.4,
+        cloudReliefMin: 0.23,
+        cloudReliefMax: 2.15,
+        cloudBellyShade: 0.42,
         cloudBillowShade: 0.8,
         cloudDensity: 3,
         cloudBacklightScatter: 0.6,
@@ -206,8 +206,8 @@ export default class NoisyFogThreeShader {
         cloudBaseLight: 1.4,
         cloudTopLight: 0.5,
         cloudLightElevation: 0.8,
-        bankTiles: 3,
-        puffTiles: 8,
+        bankTiles: 2,
+        puffTiles: 9,
     };
 
     private readonly _params: NoisyFogParams = { ...NoisyFogThreeShader._DEFAULT_PARAMS };

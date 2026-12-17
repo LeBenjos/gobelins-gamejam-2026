@@ -54,9 +54,9 @@ interface FogZoneParams {
 }
 
 export default class LighthouseThreeActor extends ThreeGltfActorBase {
-    private static readonly _DEFAULT_HALO_OFFSET: number = 25;
-    private static readonly _DEFAULT_HALO_MAX_CAMERA_SHARE: number = 0.5;
-    private static readonly _STORM_LIGHT_COLOR: number = 0xff3020;
+    private static readonly _DEFAULT_HALO_OFFSET: number = 98;
+    private static readonly _DEFAULT_HALO_MAX_CAMERA_SHARE: number = 1;
+    private static readonly _STORM_LIGHT_COLOR: number = 0x7c2727;
     private static readonly _LIT_LIGHT_COLOR: number = 0xb4b4b4;
     private static readonly _HALO_TEXTURE_SIZE: number = 64;
     private static readonly _HALO_GRADIENT_STOPS: readonly [number, string][] = [
@@ -65,7 +65,7 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
         [0.4, 'rgba(255, 255, 255, 0.15)'],
         [1, 'rgba(255, 255, 255, 0)'],
     ];
-    private static readonly _DEFAULT_HALO_SIZE: number = 0.08;
+    private static readonly _DEFAULT_HALO_SIZE: number = 0.055;
     private static readonly _BEAM_COUNT: number = 2;
     private static readonly _BEAM_RADIAL_SEGMENTS: number = 32;
     private static readonly _BEAM_TURN_DURATION: number = 8;
@@ -89,9 +89,9 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
         fog: false,
     };
     private static readonly _DEFAULT_FOG_ZONE_PARAMS: FogZoneParams = {
-        beamVisibility: 0.12,
-        beamCoreVisibility: 0,
-        haloVisibility: 0,
+        beamVisibility: 1,
+        beamCoreVisibility: 1,
+        haloVisibility: 1,
     };
     private static readonly _DEFAULT_TOWER_MATERIAL_PARAMETERS: ToonThreeMaterialParameters = {
         color: 0x1a1a1a,

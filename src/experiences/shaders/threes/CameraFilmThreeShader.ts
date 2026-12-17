@@ -24,8 +24,8 @@ interface CameraFilmParams {
 export default class CameraFilmThreeShader {
     private static readonly _SCREEN_CENTER: number = 0.5;
     private static readonly _DEFAULT_PARAMS: CameraFilmParams = {
-        litExposure: 1.1,
-        darkExposure: 2.5,
+        litExposure: 1.6,
+        darkExposure: 1.6,
         brightenResponse: 0.6,
         darkenResponse: 4,
         redThreshold: 0.04,
@@ -33,7 +33,7 @@ export default class CameraFilmThreeShader {
         vignetteStrength: 0.7,
         vignetteRadius: 0.3,
         vignetteSoftness: 0.45,
-        grainAmount: 0.05,
+        grainAmount: 0.055,
         grainShadowBoost: 0.8,
         grainRate: 24,
     };
