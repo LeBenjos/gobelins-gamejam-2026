@@ -5,12 +5,7 @@ import LighthouseModel from '@/models/LighthouseModel';
 import StormModel from '@/models/StormModel';
 import TutorialModel from '@/models/TutorialModel';
 import { Action } from '@benjos/cookware';
-import { MathUtils } from 'three';
 import type { FolderApi } from 'tweakpane';
-
-interface GameModelParams {
-    maxCalibrationMovement: number;
-}
 
 class GameModel {
     private static readonly _SEQUENCE: readonly [GameState, ...GameState[]] = [
@@ -22,9 +17,6 @@ class GameModel {
         GameState.REPAIR,
     ];
     private static readonly _LIGHTHOUSE_LIT_STATES: readonly GameState[] = [GameState.MENU, GameState.TUTORIAL];
-    private static readonly _DEFAULT_PARAMS: GameModelParams = {
-        maxCalibrationMovement: 10,
-    };
     private static readonly _GAME_OVER_TEXT_IDS: readonly [GameOverTextId, ...GameOverTextId[]] = [
         GameOverTextId.LAST_PASSAGE,
         GameOverTextId.DARK_LIGHTHOUSE,
@@ -32,12 +24,10 @@ class GameModel {
         GameOverTextId.STORM_WON,
     ];
 
-    private readonly _params: GameModelParams = { ...GameModel._DEFAULT_PARAMS };
     private _state: GameState = GameModel._SEQUENCE[0];
     private _stateTime = 0;
     private _elapsedTime = 0;
     private _hasCalibrationStarted = false;
-    private _hasCalibrationFailed = false;
     private _gameOverTextId: GameOverTextId = GameModel._GAME_OVER_TEXT_IDS[0];
     public readonly onStateChange = new Action<[GameState]>();
 
@@ -80,7 +70,6 @@ class GameModel {
         this._state = state;
         this._stateTime = 0;
         this._hasCalibrationStarted = false;
-        this._hasCalibrationFailed = false;
         this.onStateChange.execute(state);
     }
 
@@ -123,16 +112,10 @@ class GameModel {
     public startCalibration(): void {
         if (this._state !== GameState.CALIBRATION) return;
         this._hasCalibrationStarted = true;
-        this._hasCalibrationFailed = false;
     }
 
-    public endCalibration(movement: number): void {
+    public endCalibration(): void {
         if (this._state !== GameState.CALIBRATION || !this._hasCalibrationStarted) return;
-        this._hasCalibrationStarted = false;
-        if (movement > this._params.maxCalibrationMovement * MathUtils.DEG2RAD) {
-            this._hasCalibrationFailed = true;
-            return;
-        }
         this.next();
     }
 
@@ -141,7 +124,6 @@ class GameModel {
         gameFolder.addBinding(this, 'state', { readonly: true });
         gameFolder.addBinding(this, 'elapsedTime', { readonly: true });
         gameFolder.addBinding(this, 'gameOverTextId', { readonly: true });
-        gameFolder.addBinding(this._params, 'maxCalibrationMovement', { min: 1, max: 45, step: 1 });
     }
 
     public get state(): GameState {
@@ -171,10 +153,6 @@ class GameModel {
 
     public get isCalibrating(): boolean {
         return this._hasCalibrationStarted;
-    }
-
-    public get hasCalibrationFailed(): boolean {
-        return this._hasCalibrationFailed;
     }
 }
 
