@@ -126,7 +126,7 @@ export default class BoatSinkFoamThreeActor extends ThreeActorBase {
     private _generateMesh(): InstancedMesh {
         const mesh = new InstancedMesh(this._geometry, this._material, 1);
         mesh.frustumCulled = false;
-        mesh.visible = false;
+        mesh.count = 0;
         this.add(mesh);
         return mesh;
     }
@@ -165,7 +165,7 @@ export default class BoatSinkFoamThreeActor extends ThreeActorBase {
     private _clear(): void {
         this._age.value = 0;
         this._snapAge.value = BoatSinkFoamThreeActor._UNSNAPPED_AGE;
-        this._mesh.visible = false;
+        this._mesh.count = 0;
     }
 
     private _followBoat(): void {
@@ -177,8 +177,9 @@ export default class BoatSinkFoamThreeActor extends ThreeActorBase {
 
     public override update(dt: number): void {
         super.update(dt);
-        this._mesh.visible = BoatModel.sinkProgress > 0;
-        if (!this._mesh.visible) return;
+        const isSinking = BoatModel.sinkProgress > 0;
+        this._mesh.count = isSinking ? 1 : 0;
+        if (!isSinking) return;
         this._age.value += dt;
         if (this._snapAge.value >= 0) this._snapAge.value += dt;
         this._followBoat();
