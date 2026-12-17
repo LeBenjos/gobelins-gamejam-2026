@@ -44,6 +44,7 @@ interface GlowColors {
 interface FogColors {
     base: Color;
     fogZone: Color;
+    lighthouseView: Color;
 }
 
 interface NoisyFogParams {
@@ -126,6 +127,7 @@ interface CloudRing {
 export default class NoisyFogThreeShader {
     private static readonly _DEFAULT_COLOR: number = 0x383838;
     private static readonly _DEFAULT_FOG_ZONE_COLOR: number = 0x1a1a1a;
+    private static readonly _DEFAULT_LIGHTHOUSE_VIEW_COLOR: number = 0x000000;
     private static readonly _DEFAULT_GLOW_COLOR: number = 0xff1408;
     private static readonly _DEFAULT_GLOW_CORE_COLOR: number = 0xff3a1e;
     private static readonly _DEFAULT_LIT_GLOW_COLOR: number = 0xa0a0a0;
@@ -212,6 +214,7 @@ export default class NoisyFogThreeShader {
     private readonly _colors: FogColors = {
         base: new Color(NoisyFogThreeShader._DEFAULT_COLOR),
         fogZone: new Color(NoisyFogThreeShader._DEFAULT_FOG_ZONE_COLOR),
+        lighthouseView: new Color(NoisyFogThreeShader._DEFAULT_LIGHTHOUSE_VIEW_COLOR),
     };
     private readonly _glowColors: GlowColors = {
         storm: new Color(NoisyFogThreeShader._DEFAULT_GLOW_COLOR),
@@ -599,7 +602,8 @@ export default class NoisyFogThreeShader {
     private _applyFogZone(fogWeight: number): void {
         const params = this._params;
         this._fogZoneWeight.value = fogWeight;
-        this._color.value.lerpColors(this._colors.base, this._colors.fogZone, fogWeight);
+        const baseColor = ViewpointModel.isOnLighthouse ? this._colors.lighthouseView : this._colors.base;
+        this._color.value.lerpColors(baseColor, this._colors.fogZone, fogWeight);
         this._density.value = params.density * MathUtils.lerp(1, params.fogZoneDensity, fogWeight);
         this._beamClear.value = MathUtils.lerp(params.beamClear, params.fogZoneBeamClear, fogWeight);
         this._scatter.value = MathUtils.lerp(params.scatter, params.fogZoneScatter, fogWeight);
@@ -636,6 +640,10 @@ export default class NoisyFogThreeShader {
             .on('change', this._onParamChange);
         glowFolder
             .addBinding(this._glowColors, 'litCore', { label: 'litGlowCoreColor', color: { type: 'float' } })
+            .on('change', this._onParamChange);
+        const fogFolder = DebugManager.getSectionFolder(DebugSectionId.MENU, 'Fog');
+        fogFolder
+            .addBinding(this._colors, 'lighthouseView', { label: 'lighthouseViewColor', color: { type: 'float' } })
             .on('change', this._onParamChange);
         const cloudsFolder = DebugManager.getSectionFolder(DebugSectionId.MENU, 'Clouds');
         this._addParam(cloudsFolder, 'lighthouseViewClouds', { min: 0, max: 1, step: 0.01 });
