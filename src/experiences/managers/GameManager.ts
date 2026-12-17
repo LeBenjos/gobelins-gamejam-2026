@@ -48,8 +48,8 @@ class GameManager {
         { keys: [KeyboardCode.SHIFT_LEFT, KeyboardCode.DIGIT_5], zone: ZoneId.ROCKS },
         { keys: [KeyboardCode.SHIFT_LEFT, KeyboardCode.DIGIT_6], zone: ZoneId.KRAKEN },
     ];
-    private static readonly _THROTTLE_GAMEPAD_ID: AxisGamepadId = AxisGamepadId.GAMEPAD_1;
-    private static readonly _STEER_GAMEPAD_ID: AxisGamepadId = AxisGamepadId.GAMEPAD_2;
+    private static readonly _PILOT_GAMEPAD_ID: AxisGamepadId = AxisGamepadId.GAMEPAD_1;
+    private static readonly _CONTROLLER_STEER_GAMEPAD_ID: AxisGamepadId = AxisGamepadId.GAMEPAD_2;
     private static readonly _HORN_BUTTON_KEY: AxisButtonKey = AxisButtonKey.A;
     private static readonly _LIGHT_CUT_BUTTON_KEY: AxisButtonKey = AxisButtonKey.X;
     private static readonly _DEFAULT_PARAMS: GameParams = {
@@ -153,8 +153,8 @@ class GameManager {
     }
 
     private _updateSailing(dt: number): void {
-        const throttle = AxisManager.getJoystickPosition(GameManager._THROTTLE_GAMEPAD_ID).y;
-        const steer = AxisManager.getJoystickPosition(GameManager._STEER_GAMEPAD_ID).x;
+        const throttle = AxisManager.getJoystickPosition(GameManager._PILOT_GAMEPAD_ID).y;
+        const steer = AxisManager.getJoystickPosition(this._getSteerGamepadId()).x;
         HullModel.update(dt);
         BoatModel.update(dt, throttle, steer);
         StormModel.update(dt);
@@ -173,6 +173,11 @@ class GameManager {
         );
         GhostsModel.update(dt);
         TornadoesModel.update(dt);
+    }
+
+    private _getSteerGamepadId(): AxisGamepadId {
+        const hasController = AxisManager.isOnMachine && !GyroDynamoManager.isEmulated;
+        return hasController ? GameManager._CONTROLLER_STEER_GAMEPAD_ID : GameManager._PILOT_GAMEPAD_ID;
     }
 
     private _updateRepair(): void {
@@ -239,7 +244,7 @@ class GameManager {
             this._leaveMenu();
             return;
         }
-        const isPilot = gamepadId === GameManager._STEER_GAMEPAD_ID;
+        const isPilot = gamepadId === GameManager._PILOT_GAMEPAD_ID;
         if (GameModel.state === GameState.SAILING && isPilot) this._usePilotButton(buttonKey);
     };
 

@@ -128,7 +128,7 @@ body {
                     display: none;
                 }
 
-                @each $device in CONTROLLER, GAMEPAD, KEYBOARD {
+                @each $device in CONTROLLER, GAMEPAD, KEYBOARD, MACHINE {
                     &[data-device='#{$device}'] .hud-alert-hint[data-device='#{$device}'] {
                         display: inline;
                     }

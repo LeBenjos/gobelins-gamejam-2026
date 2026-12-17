@@ -47,10 +47,9 @@ export default class InputsHTMLView extends HTMLViewBase {
     private static readonly _CONTROLLER_KEYBOARD_SELECTOR: string = '.inputs-controller-keyboard';
     private static readonly _LAMP_CHARGE_BAR_SELECTOR: string = '.inputs-lamp-charge-bar';
     private static readonly _LAMP_CHARGE_PROPERTY: string = '--charge';
-    private static readonly _STATUS_DISCONNECTED: string = 'non connecté';
     private static readonly _STATUS_CALIBRATING: string = 'calibrage…';
     private static readonly _STATUS_CONNECTED: string = 'connecté';
-    private static readonly _STATUS_EMULATED: string = 'émulé (souris, manette USB)';
+    private static readonly _STATUS_EMULATED: string = 'émulé (souris, manette USB, joystick 2)';
     private static readonly _DYNAMO_DECIMALS: number = 1;
     private static readonly _JOYSTICK_X_PROPERTY: string = '--joystick-x';
     private static readonly _JOYSTICK_Y_PROPERTY: string = '--joystick-y';
@@ -230,7 +229,6 @@ export default class InputsHTMLView extends HTMLViewBase {
     }
 
     private _getControllerStatus(): string {
-        if (!GyroDynamoManager.isConnected) return InputsHTMLView._STATUS_DISCONNECTED;
         if (GyroDynamoManager.isCalibrating) return InputsHTMLView._STATUS_CALIBRATING;
         return GyroDynamoManager.isEmulated ? InputsHTMLView._STATUS_EMULATED : InputsHTMLView._STATUS_CONNECTED;
     }

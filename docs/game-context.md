@@ -21,7 +21,16 @@ Rog and Axo, the two keepers of the Poiskaye lighthouse, get an emergency call f
 | Job      | Steer the boat between obstacles, use the horn and cut the light                                                            | Aim the boat's searchlight to reveal obstacles and drive monsters away, keep the lamp charged         |
 | Controls | Joystick 1 up / down: speed up, slow down. Joystick 2 left / right: steer. Button A: horn (sonar). Button X: cut the light. | Tilt the controller to aim the beam, near or far (gyroscope); turn the crank to recharge; recalibrate |
 
-The boat always moves forward at a gentle speed; there is no auto-scroll, the boat itself advances. Keyboard, mouse and USB gamepad play the same controls, so the game can be exported to the web.
+The boat always moves forward at a gentle speed; there is no auto-scroll, the boat itself advances.
+
+Four setups play the same game:
+
+- **Machine with the controller:** the pilot on both joysticks (joystick 1 for the speed, joystick 2 to steer) and buttons A and X of group 1, the scout on the gyro-dynamo controller.
+- **Machine without the controller:** one player alone, the whole boat on group 1 (joystick 1 for both the speed and the steering) and the lamp on group 2: joystick 2 aims the beam, mashing button A recharges it, button X recalibrates. The game switches to this mode by itself whenever the controller is unplugged, and back when it is plugged in.
+- **Computer with keyboard and mouse:** the boat on Z Q S D (W A S D on QWERTY), W horn, X light cut; the lamp on the mouse (left click to crank, R the other way, T to recalibrate) or, as on the machine's group 2, on the arrows, J and K.
+- **Computer with one USB gamepad:** the boat on the left stick, A / Cross horn, B / Circle light cut; the lamp on the right stick, the triggers to crank, a right-stick click to recalibrate.
+
+So the game can also be exported to the web.
 
 ## Core mechanics
 
