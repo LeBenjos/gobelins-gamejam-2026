@@ -3,10 +3,12 @@ import SpinThreeBehavior from '@/behaviors/threes/SpinThreeBehavior';
 import { AssetId } from '@/constants/AssetId';
 import { Object3DId } from '@/constants/Object3DId';
 import { SoundId } from '@/constants/SoundId';
+import { ZoneId } from '@/constants/ZoneId';
 import BeamThreeMaterial, { type BeamThreeMaterialParameters } from '@/materials/threes/beams/BeamThreeMaterial';
 import ToonThreeMaterial, { type ToonThreeMaterialParameters } from '@/materials/threes/toons/ToonThreeMaterial';
 import GameModel from '@/models/GameModel';
 import LighthouseModel from '@/models/LighthouseModel';
+import ZoneModel from '@/models/ZoneModel';
 import LighthouseLightThreeShader from '@/shaders/threes/LighthouseLightThreeShader';
 import type NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
 import ThreeGltfActorBase from '@/views/threes/bases/actors/ThreeGltfActorBase';
@@ -38,6 +40,14 @@ interface BeamParams {
     length: number;
     halfAngle: number;
     tilt: number;
+    intensity: number;
+    coreStrength: number;
+}
+
+interface FogZoneParams {
+    beamVisibility: number;
+    beamCoreVisibility: number;
+    haloVisibility: number;
 }
 
 export default class LighthouseThreeActor extends ThreeGltfActorBase {
@@ -57,21 +67,28 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
     private static readonly _BEAM_RADIAL_SEGMENTS: number = 32;
     private static readonly _BEAM_TURN_DURATION: number = 8;
     private static readonly _BEAM_MIST_SCALE: number = 0.02;
-    private static readonly _BEAM_MATERIAL_PARAMETERS: BeamThreeMaterialParameters = {
-        color: LighthouseThreeActor._STORM_LIGHT_COLOR,
-        intensity: 0.35,
-        lengthFalloff: 3,
-        edgeFalloff: 3,
-        coreFalloff: 20,
-        coreStrength: 2,
-        mist: 1,
-        softDistance: 0,
-        fog: false,
-    };
     private static readonly _DEFAULT_BEAM_PARAMS: BeamParams = {
         length: 1600,
         halfAngle: 2,
         tilt: -1.5,
+        intensity: 0.35,
+        coreStrength: 2,
+    };
+    private static readonly _BEAM_MATERIAL_PARAMETERS: BeamThreeMaterialParameters = {
+        color: LighthouseThreeActor._STORM_LIGHT_COLOR,
+        intensity: LighthouseThreeActor._DEFAULT_BEAM_PARAMS.intensity,
+        lengthFalloff: 3,
+        edgeFalloff: 3,
+        coreFalloff: 20,
+        coreStrength: LighthouseThreeActor._DEFAULT_BEAM_PARAMS.coreStrength,
+        mist: 1,
+        softDistance: 0,
+        fog: false,
+    };
+    private static readonly _DEFAULT_FOG_ZONE_PARAMS: FogZoneParams = {
+        beamVisibility: 0.12,
+        beamCoreVisibility: 0,
+        haloVisibility: 0,
     };
     private static readonly _DEFAULT_TOWER_MATERIAL_PARAMETERS: ToonThreeMaterialParameters = {
         color: 0x1a1a1a,
@@ -98,6 +115,7 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
     private readonly _haloSize: UniformNode<'float', number>;
     private readonly _haloMaterial: SpriteNodeMaterial;
     private readonly _halo: Sprite;
+    private readonly _fogZoneParams: FogZoneParams = { ...LighthouseThreeActor._DEFAULT_FOG_ZONE_PARAMS };
     private readonly _beamParams: BeamParams = { ...LighthouseThreeActor._DEFAULT_BEAM_PARAMS };
     private readonly _beamGeometry: ConeGeometry;
     private readonly _beamMaterial: BeamThreeMaterial;
@@ -282,9 +300,19 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
         }
     }
 
+    private _applyFogZone(): void {
+        const { beamVisibility, beamCoreVisibility, haloVisibility } = this._fogZoneParams;
+        const { intensity, coreStrength } = this._beamParams;
+        const fogWeight = ZoneModel.getBoatWeight(ZoneId.FOG);
+        this._beamMaterial.intensity.value = intensity * MathUtils.lerp(1, beamVisibility, fogWeight);
+        this._beamMaterial.coreStrength.value = coreStrength * MathUtils.lerp(1, beamCoreVisibility, fogWeight);
+        this._haloMaterial.opacity = MathUtils.lerp(1, haloVisibility, fogWeight);
+    }
+
     public override update(dt: number): void {
         super.update(dt);
         if (GameModel.isLighthouseLit !== this._isLit) this._applyLightColor();
+        this._applyFogZone();
     }
 
     public override dispose(): void {
@@ -305,17 +333,30 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
         this._rockMaterial.setupDebug(lighthouseFolder, 'Rock material');
         this._light.setupDebug(lighthouseFolder);
         lighthouseFolder.addBinding(this._haloSize, 'value', { label: 'haloSize', min: 0.01, max: 0.3, step: 0.005 });
+        lighthouseFolder.addBinding(this._fogZoneParams, 'beamVisibility', {
+            label: 'fogZoneBeamVisibility',
+            min: 0,
+            max: 1,
+            step: 0.01,
+        });
+        lighthouseFolder.addBinding(this._fogZoneParams, 'beamCoreVisibility', {
+            label: 'fogZoneBeamCoreVisibility',
+            min: 0,
+            max: 1,
+            step: 0.01,
+        });
+        lighthouseFolder.addBinding(this._fogZoneParams, 'haloVisibility', {
+            label: 'fogZoneHaloVisibility',
+            min: 0,
+            max: 1,
+            step: 0.01,
+        });
         const beamFolder = lighthouseFolder.addFolder({ title: 'Beams', expanded: false });
         beamFolder.addBinding(this._beamParams, 'length', { min: 100, max: 3000, step: 10 });
         beamFolder.addBinding(this._beamParams, 'halfAngle', { min: 0.2, max: 10, step: 0.1 });
         beamFolder.addBinding(this._beamParams, 'tilt', { min: -10, max: 10, step: 0.1 });
         beamFolder.on('change', () => this._applyBeamParams(this._beams));
-        beamFolder.addBinding(this._beamMaterial.intensity, 'value', {
-            label: 'intensity',
-            min: 0,
-            max: 2,
-            step: 0.01,
-        });
+        beamFolder.addBinding(this._beamParams, 'intensity', { min: 0, max: 2, step: 0.01 });
         beamFolder.addBinding(this._beamMaterial.lengthFalloff, 'value', {
             label: 'lengthFalloff',
             min: 0.05,
@@ -334,12 +375,7 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
             max: 40,
             step: 0.5,
         });
-        beamFolder.addBinding(this._beamMaterial.coreStrength, 'value', {
-            label: 'coreStrength',
-            min: 0,
-            max: 10,
-            step: 0.1,
-        });
+        beamFolder.addBinding(this._beamParams, 'coreStrength', { min: 0, max: 10, step: 0.1 });
         beamFolder.addBinding(this._beamMaterial.mist, 'value', { label: 'mist', min: 0, max: 1, step: 0.01 });
     }
 }

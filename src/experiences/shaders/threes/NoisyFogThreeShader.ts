@@ -38,6 +38,11 @@ interface GlowColors {
     litCore: Color;
 }
 
+interface FogColors {
+    base: Color;
+    fogZone: Color;
+}
+
 interface NoisyFogParams {
     density: number;
     noiseScale: number;
@@ -61,6 +66,8 @@ interface NoisyFogParams {
     glowRise: number;
     glowSky: number;
     glowHorizonFade: number;
+    fogZoneGlowStrength: number;
+    fogZoneGlowSharpness: number;
     cloudErosion: number;
     cloudThickness: number;
     cloudRelief: number;
@@ -77,6 +84,8 @@ interface NoisyFogParams {
     lighthouseViewClouds: number;
     glowNear: number;
     glowFar: number;
+    fogZoneGlowNear: number;
+    fogZoneGlowFar: number;
     lanternClear: number;
     lanternGlow: number;
 }
@@ -90,6 +99,7 @@ interface CloudRing {
 
 export default class NoisyFogThreeShader {
     private static readonly _DEFAULT_COLOR: number = 0x050505;
+    private static readonly _DEFAULT_FOG_ZONE_COLOR: number = 0x1a1a1a;
     private static readonly _DEFAULT_GLOW_COLOR: number = 0xff1408;
     private static readonly _DEFAULT_GLOW_CORE_COLOR: number = 0xff3a1e;
     private static readonly _DEFAULT_LIT_GLOW_COLOR: number = 0xa0a0a0;
@@ -146,6 +156,8 @@ export default class NoisyFogThreeShader {
         glowRise: 0.06,
         glowSky: 0.12,
         glowHorizonFade: 0.08,
+        fogZoneGlowStrength: 0.25,
+        fogZoneGlowSharpness: 40000,
         cloudErosion: 0.4,
         cloudThickness: 8,
         cloudRelief: 8,
@@ -162,11 +174,17 @@ export default class NoisyFogThreeShader {
         lighthouseViewClouds: 0,
         glowNear: 15,
         glowFar: 90,
+        fogZoneGlowNear: 5,
+        fogZoneGlowFar: 25,
         lanternClear: 0.4,
         lanternGlow: 0.8,
     };
 
     private readonly _params: NoisyFogParams = { ...NoisyFogThreeShader._DEFAULT_PARAMS };
+    private readonly _colors: FogColors = {
+        base: new Color(NoisyFogThreeShader._DEFAULT_COLOR),
+        fogZone: new Color(NoisyFogThreeShader._DEFAULT_FOG_ZONE_COLOR),
+    };
     private readonly _glowColors: GlowColors = {
         storm: new Color(NoisyFogThreeShader._DEFAULT_GLOW_COLOR),
         stormCore: new Color(NoisyFogThreeShader._DEFAULT_GLOW_CORE_COLOR),
@@ -177,6 +195,7 @@ export default class NoisyFogThreeShader {
         new Color(NoisyFogThreeShader._DEFAULT_COLOR)
     ).setGroup(renderGroup);
     private readonly _density: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _fogZoneWeight: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
     private readonly _time: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
     private readonly _noiseScale: UniformNode<'vec3', Vector3> = uniform(new Vector3()).setGroup(renderGroup);
     private readonly _drift: UniformNode<'vec3', Vector3> = uniform(new Vector3()).setGroup(renderGroup);
@@ -219,6 +238,8 @@ export default class NoisyFogThreeShader {
     private readonly _cloudVisibility: UniformNode<'float', number> = uniform(1).setGroup(renderGroup);
     private readonly _glowNear: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
     private readonly _glowFar: UniformNode<'float', number> = uniform(1).setGroup(renderGroup);
+    private readonly _fogZoneGlowStrength: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _fogZoneGlowSharpness: UniformNode<'float', number> = uniform(1).setGroup(renderGroup);
     private readonly _glowCenter: UniformNode<'vec3', Vector3> = uniform(new Vector3()).setGroup(renderGroup);
     private readonly _lanternClear: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
     private readonly _lanternGlow: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
@@ -252,6 +273,8 @@ export default class NoisyFogThreeShader {
         this._glowRise.value = params.glowRise;
         this._glowSky.value = params.glowSky;
         this._glowHorizonFade.value = params.glowHorizonFade;
+        this._fogZoneGlowStrength.value = params.fogZoneGlowStrength;
+        this._fogZoneGlowSharpness.value = params.fogZoneGlowSharpness;
         this._cloudErosion.value = params.cloudErosion;
         this._cloudThickness.value = params.cloudThickness;
         this._cloudRelief.value = params.cloudRelief;
@@ -265,8 +288,6 @@ export default class NoisyFogThreeShader {
         this._puffHeight.value = params.puffHeight;
         this._puffCover.value = params.puffCover;
         this._puffDrift.value = params.puffDrift;
-        this._glowNear.value = params.glowNear;
-        this._glowFar.value = params.glowFar;
         this._lanternClear.value = params.lanternClear;
         this._lanternGlow.value = params.lanternGlow;
     }
@@ -301,6 +322,18 @@ export default class NoisyFogThreeShader {
     }
 
     public getGlowNode(direction: Node<'vec3'>): Node<'vec3'> {
+        return this._getSkyGlowNode(direction)
+            .mul(this._fogZoneWeight.oneMinus())
+            .add(this._getFogZoneGlowNode(direction));
+    }
+
+    private _getFogZoneGlowNode(direction: Node<'vec3'>): Node<'vec3'> {
+        const lightDirection = this._glowCenter.sub(cameraPosition).normalize();
+        const halo = dot(direction, lightDirection).max(0).pow(this._fogZoneGlowSharpness);
+        return this._glowColor.mul(halo.mul(this._fogZoneGlowStrength).mul(this._fogZoneWeight));
+    }
+
+    private _getSkyGlowNode(direction: Node<'vec3'>): Node<'vec3'> {
         const lightDirection = this._glowCenter.sub(cameraPosition).normalize();
         const skyDirection = lightDirection.add(vec3(0, this._glowRise, 0)).normalize();
         const halo = dot(direction, skyDirection).max(0).pow(this._glowSharpness).mul(this._glowStrength);
@@ -438,11 +471,11 @@ export default class NoisyFogThreeShader {
 
     private _getHorizonGlowNode(direction: Node<'vec3'>, buildUp: Node<'float'>): Node<'vec3'> {
         return Fn(() => {
-            const glow = vec3(0).toVar();
+            const glow = this._getFogZoneGlowNode(direction).toVar();
             If(direction.y.greaterThan(NoisyFogThreeShader._HORIZON_EDGE_BELOW), () => {
-                glow.assign(this.getGlowNode(direction).mul(buildUp));
+                glow.addAssign(this._getSkyGlowNode(direction).mul(this._fogZoneWeight.oneMinus()));
             });
-            return glow;
+            return glow.mul(buildUp);
         })();
     }
 
@@ -475,13 +508,21 @@ export default class NoisyFogThreeShader {
         this._glowCoreColor.value.copy(isLit ? this._glowColors.litCore : this._glowColors.stormCore);
     }
 
+    private _applyFogZone(fogWeight: number): void {
+        const params = this._params;
+        this._fogZoneWeight.value = fogWeight;
+        this._color.value.lerpColors(this._colors.base, this._colors.fogZone, fogWeight);
+        this._density.value = params.density * MathUtils.lerp(1, params.fogZoneDensity, fogWeight);
+        this._beamClear.value = MathUtils.lerp(params.beamClear, params.fogZoneBeamClear, fogWeight);
+        this._scatter.value = MathUtils.lerp(params.scatter, params.fogZoneScatter, fogWeight);
+        this._glowNear.value = MathUtils.lerp(params.glowNear, params.fogZoneGlowNear, fogWeight);
+        this._glowFar.value = MathUtils.lerp(params.glowFar, params.fogZoneGlowFar, fogWeight);
+    }
+
     public update(time: number): void {
-        const { density, beamClear, scatter, fogZoneDensity, fogZoneBeamClear, fogZoneScatter } = this._params;
         const fogWeight = ZoneModel.getBoatWeight(ZoneId.FOG);
         this._time.value = time;
-        this._density.value = density * MathUtils.lerp(1, fogZoneDensity, fogWeight);
-        this._beamClear.value = MathUtils.lerp(beamClear, fogZoneBeamClear, fogWeight);
-        this._scatter.value = MathUtils.lerp(scatter, fogZoneScatter, fogWeight);
+        this._applyFogZone(fogWeight);
         this._flash.value = StormModel.flash;
         this._cloudVisibility.value = ViewpointModel.isOnLighthouse ? this._params.lighthouseViewClouds : 1;
         this._applyGlowColors();
@@ -494,7 +535,8 @@ export default class NoisyFogThreeShader {
 
     public setupDebug(folder: FolderApi): void {
         const fogFolder = folder.addFolder({ title: 'Noisy Fog', expanded: false });
-        fogFolder.addBinding(this._color, 'value', { label: 'color', color: { type: 'float' } });
+        fogFolder.addBinding(this._colors, 'base', { label: 'color', color: { type: 'float' } });
+        fogFolder.addBinding(this._colors, 'fogZone', { label: 'fogZoneColor', color: { type: 'float' } });
         fogFolder.addBinding(this._params, 'density', { min: 0, max: 0.2, step: 0.001 });
         fogFolder.addBinding(this._params, 'noiseScale', { min: 0.01, max: 1, step: 0.01 });
         fogFolder.addBinding(this._params, 'verticalScale', { min: 0.1, max: 10, step: 0.1 });
@@ -519,6 +561,8 @@ export default class NoisyFogThreeShader {
         fogFolder.addBinding(this._params, 'glowRise', { min: 0, max: 0.5, step: 0.005 });
         fogFolder.addBinding(this._params, 'glowSky', { min: 0, max: 1, step: 0.005 });
         fogFolder.addBinding(this._params, 'glowHorizonFade', { min: 0.01, max: 0.5, step: 0.005 });
+        fogFolder.addBinding(this._params, 'fogZoneGlowStrength', { min: 0, max: 2, step: 0.005 });
+        fogFolder.addBinding(this._params, 'fogZoneGlowSharpness', { min: 1, max: 100000, step: 100 });
         fogFolder.addBinding(this._params, 'cloudErosion', { min: 0, max: 0.9, step: 0.01 });
         fogFolder.addBinding(this._params, 'cloudThickness', { min: 0, max: 10, step: 0.1 });
         fogFolder.addBinding(this._params, 'cloudRelief', { min: 0, max: 10, step: 0.1 });
@@ -535,6 +579,8 @@ export default class NoisyFogThreeShader {
         fogFolder.addBinding(this._params, 'lighthouseViewClouds', { min: 0, max: 1, step: 0.01 });
         fogFolder.addBinding(this._params, 'glowNear', { min: 0, max: 200, step: 1 });
         fogFolder.addBinding(this._params, 'glowFar', { min: 1, max: 400, step: 1 });
+        fogFolder.addBinding(this._params, 'fogZoneGlowNear', { min: 0, max: 200, step: 1 });
+        fogFolder.addBinding(this._params, 'fogZoneGlowFar', { min: 1, max: 400, step: 1 });
         fogFolder.addBinding(this._params, 'lanternClear', { min: 0, max: 1, step: 0.01 });
         fogFolder.addBinding(this._params, 'lanternGlow', { min: 0, max: 1, step: 0.01 });
         fogFolder.on('change', () => this._applyParams());
@@ -558,6 +604,10 @@ export default class NoisyFogThreeShader {
 
     public get densityNode(): UniformNode<'float', number> {
         return this._density;
+    }
+
+    public get fogZoneWeightNode(): UniformNode<'float', number> {
+        return this._fogZoneWeight;
     }
 
     public get glowCenterNode(): UniformNode<'vec3', Vector3> {

@@ -2,7 +2,7 @@ import ViewpointModel from '@/models/ViewpointModel';
 import type NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import { BackSide, Color, Mesh, SphereGeometry } from 'three';
-import { mix, smoothstep, uniform } from 'three/tsl';
+import { float, mix, smoothstep, uniform } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node, type UniformNode } from 'three/webgpu';
 import type { FolderApi } from 'tweakpane';
 
@@ -40,7 +40,7 @@ export default class SkyThreeActor extends ThreeActorBase {
     private _generateColorNode(): Node<'vec3'> {
         const direction = this._noisyFog.getViewDirectionNode();
         const sky = mix(this._horizonColor, this._topColor, smoothstep(0, this._horizonHeight, direction.y));
-        const above = this._noisyFog.getAboveHorizonNode(direction);
+        const above = this._noisyFog.getAboveHorizonNode(direction).mul(float(1).sub(this._noisyFog.fogZoneWeightNode));
         return mix(this._noisyFog.colorNode, sky, above)
             .add(this._noisyFog.getGlowNode(direction))
             .add(this._noisyFog.flashNode);
