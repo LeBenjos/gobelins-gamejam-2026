@@ -98,6 +98,7 @@ export default class HornThreeShader {
         revealFolder.addBinding(this._params, 'waveTrail', { min: 0.1, max: 30, step: 0.1 });
         revealFolder.addBinding(this._params, 'waveTrailStrength', { min: 0, max: 2, step: 0.01 });
         revealFolder.addBinding(this._params, 'waveIntensity', { min: 0, max: 10, step: 0.05 });
+        revealFolder.addBinding(this._waveColor, 'value', { label: 'waveColor', color: { type: 'float' } });
         revealFolder.on('change', () => this._applyParams());
     }
 }

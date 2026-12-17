@@ -76,21 +76,21 @@ export default class TornadoesThreeActor extends ThreeActorBase {
     private static readonly _RANDOMS_PER_PARTICLE: number = 4;
     private static readonly _SWAY_SECOND_RATE: number = 1.3;
     private static readonly _SWAY_SECOND_PHASE: number = 0.7;
-    private static readonly _DETAIL_RATE: number = 2.3;
-    private static readonly _DETAIL_WEIGHT: number = 0.35;
     private static readonly _DETAIL_OFFSET: number = 17;
-    private static readonly _EROSION_SOFTNESS: number = 0.25;
-    private static readonly _TEXTURE_LOW: number = 0.3;
-    private static readonly _TEXTURE_HIGH: number = 0.7;
-    private static readonly _THIN: number = 0.4;
-    private static readonly _SPRAY_FADE_IN: number = 0.15;
-    private static readonly _SPRAY_RADIUS_SPREAD: number = 0.5;
-    private static readonly _SPRAY_HEIGHT_SPREAD: number = 0.8;
-    private static readonly _PUFF_INNER: number = 0;
-    private static readonly _PUFF_OUTER: number = 0.5;
-    private static readonly _PUFF_NOISE_SCALE: number = 4;
-    private static readonly _PUFF_RAGGEDNESS: number = 1;
-    private static readonly _PUFF_CHURN: number = 1.5;
+    private static readonly _DEFAULT_DETAIL_RATE: number = 2.3;
+    private static readonly _DEFAULT_DETAIL_WEIGHT: number = 0.35;
+    private static readonly _DEFAULT_EROSION_SOFTNESS: number = 0.25;
+    private static readonly _DEFAULT_TEXTURE_LOW: number = 0.3;
+    private static readonly _DEFAULT_TEXTURE_HIGH: number = 0.7;
+    private static readonly _DEFAULT_THIN: number = 0.4;
+    private static readonly _DEFAULT_SPRAY_FADE_IN: number = 0.15;
+    private static readonly _DEFAULT_SPRAY_RADIUS_SPREAD: number = 0.5;
+    private static readonly _DEFAULT_SPRAY_HEIGHT_SPREAD: number = 0.8;
+    private static readonly _DEFAULT_PUFF_INNER: number = 0;
+    private static readonly _DEFAULT_PUFF_OUTER: number = 0.5;
+    private static readonly _DEFAULT_PUFF_NOISE_SCALE: number = 4;
+    private static readonly _DEFAULT_PUFF_RAGGEDNESS: number = 1;
+    private static readonly _DEFAULT_PUFF_CHURN: number = 1.5;
     private static readonly _DEFAULT_CORE: FunnelLayerParams = {
         width: 1,
         opacity: 0.85,
@@ -171,6 +171,20 @@ export default class TornadoesThreeActor extends ThreeActorBase {
     private readonly _ambientSeen = uniform(TornadoesThreeActor._DEFAULT_AMBIENT_SEEN);
     private readonly _ambientLight = uniform(TornadoesThreeActor._DEFAULT_AMBIENT_LIGHT);
     private readonly _litLight = uniform(TornadoesThreeActor._DEFAULT_LIT_LIGHT);
+    private readonly _detailRate = uniform(TornadoesThreeActor._DEFAULT_DETAIL_RATE);
+    private readonly _detailWeight = uniform(TornadoesThreeActor._DEFAULT_DETAIL_WEIGHT);
+    private readonly _erosionSoftness = uniform(TornadoesThreeActor._DEFAULT_EROSION_SOFTNESS);
+    private readonly _textureLow = uniform(TornadoesThreeActor._DEFAULT_TEXTURE_LOW);
+    private readonly _textureHigh = uniform(TornadoesThreeActor._DEFAULT_TEXTURE_HIGH);
+    private readonly _thin = uniform(TornadoesThreeActor._DEFAULT_THIN);
+    private readonly _sprayFadeIn = uniform(TornadoesThreeActor._DEFAULT_SPRAY_FADE_IN);
+    private readonly _sprayRadiusSpread = uniform(TornadoesThreeActor._DEFAULT_SPRAY_RADIUS_SPREAD);
+    private readonly _sprayHeightSpread = uniform(TornadoesThreeActor._DEFAULT_SPRAY_HEIGHT_SPREAD);
+    private readonly _puffInner = uniform(TornadoesThreeActor._DEFAULT_PUFF_INNER);
+    private readonly _puffOuter = uniform(TornadoesThreeActor._DEFAULT_PUFF_OUTER);
+    private readonly _puffNoiseScale = uniform(TornadoesThreeActor._DEFAULT_PUFF_NOISE_SCALE);
+    private readonly _puffRaggedness = uniform(TornadoesThreeActor._DEFAULT_PUFF_RAGGEDNESS);
+    private readonly _puffChurn = uniform(TornadoesThreeActor._DEFAULT_PUFF_CHURN);
     private readonly _coreLayer: FunnelLayer;
     private readonly _sheathLayer: FunnelLayer;
     private readonly _slots: Vector4[];
@@ -254,7 +268,7 @@ export default class TornadoesThreeActor extends ThreeActorBase {
         );
         material.positionNode = surface.add(this._getAxisNode(progress, height, seed)).add(vec3(slot.x, 0, slot.y));
         const cloud = this._getCloudNode(varying(flow));
-        const density = smoothstep(layer.erosion, layer.erosion.add(TornadoesThreeActor._EROSION_SOFTNESS), cloud);
+        const density = smoothstep(layer.erosion, layer.erosion.add(this._erosionSoftness), cloud);
         const facing = dot(normalView, positionViewDirection).abs();
         const edge = smoothstep(0, this._edgeSoftness, facing);
         const fades = smoothstep(0, this._baseFade, height).mul(
@@ -292,9 +306,9 @@ export default class TornadoesThreeActor extends ThreeActorBase {
         const position = flow.mul(this._noiseScale);
         const coarse = this._noisyFog.getNoiseNode(position);
         const detail = this._noisyFog.getNoiseNode(
-            position.mul(TornadoesThreeActor._DETAIL_RATE).add(TornadoesThreeActor._DETAIL_OFFSET)
+            position.mul(this._detailRate).add(TornadoesThreeActor._DETAIL_OFFSET)
         );
-        return mix(coarse, detail, TornadoesThreeActor._DETAIL_WEIGHT);
+        return mix(coarse, detail, this._detailWeight);
     }
 
     private _generateSprayMaterial(): SpriteNodeMaterial {
@@ -309,12 +323,12 @@ export default class TornadoesThreeActor extends ThreeActorBase {
             .mul(TornadoesThreeActor._TURN)
             .add(life.mul(this._spraySwirl));
         const radius = mix(this._sprayStartRadius, this._sprayEndRadius, life.sqrt()).mul(
-            this._getRandomNode(particle, seed, 2).sub(0.5).mul(TornadoesThreeActor._SPRAY_RADIUS_SPREAD).add(1)
+            this._getRandomNode(particle, seed, 2).sub(0.5).mul(this._sprayRadiusSpread).add(1)
         );
         const climb = float(1).sub(float(1).sub(life).pow(2));
         const height = this._sprayHeight
             .mul(climb)
-            .mul(this._getRandomNode(particle, seed, 3).sub(0.5).mul(TornadoesThreeActor._SPRAY_HEIGHT_SPREAD).add(1));
+            .mul(this._getRandomNode(particle, seed, 3).sub(0.5).mul(this._sprayHeightSpread).add(1));
         const center = vec3(slot.x.add(cos(angle).mul(radius)), height, slot.y.add(sin(angle).mul(radius)));
         const presence = slot.z;
         const beam = this._lampBeam.getLightNode(center);
@@ -325,15 +339,13 @@ export default class TornadoesThreeActor extends ThreeActorBase {
             .mul(step(TornadoesThreeActor._MIN_SEEN, this._getSeenNode(beam, reveal)));
         const churn = this._noisyFog.getNoiseNode(
             vec3(
-                uv().mul(TornadoesThreeActor._PUFF_NOISE_SCALE),
-                startPhase.mul(TornadoesThreeActor._SEED_SPREAD).add(life.mul(TornadoesThreeActor._PUFF_CHURN))
+                uv().mul(this._puffNoiseScale),
+                startPhase.mul(TornadoesThreeActor._SEED_SPREAD).add(life.mul(this._puffChurn))
             )
         );
-        const ragged = churn.sub(0.5).mul(TornadoesThreeActor._PUFF_RAGGEDNESS);
-        const puff = float(1).sub(
-            smoothstep(TornadoesThreeActor._PUFF_INNER, TornadoesThreeActor._PUFF_OUTER, uv().distance(0.5).add(ragged))
-        );
-        const fade = smoothstep(0, TornadoesThreeActor._SPRAY_FADE_IN, life).mul(float(1).sub(life));
+        const ragged = churn.sub(0.5).mul(this._puffRaggedness);
+        const puff = float(1).sub(smoothstep(this._puffInner, this._puffOuter, uv().distance(0.5).add(ragged)));
+        const fade = smoothstep(0, this._sprayFadeIn, life).mul(float(1).sub(life));
         const body = puff.mul(varying(fade.mul(presence))).mul(this._sprayOpacity);
         this._applyLook(material, {
             beam: varying(beam),
@@ -360,8 +372,8 @@ export default class TornadoesThreeActor extends ThreeActorBase {
     private _applyLook(material: NodeMaterial, look: Look): void {
         const { beam, reveal, body, cloud } = look;
         const seen = this._getSeenNode(beam, reveal);
-        const texture = smoothstep(TornadoesThreeActor._TEXTURE_LOW, TornadoesThreeActor._TEXTURE_HIGH, cloud);
-        const thickness = mix(TornadoesThreeActor._THIN, 1, texture);
+        const texture = smoothstep(this._textureLow, this._textureHigh, cloud);
+        const thickness = mix(this._thin, 1, texture);
         const backlight = beam.max(this._flash).min(1);
         const brightness = this._ambientLight.add(backlight.mul(this._litLight)).add(reveal.mul(this._revealStrength));
         const glow = this._glowColor.mul(brightness.mul(thickness));
@@ -473,5 +485,21 @@ export default class TornadoesThreeActor extends ThreeActorBase {
         this._bindUniform(tornadoesFolder, this._ambientSeen, 'ambientSeen', 1);
         this._bindUniform(tornadoesFolder, this._ambientLight, 'ambientLight', 2);
         this._bindUniform(tornadoesFolder, this._litLight, 'litLight', 2);
+        const textureFolder = tornadoesFolder.addFolder({ title: 'Texture', expanded: false });
+        this._bindUniform(textureFolder, this._detailRate, 'detailRate', 6);
+        this._bindUniform(textureFolder, this._detailWeight, 'detailWeight', 1);
+        this._bindUniform(textureFolder, this._erosionSoftness, 'erosionSoftness', 1);
+        this._bindUniform(textureFolder, this._textureLow, 'textureLow', 1);
+        this._bindUniform(textureFolder, this._textureHigh, 'textureHigh', 1);
+        this._bindUniform(textureFolder, this._thin, 'thin', 1);
+        const sprayShapeFolder = tornadoesFolder.addFolder({ title: 'Spray Shape', expanded: false });
+        this._bindUniform(sprayShapeFolder, this._sprayFadeIn, 'sprayFadeIn', 1);
+        this._bindUniform(sprayShapeFolder, this._sprayRadiusSpread, 'sprayRadiusSpread', 2);
+        this._bindUniform(sprayShapeFolder, this._sprayHeightSpread, 'sprayHeightSpread', 2);
+        this._bindUniform(sprayShapeFolder, this._puffInner, 'puffInner', 1);
+        this._bindUniform(sprayShapeFolder, this._puffOuter, 'puffOuter', 1);
+        this._bindUniform(sprayShapeFolder, this._puffNoiseScale, 'puffNoiseScale', 20);
+        this._bindUniform(sprayShapeFolder, this._puffRaggedness, 'puffRaggedness', 4);
+        this._bindUniform(sprayShapeFolder, this._puffChurn, 'puffChurn', 10);
     }
 }

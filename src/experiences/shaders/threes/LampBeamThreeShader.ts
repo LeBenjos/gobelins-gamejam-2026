@@ -18,6 +18,7 @@ interface LampBeamParams {
     spillStrength: number;
     smudgeScale: number;
     smudgeStrength: number;
+    glowCenterRatio: number;
 }
 
 interface BeamRadius {
@@ -35,7 +36,6 @@ export default class LampBeamThreeShader {
     private static readonly _NOISE_TEXTURE_SEED: number = 5;
     private static readonly _NOISE_CENTER: number = 0.5;
     private static readonly _WORLD_UP: Vector3 = new Vector3(0, 1, 0);
-    private static readonly _GLOW_CENTER_RATIO: number = 0.6;
     private static readonly _DEFAULT_PARAMS: LampBeamParams = {
         softness: 0.6,
         edgeNoise: 0.35,
@@ -49,6 +49,7 @@ export default class LampBeamThreeShader {
         spillStrength: 0.12,
         smudgeScale: 1.9,
         smudgeStrength: 0.35,
+        glowCenterRatio: 0.6,
     };
 
     private readonly _params: LampBeamParams = { ...LampBeamThreeShader._DEFAULT_PARAMS };
@@ -185,7 +186,7 @@ export default class LampBeamThreeShader {
         this._up.value.crossVectors(this._right.value, direction);
         this._glowCenter.value
             .copy(this._pivot.value)
-            .addScaledVector(direction, LampModel.distance * LampBeamThreeShader._GLOW_CENTER_RATIO);
+            .addScaledVector(direction, LampModel.distance * this._params.glowCenterRatio);
         this._flatDirection.value.set(forwardX, forwardZ);
         this._coneTan.value = Math.tan(LampModel.coneAngle);
         this._spillRatio.value = LampModel.spillRatio;
@@ -212,6 +213,7 @@ export default class LampBeamThreeShader {
         lampBeamFolder.addBinding(this._params, 'spillStrength', { min: 0, max: 1, step: 0.01 });
         lampBeamFolder.addBinding(this._params, 'smudgeScale', { min: 0.1, max: 6, step: 0.1 });
         lampBeamFolder.addBinding(this._params, 'smudgeStrength', { min: 0, max: 1, step: 0.01 });
+        lampBeamFolder.addBinding(this._params, 'glowCenterRatio', { min: 0, max: 1.5, step: 0.01 });
         lampBeamFolder.on('change', () => this._applyParams());
     }
 

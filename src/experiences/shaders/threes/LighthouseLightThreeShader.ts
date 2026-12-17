@@ -11,6 +11,7 @@ interface LighthouseLightParams {
     rimHeight: number;
     revealNear: number;
     revealFar: number;
+    falloffPower: number;
 }
 
 export default class LighthouseLightThreeShader {
@@ -22,6 +23,7 @@ export default class LighthouseLightThreeShader {
         rimHeight: 12,
         revealNear: 40,
         revealFar: 160,
+        falloffPower: 2,
     };
 
     private readonly _params: LighthouseLightParams = { ...LighthouseLightThreeShader._DEFAULT_PARAMS };
@@ -34,6 +36,7 @@ export default class LighthouseLightThreeShader {
     private readonly _rimHeight: UniformNode<'float', number> = uniform(1).setGroup(renderGroup);
     private readonly _revealNear: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
     private readonly _revealFar: UniformNode<'float', number> = uniform(1).setGroup(renderGroup);
+    private readonly _falloffPower: UniformNode<'float', number> = uniform(2).setGroup(renderGroup);
 
     constructor(color: number) {
         this._color = uniform(new Color(color)).setGroup(renderGroup);
@@ -48,6 +51,7 @@ export default class LighthouseLightThreeShader {
         this._rimHeight.value = this._params.rimHeight;
         this._revealNear.value = this._params.revealNear;
         this._revealFar.value = this._params.revealFar;
+        this._falloffPower.value = this._params.falloffPower;
     }
 
     public getLightNode(position: Node<'vec3'>, normal: Node<'vec3'>): Node<'vec3'> {
@@ -55,7 +59,7 @@ export default class LighthouseLightThreeShader {
         const facing = normal.dot(toLight.normalize()).max(0);
         const falloff = float(1)
             .sub(smoothstep(0, this._radius, toLight.length()))
-            .pow(2);
+            .pow(this._falloffPower);
         return this._color.mul(facing).mul(falloff);
     }
 
@@ -83,6 +87,7 @@ export default class LighthouseLightThreeShader {
         lightFolder.addBinding(this._params, 'rimHeight', { min: 0, max: 30, step: 0.5 });
         lightFolder.addBinding(this._params, 'revealNear', { min: 0, max: 300, step: 5 });
         lightFolder.addBinding(this._params, 'revealFar', { min: 0, max: 600, step: 5 });
+        lightFolder.addBinding(this._params, 'falloffPower', { min: 0.5, max: 6, step: 0.1 });
         lightFolder.on('change', () => this._applyParams());
     }
 

@@ -1,7 +1,6 @@
 import type NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
-import { InstancedBufferAttribute, type Vector3 } from 'three';
+import { Color, InstancedBufferAttribute, type Vector3 } from 'three';
 import {
-    color,
     exp,
     float,
     instancedBufferAttribute,
@@ -31,10 +30,10 @@ export interface SmokeThreeMaterialParameters {
 
 export default class SmokeThreeMaterial extends SpriteNodeMaterial {
     private static readonly _HIDDEN_BIRTH: number = -1e6;
-    private static readonly _COLOR: number = 0x020203;
-    private static readonly _PUFF_INNER_RADIUS: number = 0.1;
-    private static readonly _PUFF_OUTER_RADIUS: number = 0.5;
-    private static readonly _FADE_IN: number = 0.15;
+    private static readonly _DEFAULT_COLOR: number = 0x020203;
+    private static readonly _DEFAULT_PUFF_INNER_RADIUS: number = 0.1;
+    private static readonly _DEFAULT_PUFF_OUTER_RADIUS: number = 0.5;
+    private static readonly _DEFAULT_FADE_IN: number = 0.15;
     private static readonly _SEED_SPREAD: number = 13.7;
 
     private readonly _count: number;
@@ -52,6 +51,14 @@ export default class SmokeThreeMaterial extends SpriteNodeMaterial {
     private readonly _noiseScale: UniformNode<'float', number>;
     private readonly _noiseSpeed: UniformNode<'float', number>;
     private readonly _raggedness: UniformNode<'float', number>;
+    private readonly _color: UniformNode<'color', Color> = uniform(new Color(SmokeThreeMaterial._DEFAULT_COLOR));
+    private readonly _puffInnerRadius: UniformNode<'float', number> = uniform(
+        SmokeThreeMaterial._DEFAULT_PUFF_INNER_RADIUS
+    );
+    private readonly _puffOuterRadius: UniformNode<'float', number> = uniform(
+        SmokeThreeMaterial._DEFAULT_PUFF_OUTER_RADIUS
+    );
+    private readonly _fadeIn: UniformNode<'float', number> = uniform(SmokeThreeMaterial._DEFAULT_FADE_IN);
     private _next = 0;
     private _lastBirth = SmokeThreeMaterial._HIDDEN_BIRTH;
 
@@ -89,7 +96,7 @@ export default class SmokeThreeMaterial extends SpriteNodeMaterial {
         this.scaleNode = instancedBufferAttribute<'float'>(this._sizes, 'float')
             .mul(life.mul(this._growth).add(1))
             .mul(step(life, 1));
-        this.colorNode = color(SmokeThreeMaterial._COLOR);
+        this.colorNode = this._color;
         this.opacityNode = this._generateOpacityNode(life, birth, noisyFog);
         this.outputNode = vec4(output.rgb.mul(this._darkness), output.a);
     }
@@ -105,10 +112,8 @@ export default class SmokeThreeMaterial extends SpriteNodeMaterial {
         );
         const ragged = noisyFog.getNoiseNode(noisePosition).sub(0.5).mul(this._raggedness);
         const radius = uv().distance(0.5).add(ragged);
-        const puff = float(1).sub(
-            smoothstep(SmokeThreeMaterial._PUFF_INNER_RADIUS, SmokeThreeMaterial._PUFF_OUTER_RADIUS, radius)
-        );
-        const fade = smoothstep(0, SmokeThreeMaterial._FADE_IN, life).mul(float(1).sub(life).clamp(0, 1));
+        const puff = float(1).sub(smoothstep(this._puffInnerRadius, this._puffOuterRadius, radius));
+        const fade = smoothstep(0, this._fadeIn, life).mul(float(1).sub(life).clamp(0, 1));
         return puff.mul(fade).mul(this._opacity);
     }
 
@@ -147,6 +152,20 @@ export default class SmokeThreeMaterial extends SpriteNodeMaterial {
         materialFolder.addBinding(this._noiseScale, 'value', { label: 'noiseScale', min: 0.1, max: 10, step: 0.05 });
         materialFolder.addBinding(this._noiseSpeed, 'value', { label: 'noiseSpeed', min: 0, max: 5, step: 0.05 });
         materialFolder.addBinding(this._raggedness, 'value', { label: 'raggedness', min: 0, max: 2, step: 0.01 });
+        materialFolder.addBinding(this._color, 'value', { label: 'color', color: { type: 'float' } });
+        materialFolder.addBinding(this._puffInnerRadius, 'value', {
+            label: 'puffInnerRadius',
+            min: 0,
+            max: 0.5,
+            step: 0.01,
+        });
+        materialFolder.addBinding(this._puffOuterRadius, 'value', {
+            label: 'puffOuterRadius',
+            min: 0.05,
+            max: 1,
+            step: 0.01,
+        });
+        materialFolder.addBinding(this._fadeIn, 'value', { label: 'fadeIn', min: 0.01, max: 1, step: 0.01 });
     }
 
     public get isActive(): boolean {

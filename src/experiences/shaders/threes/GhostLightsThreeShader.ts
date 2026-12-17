@@ -8,12 +8,14 @@ import type { FolderApi } from 'tweakpane';
 interface GhostLightsParams {
     radius: number;
     intensity: number;
+    falloffPower: number;
 }
 
 export default class GhostLightsThreeShader {
     private static readonly _DEFAULT_PARAMS: GhostLightsParams = {
         radius: 5,
         intensity: 1,
+        falloffPower: 2,
     };
 
     private readonly _params: GhostLightsParams = { ...GhostLightsThreeShader._DEFAULT_PARAMS };
@@ -21,6 +23,7 @@ export default class GhostLightsThreeShader {
         uniform(new Vector3()).setGroup(renderGroup)
     );
     private readonly _radius: UniformNode<'float', number> = uniform(1).setGroup(renderGroup);
+    private readonly _falloffPower: UniformNode<'float', number> = uniform(1).setGroup(renderGroup);
 
     constructor() {
         this._applyParams();
@@ -28,6 +31,7 @@ export default class GhostLightsThreeShader {
 
     private _applyParams(): void {
         this._radius.value = this._params.radius;
+        this._falloffPower.value = this._params.falloffPower;
     }
 
     public getFalloffNode(position: Node<'vec3'>): Node<'float'> {
@@ -36,7 +40,7 @@ export default class GhostLightsThreeShader {
             const distance = position.xz.distance(light.xy);
             const shape = float(1)
                 .sub(smoothstep(0, this._radius, distance))
-                .pow(2);
+                .pow(this._falloffPower);
             falloff = falloff.add(shape.mul(light.z));
         }
         return falloff;
@@ -59,6 +63,7 @@ export default class GhostLightsThreeShader {
         const lightsFolder = folder.addFolder({ title: 'Ghost Lights', expanded: false });
         lightsFolder.addBinding(this._params, 'radius', { min: 0.5, max: 20, step: 0.5 });
         lightsFolder.addBinding(this._params, 'intensity', { min: 0, max: 3, step: 0.01 });
+        lightsFolder.addBinding(this._params, 'falloffPower', { min: 0.5, max: 6, step: 0.05 });
         lightsFolder.on('change', () => this._applyParams());
     }
 }

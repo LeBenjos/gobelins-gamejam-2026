@@ -41,8 +41,8 @@ export default class BoatWakeThreeActor extends ThreeActorBase {
     private static readonly _VERTEX_COUNT: number =
         BoatWakeThreeActor._ROW_COUNT * BoatWakeThreeActor._COLUMN_SIDES.length;
     private static readonly _MIN_RIPPLE_REACH: number = 0.01;
-    private static readonly _WASH_INNER_RATIO: number = 0.3;
-    private static readonly _WASH_RAMP: number = 0.8;
+    private static readonly _DEFAULT_WASH_INNER_RATIO: number = 0.3;
+    private static readonly _DEFAULT_WASH_RAMP: number = 0.8;
     private static readonly _DEFAULT_LIFETIME: number = 5;
     private static readonly _DEFAULT_WASH_LIFETIME: number = 3;
     private static readonly _DEFAULT_STERN_DISTANCE: number = 2.6;
@@ -76,6 +76,10 @@ export default class BoatWakeThreeActor extends ThreeActorBase {
     private readonly _rippleSharpness: UniformNode<'float', number> = uniform(
         BoatWakeThreeActor._DEFAULT_RIPPLE_SHARPNESS
     );
+    private readonly _washInnerRatio: UniformNode<'float', number> = uniform(
+        BoatWakeThreeActor._DEFAULT_WASH_INNER_RATIO
+    );
+    private readonly _washRamp: UniformNode<'float', number> = uniform(BoatWakeThreeActor._DEFAULT_WASH_RAMP);
     private readonly _sampleXs = new Float32Array(BoatWakeThreeActor._SAMPLE_COUNT);
     private readonly _sampleZs = new Float32Array(BoatWakeThreeActor._SAMPLE_COUNT);
     private readonly _sampleTimes = new Float32Array(BoatWakeThreeActor._SAMPLE_COUNT);
@@ -187,14 +191,8 @@ export default class BoatWakeThreeActor extends ThreeActorBase {
         distance: Node<'float'>,
         age: Node<'float'>
     ): Node<'float'> {
-        const across = float(1).sub(
-            smoothstep(halfWidth.mul(BoatWakeThreeActor._WASH_INNER_RATIO), halfWidth, lateral)
-        );
-        const behindStern = smoothstep(
-            this._sternDistance,
-            this._sternDistance.add(BoatWakeThreeActor._WASH_RAMP),
-            distance
-        );
+        const across = float(1).sub(smoothstep(halfWidth.mul(this._washInnerRatio), halfWidth, lateral));
+        const behindStern = smoothstep(this._sternDistance, this._sternDistance.add(this._washRamp), distance);
         const fade = float(1).sub(smoothstep(0, this._washLifetime, age));
         return across.mul(behindStern).mul(fade);
     }
@@ -382,6 +380,13 @@ export default class BoatWakeThreeActor extends ThreeActorBase {
             max: 1,
             step: 0.01,
         });
+        wakeFolder.addBinding(this._washInnerRatio, 'value', {
+            label: 'washInnerRatio',
+            min: 0,
+            max: 0.99,
+            step: 0.01,
+        });
+        wakeFolder.addBinding(this._washRamp, 'value', { label: 'washRamp', min: 0.05, max: 4, step: 0.05 });
         wakeFolder.addBinding(this._params, 'spacing', { min: 0.1, max: 2, step: 0.05 });
         wakeFolder.addBinding(this._params, 'bowOffset', { min: 0, max: 3, step: 0.05 });
         wakeFolder.addBinding(this._params, 'bowLead', { min: 0, max: 2, step: 0.05 });

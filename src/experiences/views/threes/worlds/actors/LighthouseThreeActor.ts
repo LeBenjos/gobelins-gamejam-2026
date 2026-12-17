@@ -15,6 +15,7 @@ import ThreeGltfActorBase from '@/views/threes/bases/actors/ThreeGltfActorBase';
 import {
     AdditiveBlending,
     CanvasTexture,
+    Color,
     ConeGeometry,
     Group,
     MathUtils,
@@ -51,8 +52,8 @@ interface FogZoneParams {
 }
 
 export default class LighthouseThreeActor extends ThreeGltfActorBase {
-    private static readonly _HALO_OFFSET: number = 25;
-    private static readonly _HALO_MAX_CAMERA_SHARE: number = 0.5;
+    private static readonly _DEFAULT_HALO_OFFSET: number = 25;
+    private static readonly _DEFAULT_HALO_MAX_CAMERA_SHARE: number = 0.5;
     private static readonly _STORM_LIGHT_COLOR: number = 0xff3020;
     private static readonly _LIT_LIGHT_COLOR: number = 0xb4b4b4;
     private static readonly _HALO_TEXTURE_SIZE: number = 64;
@@ -66,7 +67,7 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
     private static readonly _BEAM_COUNT: number = 2;
     private static readonly _BEAM_RADIAL_SEGMENTS: number = 32;
     private static readonly _BEAM_TURN_DURATION: number = 8;
-    private static readonly _BEAM_MIST_SCALE: number = 0.02;
+    private static readonly _DEFAULT_BEAM_MIST_SCALE: number = 0.02;
     private static readonly _DEFAULT_BEAM_PARAMS: BeamParams = {
         length: 1600,
         halfAngle: 2,
@@ -113,6 +114,11 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
     private readonly _projector: Mesh;
     private readonly _haloTexture: CanvasTexture;
     private readonly _haloSize: UniformNode<'float', number>;
+    private readonly _haloOffset: UniformNode<'float', number>;
+    private readonly _haloMaxCameraShare: UniformNode<'float', number>;
+    private readonly _beamMistScale: UniformNode<'float', number>;
+    private readonly _stormLightColor: Color = new Color(LighthouseThreeActor._STORM_LIGHT_COLOR);
+    private readonly _litLightColor: Color = new Color(LighthouseThreeActor._LIT_LIGHT_COLOR);
     private readonly _haloMaterial: SpriteNodeMaterial;
     private readonly _halo: Sprite;
     private readonly _fogZoneParams: FogZoneParams = { ...LighthouseThreeActor._DEFAULT_FOG_ZONE_PARAMS };
@@ -137,10 +143,13 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
         this._projector = this._generateProjector();
         this._fitToLightHeight();
         this._beamGeometry = this._generateBeamGeometry();
+        this._beamMistScale = uniform(LighthouseThreeActor._DEFAULT_BEAM_MIST_SCALE);
         this._beamMaterial = this._generateBeamMaterial();
         this._beamPivot = this._generateBeamPivot();
         this._haloTexture = this._generateHaloTexture();
         this._haloSize = uniform(LighthouseThreeActor._DEFAULT_HALO_SIZE);
+        this._haloOffset = uniform(LighthouseThreeActor._DEFAULT_HALO_OFFSET);
+        this._haloMaxCameraShare = uniform(LighthouseThreeActor._DEFAULT_HALO_MAX_CAMERA_SHARE);
         this._haloMaterial = this._generateHaloMaterial();
         this._halo = this._generateHalo();
         this._beams = this._generateBeams();
@@ -163,11 +172,11 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
 
     private _applyLightColor(): void {
         this._isLit = GameModel.isLighthouseLit;
-        const color = this._isLit ? LighthouseThreeActor._LIT_LIGHT_COLOR : LighthouseThreeActor._STORM_LIGHT_COLOR;
-        this._light.color.setHex(color);
-        this._projectorMaterial.color.setHex(color);
-        this._haloMaterial.color.setHex(color);
-        this._beamMaterial.beamColor.setHex(color);
+        const color = this._isLit ? this._litLightColor : this._stormLightColor;
+        this._light.color.copy(color);
+        this._projectorMaterial.color.copy(color);
+        this._haloMaterial.color.copy(color);
+        this._beamMaterial.beamColor.copy(color);
     }
 
     private _generateLight(): LighthouseLightThreeShader {
@@ -235,10 +244,7 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
             fog: false,
         });
         const toCamera = cameraPosition.sub(modelPosition);
-        const offset = toCamera
-            .length()
-            .mul(LighthouseThreeActor._HALO_MAX_CAMERA_SHARE)
-            .min(LighthouseThreeActor._HALO_OFFSET);
+        const offset = toCamera.length().mul(this._haloMaxCameraShare).min(this._haloOffset);
         material.positionNode = toCamera.normalize().mul(offset);
         material.scaleNode = this._haloSize;
         return material;
@@ -256,7 +262,7 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
     }
 
     private _generateBeamMaterial(): BeamThreeMaterial {
-        const mistNoise = this._noisyFog.getDriftingNoiseNode(positionWorld.mul(LighthouseThreeActor._BEAM_MIST_SCALE));
+        const mistNoise = this._noisyFog.getDriftingNoiseNode(positionWorld.mul(this._beamMistScale));
         return new BeamThreeMaterial(LighthouseThreeActor._BEAM_MATERIAL_PARAMETERS, mistNoise);
     }
 
@@ -333,6 +339,22 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
         this._rockMaterial.setupDebug(lighthouseFolder, 'Rock material');
         this._light.setupDebug(lighthouseFolder);
         lighthouseFolder.addBinding(this._haloSize, 'value', { label: 'haloSize', min: 0.01, max: 0.3, step: 0.005 });
+        lighthouseFolder.addBinding(this._haloOffset, 'value', { label: 'haloOffset', min: 0, max: 100, step: 1 });
+        lighthouseFolder.addBinding(this._haloMaxCameraShare, 'value', {
+            label: 'haloMaxCameraShare',
+            min: 0,
+            max: 1,
+            step: 0.01,
+        });
+        lighthouseFolder
+            .addBinding({ color: this._stormLightColor }, 'color', {
+                label: 'stormLightColor',
+                color: { type: 'float' },
+            })
+            .on('change', () => this._applyLightColor());
+        lighthouseFolder
+            .addBinding({ color: this._litLightColor }, 'color', { label: 'litLightColor', color: { type: 'float' } })
+            .on('change', () => this._applyLightColor());
         lighthouseFolder.addBinding(this._fogZoneParams, 'beamVisibility', {
             label: 'fogZoneBeamVisibility',
             min: 0,
@@ -377,5 +399,7 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
         });
         beamFolder.addBinding(this._beamParams, 'coreStrength', { min: 0, max: 10, step: 0.1 });
         beamFolder.addBinding(this._beamMaterial.mist, 'value', { label: 'mist', min: 0, max: 1, step: 0.01 });
+        beamFolder.addBinding(this._beamMistScale, 'value', { label: 'mistScale', min: 0.001, max: 0.2, step: 0.001 });
+        this._beamMaterial.setupDebug(beamFolder);
     }
 }

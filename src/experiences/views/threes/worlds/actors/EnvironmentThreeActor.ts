@@ -85,6 +85,7 @@ export default class EnvironmentThreeActor extends ThreeActorBase {
             });
 
         const sunLightFolder = environmentFolder.addFolder({ title: 'Sun Light', expanded: false });
+        sunLightFolder.addBinding(this._sunLight, 'color', { label: 'color', color: { type: 'float' } });
         sunLightFolder.addBinding(this._sunLight, 'intensity', { min: 0, max: 10, step: 0.01, label: 'intensity' });
         sunLightFolder.addBinding(this._sunLight.position, 'x', { min: -5, max: 5, step: 0.01, label: 'positionX' });
         sunLightFolder.addBinding(this._sunLight.position, 'y', { min: -5, max: 5, step: 0.01, label: 'positionY' });

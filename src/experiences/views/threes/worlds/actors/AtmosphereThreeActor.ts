@@ -143,6 +143,8 @@ export default class AtmosphereThreeActor extends ThreeActorBase {
         this._debugLights = this._generateDebugLights();
         atmosphereFolder.addBinding(this._params, 'lightIntensity', { min: 0, max: 2, step: 0.01 });
         atmosphereFolder.addBinding(this._params, 'flashIntensity', { min: 0, max: 10, step: 0.1 });
+        atmosphereFolder.addBinding(this._light, 'color', { label: 'skyColor', color: { type: 'float' } });
+        atmosphereFolder.addBinding(this._light, 'groundColor', { label: 'groundColor', color: { type: 'float' } });
         atmosphereFolder
             .addBinding(this._debugLights, 'visible', { label: 'debugLight' })
             .on('change', () => this._applyDebugLights());

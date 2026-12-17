@@ -16,6 +16,11 @@ import {
 } from 'three';
 import type { FolderApi } from 'tweakpane';
 
+interface LampParams {
+    coneRadius: number;
+    coneHeight: number;
+}
+
 export default class LampThreeActor extends ThreeActorBase {
     private static readonly _DEFAULT_FOLLOW_OFFSET: Vector3 = new Vector3(0, 0.45, 0);
     private static readonly _DEFAULT_CONE_RADIUS: number = 0.12;
@@ -31,7 +36,12 @@ export default class LampThreeActor extends ThreeActorBase {
     private static readonly _DEFAULT_LIGHT_PENUMBRA: number = 0.3;
     private static readonly _DEFAULT_LIGHT_MAX_INTENSITY: number = 30;
     private static readonly _DEBUG_AXES_SIZE: number = 0.4;
+    private static readonly _DEFAULT_PARAMS: LampParams = {
+        coneRadius: LampThreeActor._DEFAULT_CONE_RADIUS,
+        coneHeight: LampThreeActor._DEFAULT_CONE_HEIGHT,
+    };
 
+    private readonly _params: LampParams = { ...LampThreeActor._DEFAULT_PARAMS };
     private readonly _pivot: Group;
     private readonly _geometry: ConeGeometry;
     private readonly _material: MeshStandardMaterial;
@@ -123,6 +133,16 @@ export default class LampThreeActor extends ThreeActorBase {
         return axes;
     }
 
+    private _applyConeParams(): void {
+        const { coneRadius, coneHeight } = this._params;
+        this._mesh.scale.set(
+            coneRadius / LampThreeActor._DEFAULT_CONE_RADIUS,
+            coneRadius / LampThreeActor._DEFAULT_CONE_RADIUS,
+            coneHeight / LampThreeActor._DEFAULT_CONE_HEIGHT
+        );
+        this._light.position.z = -coneHeight / 2;
+    }
+
     public override dispose(): void {
         this._geometry.dispose();
         this._material.dispose();
@@ -135,5 +155,17 @@ export default class LampThreeActor extends ThreeActorBase {
         const lampFolder = folder.addFolder({ title: 'Lamp', expanded: false });
         super.setupDebug(lampFolder);
         this._debugAxes = this._generateDebugAxes();
+        const coneFolder = lampFolder.addFolder({ title: 'Lamp Cone', expanded: false });
+        coneFolder.addBinding(this._params, 'coneRadius', { min: 0.02, max: 0.5, step: 0.01 });
+        coneFolder.addBinding(this._params, 'coneHeight', { min: 0.05, max: 1, step: 0.01 });
+        coneFolder.on('change', () => this._applyConeParams());
+        const materialFolder = lampFolder.addFolder({ title: 'Lamp Material', expanded: false });
+        materialFolder.addBinding(this._material, 'color', { color: { type: 'float' } });
+        materialFolder.addBinding(this._material, 'emissive', { color: { type: 'float' } });
+        materialFolder.addBinding(this._material, 'roughness', { min: 0, max: 1, step: 0.01 });
+        const lightFolder = lampFolder.addFolder({ title: 'Lamp Spot Light', expanded: false });
+        lightFolder.addBinding(this._light, 'color', { color: { type: 'float' } });
+        lightFolder.addBinding(this._light, 'angle', { min: 0.05, max: Math.PI / 2, step: 0.01 });
+        lightFolder.addBinding(this._light, 'penumbra', { min: 0, max: 1, step: 0.01 });
     }
 }

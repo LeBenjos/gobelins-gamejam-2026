@@ -253,6 +253,7 @@ export default class WaterThreeActor extends ThreeActorBase {
             step: 0.01,
         });
         waterFolder.addBinding(this._material, 'wireframe');
+        this._material.setupDebug(waterFolder);
         this._rainRipples.setupDebug(waterFolder);
         this._waves.setupDebug(waterFolder);
     }

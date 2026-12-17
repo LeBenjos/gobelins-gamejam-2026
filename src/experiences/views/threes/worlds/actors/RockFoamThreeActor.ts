@@ -3,17 +3,20 @@ import type FoamThreeShader from '@/shaders/threes/FoamThreeShader';
 import type RocksThreeActor from '@/views/threes/worlds/actors/RocksThreeActor';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import { AdditiveBlending, InstancedMesh, Matrix4, PlaneGeometry, Vector3 } from 'three';
-import { abs, float, max, smoothstep, uv } from 'three/tsl';
-import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
+import { abs, float, max, renderGroup, smoothstep, uniform, uv } from 'three/tsl';
+import { MeshBasicNodeMaterial, type Node, type UniformNode } from 'three/webgpu';
 import type { FolderApi } from 'tweakpane';
 
 export default class RockFoamThreeActor extends ThreeActorBase {
     private static readonly _SEGMENTS: number = 6;
     private static readonly _HALF_SIDE: number = 0.5;
-    private static readonly _MARGIN: number = 0.45;
+    private static readonly _DEFAULT_MARGIN: number = 0.45;
     private static readonly _UP: Vector3 = new Vector3(0, 1, 0);
 
     private readonly _foam: FoamThreeShader;
+    private readonly _margin: UniformNode<'float', number> = uniform(RockFoamThreeActor._DEFAULT_MARGIN).setGroup(
+        renderGroup
+    );
     private readonly _geometry: PlaneGeometry;
     private readonly _material: MeshBasicNodeMaterial;
     private readonly _mesh: InstancedMesh;
@@ -53,10 +56,9 @@ export default class RockFoamThreeActor extends ThreeActorBase {
     }
 
     private _generateRingNode(): Node<'float'> {
-        const reach = RockFoamThreeActor._HALF_SIDE + RockFoamThreeActor._MARGIN;
-        const side = RockFoamThreeActor._HALF_SIDE / reach;
+        const side = float(RockFoamThreeActor._HALF_SIDE).div(this._margin.add(RockFoamThreeActor._HALF_SIDE));
         const outside = max(abs(uv().mul(2).sub(1)).sub(side), 0).length();
-        return float(1).sub(smoothstep(0, 1 - side, outside));
+        return float(1).sub(smoothstep(0, float(1).sub(side), outside));
     }
 
     private _generateMesh(): InstancedMesh {
@@ -92,7 +94,7 @@ export default class RockFoamThreeActor extends ThreeActorBase {
     };
 
     private _updateInstances(): void {
-        const reach = RockFoamThreeActor._HALF_SIDE + RockFoamThreeActor._MARGIN;
+        const reach = RockFoamThreeActor._HALF_SIDE + this._margin.value;
         for (let index = 0; index < RocksModel.count; index++) {
             this._rocks.getRockMatrix(index, this._rockMatrix);
             const elements = this._rockMatrix.elements;
@@ -126,6 +128,11 @@ export default class RockFoamThreeActor extends ThreeActorBase {
     public override setupDebug(folder: FolderApi): void {
         const foamFolder = folder.addFolder({ title: 'Rock Foam', expanded: false });
         super.setupDebug(foamFolder);
+        foamFolder
+            .addBinding(this._margin, 'value', { label: 'margin', min: 0, max: 2, step: 0.01 })
+            .on('change', () => {
+                this._isDirty = true;
+            });
         this._foam.setupDebug(foamFolder);
     }
 }

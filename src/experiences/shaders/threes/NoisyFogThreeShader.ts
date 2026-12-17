@@ -90,10 +90,32 @@ interface NoisyFogParams {
     fogZoneGlowFar: number;
     lanternClear: number;
     lanternGlow: number;
+    lostFadeStart: number;
+    waterlineLanternGlow: number;
+    waterlineGlowBottom: number;
+    waterlineGlowTop: number;
+    horizonEdgeBelow: number;
+    horizonEdgeAbove: number;
+    cloudReliefMin: number;
+    cloudReliefMax: number;
+    cloudBellyShade: number;
+    cloudBillowShade: number;
+    cloudDensity: number;
+    cloudBacklightScatter: number;
+    cloudGapSky: number;
+    cloudDetailScale: number;
+    cloudBase: number;
+    cloudOpacity: number;
+    cloudReliefStep: number;
+    cloudBaseLight: number;
+    cloudTopLight: number;
+    cloudLightElevation: number;
+    bankTiles: number;
+    puffTiles: number;
 }
 
 interface CloudRing {
-    tiles: number;
+    tiles: Node<'float'>;
     height: Node<'float'>;
     cover: Node<'float'>;
     drift: Node<'float'>;
@@ -108,30 +130,8 @@ export default class NoisyFogThreeShader {
     private static readonly _DEFAULT_LIT_GLOW_CORE_COLOR: number = 0xc8c8c8;
     private static readonly _DEFAULT_FLASH_COLOR: number = 0x2a2e36;
     private static readonly _DEFAULT_CLOUD_COLOR: number = 0x808080;
-    private static readonly _LOST_FADE_START: number = 0.7;
-    private static readonly _WATERLINE_LANTERN_GLOW: number = 0.2;
-    private static readonly _WATERLINE_GLOW_BOTTOM: number = 0.4;
-    private static readonly _WATERLINE_GLOW_TOP: number = 3;
     private static readonly _CLOUD_TEXTURE_SIZE: number = 256;
     private static readonly _CLOUD_SEED: number = 7;
-    private static readonly _CLOUD_RELIEF_MIN: number = 0.15;
-    private static readonly _CLOUD_RELIEF_MAX: number = 2;
-    private static readonly _CLOUD_BELLY_SHADE: number = 0.4;
-    private static readonly _CLOUD_BILLOW_SHADE: number = 0.8;
-    private static readonly _CLOUD_DENSITY: number = 3;
-    private static readonly _CLOUD_BACKLIGHT_SCATTER: number = 0.6;
-    private static readonly _CLOUD_GAP_SKY: number = 0.3;
-    private static readonly _CLOUD_DETAIL_SCALE: number = 4;
-    private static readonly _CLOUD_BASE: number = 0.015;
-    private static readonly _CLOUD_OPACITY: number = 0.85;
-    private static readonly _CLOUD_RELIEF_STEP: number = 0.04;
-    private static readonly _CLOUD_BASE_LIGHT: number = 1.4;
-    private static readonly _CLOUD_TOP_LIGHT: number = 0.5;
-    private static readonly _CLOUD_LIGHT_ELEVATION: number = 0.8;
-    private static readonly _BANK_TILES: number = 3;
-    private static readonly _PUFF_TILES: number = 8;
-    private static readonly _HORIZON_EDGE_BELOW: number = -0.01;
-    private static readonly _HORIZON_EDGE_ABOVE: number = 0.04;
     private static readonly _NOISE_TEXTURE_SIZE: number = 32;
     private static readonly _NOISE_PERIOD: number = 4;
     private static readonly _NOISE_OCTAVES: number = 3;
@@ -182,6 +182,28 @@ export default class NoisyFogThreeShader {
         fogZoneGlowFar: 25,
         lanternClear: 0.4,
         lanternGlow: 0.8,
+        lostFadeStart: 0.7,
+        waterlineLanternGlow: 0.2,
+        waterlineGlowBottom: 0.4,
+        waterlineGlowTop: 3,
+        horizonEdgeBelow: -0.01,
+        horizonEdgeAbove: 0.04,
+        cloudReliefMin: 0.15,
+        cloudReliefMax: 2,
+        cloudBellyShade: 0.4,
+        cloudBillowShade: 0.8,
+        cloudDensity: 3,
+        cloudBacklightScatter: 0.6,
+        cloudGapSky: 0.3,
+        cloudDetailScale: 4,
+        cloudBase: 0.015,
+        cloudOpacity: 0.85,
+        cloudReliefStep: 0.04,
+        cloudBaseLight: 1.4,
+        cloudTopLight: 0.5,
+        cloudLightElevation: 0.8,
+        bankTiles: 3,
+        puffTiles: 8,
     };
 
     private readonly _params: NoisyFogParams = { ...NoisyFogThreeShader._DEFAULT_PARAMS };
@@ -251,6 +273,28 @@ export default class NoisyFogThreeShader {
     private readonly _glowCenter: UniformNode<'vec3', Vector3> = uniform(new Vector3()).setGroup(renderGroup);
     private readonly _lanternClear: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
     private readonly _lanternGlow: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _lostFadeStart: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _waterlineLanternGlow: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _waterlineGlowBottom: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _waterlineGlowTop: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _horizonEdgeBelow: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _horizonEdgeAbove: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _cloudReliefMin: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _cloudReliefMax: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _cloudBellyShade: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _cloudBillowShade: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _cloudDensity: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _cloudBacklightScatter: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _cloudGapSky: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _cloudDetailScale: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _cloudBase: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _cloudOpacity: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _cloudReliefStep: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _cloudBaseLight: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _cloudTopLight: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _cloudLightElevation: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _bankTiles: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _puffTiles: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
     private readonly _lampBeam: LampBeamThreeShader;
     private readonly _lantern: LanternThreeShader;
     private readonly _ghostLights: GhostLightsThreeShader;
@@ -301,6 +345,28 @@ export default class NoisyFogThreeShader {
         this._puffDrift.value = params.puffDrift;
         this._lanternClear.value = params.lanternClear;
         this._lanternGlow.value = params.lanternGlow;
+        this._lostFadeStart.value = params.lostFadeStart;
+        this._waterlineLanternGlow.value = params.waterlineLanternGlow;
+        this._waterlineGlowBottom.value = params.waterlineGlowBottom;
+        this._waterlineGlowTop.value = params.waterlineGlowTop;
+        this._horizonEdgeBelow.value = params.horizonEdgeBelow;
+        this._horizonEdgeAbove.value = params.horizonEdgeAbove;
+        this._cloudReliefMin.value = params.cloudReliefMin;
+        this._cloudReliefMax.value = params.cloudReliefMax;
+        this._cloudBellyShade.value = params.cloudBellyShade;
+        this._cloudBillowShade.value = params.cloudBillowShade;
+        this._cloudDensity.value = params.cloudDensity;
+        this._cloudBacklightScatter.value = params.cloudBacklightScatter;
+        this._cloudGapSky.value = params.cloudGapSky;
+        this._cloudDetailScale.value = params.cloudDetailScale;
+        this._cloudBase.value = params.cloudBase;
+        this._cloudOpacity.value = params.cloudOpacity;
+        this._cloudReliefStep.value = params.cloudReliefStep;
+        this._cloudBaseLight.value = params.cloudBaseLight;
+        this._cloudTopLight.value = params.cloudTopLight;
+        this._cloudLightElevation.value = params.cloudLightElevation;
+        this._bankTiles.value = params.bankTiles;
+        this._puffTiles.value = params.puffTiles;
     }
 
     private _generateNoiseTexture(): Data3DTexture {
@@ -325,11 +391,7 @@ export default class NoisyFogThreeShader {
     }
 
     public getAboveHorizonNode(direction: Node<'vec3'>): Node<'float'> {
-        return smoothstep(
-            NoisyFogThreeShader._HORIZON_EDGE_BELOW,
-            NoisyFogThreeShader._HORIZON_EDGE_ABOVE,
-            direction.y
-        );
+        return smoothstep(this._horizonEdgeBelow, this._horizonEdgeAbove, direction.y);
     }
 
     public getGlowNode(direction: Node<'vec3'>): Node<'vec3'> {
@@ -355,7 +417,7 @@ export default class NoisyFogThreeShader {
             .mul(dot(direction, lightDirection).max(0).pow(this._glowCoreSharpness))
             .mul(this.getAboveHorizonNode(direction));
         return this._getCloudsNode(direction, halo, ambientColor)
-            .mul(smoothstep(NoisyFogThreeShader._HORIZON_EDGE_BELOW, this._glowHorizonFade, direction.y))
+            .mul(smoothstep(this._horizonEdgeBelow, this._glowHorizonFade, direction.y))
             .add(core);
     }
 
@@ -365,20 +427,18 @@ export default class NoisyFogThreeShader {
         ambientColor: Node<'vec3'>
     ): Node<'vec3'> {
         const bank = this._getRingNode(direction, backlight, ambientColor, {
-            tiles: NoisyFogThreeShader._BANK_TILES,
+            tiles: this._bankTiles,
             height: this._bankTop,
             cover: this._bankCover,
             drift: this._bankDrift,
         });
         const puffs = this._getRingNode(direction, backlight, ambientColor, {
-            tiles: NoisyFogThreeShader._PUFF_TILES,
+            tiles: this._puffTiles,
             height: this._puffHeight,
             cover: this._puffCover,
             drift: this._puffDrift,
         });
-        const gap = ambientColor
-            .mul(this._glowSky.mul(NoisyFogThreeShader._CLOUD_GAP_SKY))
-            .add(this._glowColor.mul(backlight));
+        const gap = ambientColor.mul(this._glowSky.mul(this._cloudGapSky)).add(this._glowColor.mul(backlight));
         const bankCover = bank.a.mul(this._cloudVisibility);
         const overcastFlash = this._flashColor
             .mul(this._flash.mul(this._cloudFlash))
@@ -392,29 +452,29 @@ export default class NoisyFogThreeShader {
         ambientColor: Node<'vec3'>,
         ring: CloudRing
     ): Node<'vec4'> {
-        const turn = ring.tiles / (Math.PI * 2);
+        const turn = ring.tiles.div(Math.PI * 2);
         const drift = vec2(this._time.mul(ring.drift), 0);
         const uv = vec2(atan(direction.x, direction.z), direction.y).mul(turn).add(drift);
         const shape = this._getRingShapeNode(this._sampleCloudsNode(uv, float(0)).r, direction.y, ring);
-        const detailUv = uv.mul(NoisyFogThreeShader._CLOUD_DETAIL_SCALE).add(drift);
+        const detailUv = uv.mul(this._cloudDetailScale).add(drift);
         const detail = this._sampleCloudsNode(detailUv, float(0)).g;
-        const base = smoothstep(0, NoisyFogThreeShader._CLOUD_BASE, direction.y);
+        const base = smoothstep(0, this._cloudBase, direction.y);
         const density = this._getErodedNode(shape, detail).mul(base);
-        const step = ring.height.mul(NoisyFogThreeShader._CLOUD_RELIEF_STEP);
+        const step = ring.height.mul(this._cloudReliefStep);
         const below = this._sampleCloudsNode(uv.sub(vec2(0, step.mul(turn))), float(0)).r;
         const relief = shape
             .sub(this._getRingShapeNode(below, direction.y.sub(step), ring))
             .mul(this._cloudRelief)
             .add(1)
-            .clamp(NoisyFogThreeShader._CLOUD_RELIEF_MIN, NoisyFogThreeShader._CLOUD_RELIEF_MAX);
+            .clamp(this._cloudReliefMin, this._cloudReliefMax);
         const height = mix(
-            float(NoisyFogThreeShader._CLOUD_BASE_LIGHT),
-            float(NoisyFogThreeShader._CLOUD_TOP_LIGHT),
-            direction.y.div(NoisyFogThreeShader._CLOUD_LIGHT_ELEVATION).clamp(0, 1)
+            this._cloudBaseLight,
+            this._cloudTopLight,
+            direction.y.div(this._cloudLightElevation).clamp(0, 1)
         );
         const shade = relief.mul(this._getBillowShadeNode(detail)).mul(height);
         const layer = this._getCloudLayerNode(density, backlight, ambientColor, shade);
-        return vec4(layer.rgb, layer.a.mul(NoisyFogThreeShader._CLOUD_OPACITY));
+        return vec4(layer.rgb, layer.a.mul(this._cloudOpacity));
     }
 
     private _getRingShapeNode(shape: Node<'float'>, elevation: Node<'float'>, ring: CloudRing): Node<'float'> {
@@ -428,11 +488,9 @@ export default class NoisyFogThreeShader {
         shade: Node<'float'>
     ): Node<'vec4'> {
         const transmittance = exp(density.mul(this._cloudThickness).negate());
-        const belly = float(1).sub(density.mul(NoisyFogThreeShader._CLOUD_BELLY_SHADE));
+        const belly = float(1).sub(density.mul(this._cloudBellyShade));
         const ambient = this._glowSky.mul(this._cloudAmbient).mul(belly).add(this._glowSky.mul(this._cloudGlow));
-        const silver = backlight.mul(
-            this._cloudSilver.mul(transmittance).add(NoisyFogThreeShader._CLOUD_BACKLIGHT_SCATTER)
-        );
+        const silver = backlight.mul(this._cloudSilver.mul(transmittance).add(this._cloudBacklightScatter));
         const color = ambientColor
             .mul(ambient)
             .add(this._glowColor.mul(silver))
@@ -442,7 +500,7 @@ export default class NoisyFogThreeShader {
     }
 
     private _getBillowShadeNode(detail: Node<'float'>): Node<'float'> {
-        return mix(float(1).sub(NoisyFogThreeShader._CLOUD_BILLOW_SHADE), float(1), detail);
+        return mix(float(1).sub(this._cloudBillowShade), float(1), detail);
     }
 
     private _getCoverageNode(shape: Node<'float'>, cover: Node<'float'>): Node<'float'> {
@@ -451,7 +509,7 @@ export default class NoisyFogThreeShader {
 
     private _getErodedNode(shape: Node<'float'>, detail: Node<'float'>): Node<'float'> {
         const erosion = float(1).sub(detail).mul(this._cloudErosion);
-        return shape.sub(erosion).div(float(1).sub(erosion)).max(0).mul(NoisyFogThreeShader._CLOUD_DENSITY);
+        return shape.sub(erosion).div(float(1).sub(erosion)).max(0).mul(this._cloudDensity);
     }
 
     private _sampleCloudsNode(uv: Node<'vec2'>, lod: Node<'float'>): Node<'vec4'> {
@@ -466,7 +524,7 @@ export default class NoisyFogThreeShader {
     }
 
     public getLostInFogNode(): Node<'float'> {
-        const fadeStart = this._glowFar.mul(NoisyFogThreeShader._LOST_FADE_START);
+        const fadeStart = this._glowFar.mul(this._lostFadeStart);
         return smoothstep(fadeStart, this._glowFar, positionView.z.negate());
     }
 
@@ -488,13 +546,9 @@ export default class NoisyFogThreeShader {
             .mul(this._lanternGlow)
             .mul(
                 mix(
-                    float(NoisyFogThreeShader._WATERLINE_LANTERN_GLOW),
+                    this._waterlineLanternGlow,
                     float(1),
-                    smoothstep(
-                        NoisyFogThreeShader._WATERLINE_GLOW_BOTTOM,
-                        NoisyFogThreeShader._WATERLINE_GLOW_TOP,
-                        positionWorld.y
-                    )
+                    smoothstep(this._waterlineGlowBottom, this._waterlineGlowTop, positionWorld.y)
                 )
             );
         const scatter = light.max(lanternGlow).mul(this._scatter).mul(noise.mul(2));
@@ -504,7 +558,7 @@ export default class NoisyFogThreeShader {
     private _getHorizonGlowNode(direction: Node<'vec3'>, buildUp: Node<'float'>): Node<'vec3'> {
         return Fn(() => {
             const glow = this._getFogZoneGlowNode(direction).toVar();
-            If(direction.y.greaterThan(NoisyFogThreeShader._HORIZON_EDGE_BELOW), () => {
+            If(direction.y.greaterThan(this._horizonEdgeBelow), () => {
                 glow.addAssign(this._getSkyGlowNode(direction).mul(this._fogZoneWeight.oneMinus()));
             });
             return glow.mul(buildUp);
@@ -618,6 +672,37 @@ export default class NoisyFogThreeShader {
         fogFolder.addBinding(this._params, 'lanternClear', { min: 0, max: 1, step: 0.01 });
         fogFolder.addBinding(this._params, 'lanternGlow', { min: 0, max: 1, step: 0.01 });
         fogFolder.on('change', () => this._applyParams());
+        const driftFolder = fogFolder.addFolder({ title: 'Fog Drift', expanded: false });
+        driftFolder.addBinding(this._params, 'driftX', { min: -0.5, max: 0.5, step: 0.005 });
+        driftFolder.addBinding(this._params, 'driftY', { min: -0.5, max: 0.5, step: 0.005 });
+        driftFolder.addBinding(this._params, 'driftZ', { min: -0.5, max: 0.5, step: 0.005 });
+        driftFolder.on('change', () => this._applyParams());
+        const horizonFolder = fogFolder.addFolder({ title: 'Horizon And Waterline', expanded: false });
+        const cloudsFolder = fogFolder.addFolder({ title: 'Cloud Details', expanded: false });
+        horizonFolder.addBinding(this._params, 'lostFadeStart', { min: 0, max: 1, step: 0.01 });
+        horizonFolder.addBinding(this._params, 'waterlineLanternGlow', { min: 0, max: 1, step: 0.01 });
+        horizonFolder.addBinding(this._params, 'waterlineGlowBottom', { min: -2, max: 10, step: 0.05 });
+        horizonFolder.addBinding(this._params, 'waterlineGlowTop', { min: 0, max: 20, step: 0.05 });
+        horizonFolder.addBinding(this._params, 'horizonEdgeBelow', { min: -0.5, max: 0.5, step: 0.005 });
+        horizonFolder.addBinding(this._params, 'horizonEdgeAbove', { min: -0.5, max: 0.5, step: 0.005 });
+        horizonFolder.on('change', () => this._applyParams());
+        cloudsFolder.addBinding(this._params, 'cloudReliefMin', { min: 0, max: 2, step: 0.01 });
+        cloudsFolder.addBinding(this._params, 'cloudReliefMax', { min: 0.5, max: 10, step: 0.05 });
+        cloudsFolder.addBinding(this._params, 'cloudBellyShade', { min: 0, max: 2, step: 0.01 });
+        cloudsFolder.addBinding(this._params, 'cloudBillowShade', { min: 0, max: 1, step: 0.01 });
+        cloudsFolder.addBinding(this._params, 'cloudDensity', { min: 0, max: 10, step: 0.05 });
+        cloudsFolder.addBinding(this._params, 'cloudBacklightScatter', { min: 0, max: 5, step: 0.05 });
+        cloudsFolder.addBinding(this._params, 'cloudGapSky', { min: 0, max: 2, step: 0.01 });
+        cloudsFolder.addBinding(this._params, 'cloudDetailScale', { min: 0.5, max: 16, step: 0.1 });
+        cloudsFolder.addBinding(this._params, 'cloudBase', { min: 0.001, max: 0.3, step: 0.001 });
+        cloudsFolder.addBinding(this._params, 'cloudOpacity', { min: 0, max: 1, step: 0.01 });
+        cloudsFolder.addBinding(this._params, 'cloudReliefStep', { min: 0.005, max: 0.3, step: 0.005 });
+        cloudsFolder.addBinding(this._params, 'cloudBaseLight', { min: 0, max: 5, step: 0.05 });
+        cloudsFolder.addBinding(this._params, 'cloudTopLight', { min: 0, max: 5, step: 0.05 });
+        cloudsFolder.addBinding(this._params, 'cloudLightElevation', { min: 0.05, max: 2, step: 0.01 });
+        cloudsFolder.addBinding(this._params, 'bankTiles', { min: 1, max: 12, step: 1 });
+        cloudsFolder.addBinding(this._params, 'puffTiles', { min: 1, max: 24, step: 1 });
+        cloudsFolder.on('change', () => this._applyParams());
     }
 
     public get node(): Node {
