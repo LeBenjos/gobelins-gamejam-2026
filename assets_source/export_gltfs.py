@@ -5,6 +5,7 @@ import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 OUTPUT_FOLDER = os.path.join(os.path.dirname(bpy.data.filepath), '..', 'public', 'assets', 'gltfs')
 UP = Vector((0, 0, 1))
@@ -15,6 +16,9 @@ WATER_MASK_NAME = 'WaterMask'
 HULL_LENGTH_SHARE = 0.9
 RIM_RADIUS = 0.04
 BOAT_MIN_PART_AREA = 0.1
+DETAIL_MIN_THICKNESS = 0.025
+DETAIL_SUPPORT_DISTANCE = 0.005
+BOAT_FINISH_NAME = 'Finitions'
 MAX_ROCK_TRIANGLES = 128
 ROCK_TRIANGLES = 48
 ROCK_VOXELS = 10
@@ -240,12 +244,77 @@ def delete_vertices(mesh, indices):
     trimmed.free()
 
 
-def remove_small_parts(mesh):
+def get_part_areas(mesh):
     roots = get_welded_part_roots(mesh)
     polygon_roots = [roots[polygon.vertices[0]] for polygon in mesh.polygons]
     polygon_areas = [polygon.area for polygon in mesh.polygons]
-    areas = np.bincount(polygon_roots, weights=polygon_areas, minlength=len(roots))
+    return roots, np.bincount(polygon_roots, weights=polygon_areas, minlength=len(roots))
+
+
+def remove_small_parts(mesh):
+    roots, areas = get_part_areas(mesh)
     delete_vertices(mesh, np.flatnonzero(areas[roots] < BOAT_MIN_PART_AREA))
+
+
+def keep_details(mesh):
+    roots, areas = get_part_areas(mesh)
+    coordinates = get_coordinates(mesh)
+    lengths = np.ones(len(roots))
+    for root in np.unique(roots):
+        lengths[root] = np.ptp(coordinates[roots == root], axis=0).max()
+    thicknesses = areas / (math.pi * lengths)
+    is_detail = (areas < BOAT_MIN_PART_AREA) & (thicknesses >= DETAIL_MIN_THICKNESS)
+    delete_vertices(mesh, np.flatnonzero(~is_detail[roots]))
+
+
+def get_surface(mesh):
+    vertices = [vertex.co.copy() for vertex in mesh.vertices]
+    return BVHTree.FromPolygons(vertices, [polygon.vertices[:] for polygon in mesh.polygons])
+
+
+def get_support(intact, points):
+    return min((intact.find_nearest(Vector(point)) for point in points), key=lambda hit: hit[3])[0]
+
+
+def attach_details(boat, details, intact):
+    look = get_surface(boat.data)
+    coordinates = get_coordinates(details)
+    roots = get_welded_part_roots(details)
+    detached = []
+    for root in np.unique(roots):
+        indices = np.flatnonzero(roots == root)
+        if look.find_nearest(get_support(intact, coordinates[indices]))[3] > DETAIL_SUPPORT_DISTANCE:
+            detached.extend(indices)
+    attached = details.copy()
+    delete_vertices(attached, detached)
+    append_mesh(boat.data, attached)
+    bpy.data.meshes.remove(attached)
+
+
+def append_mesh(mesh, addition):
+    joined = bmesh.new()
+    joined.from_mesh(mesh)
+    joined.from_mesh(addition)
+    joined.to_mesh(mesh)
+    joined.free()
+
+
+def remove_copy(copy):
+    mesh = copy.data
+    bpy.data.objects.remove(copy)
+    bpy.data.meshes.remove(mesh)
+
+
+def add_details(boats, asset_from_world):
+    details = copy_baked('Bateau', asset_from_world)
+    keep_details(details.data)
+    finish = copy_baked(BOAT_FINISH_NAME, asset_from_world)
+    append_mesh(details.data, finish.data)
+    remove_copy(finish)
+    intact = get_surface(boats[0].data)
+    for boat in boats:
+        attach_details(boat, details.data, intact)
+    remove_copy(details)
 
 
 def remove_debris(mesh):
@@ -359,6 +428,7 @@ def export(file_name, copies, extras=False):
 
 boat_frame = get_boat_frame()
 boats = [copy_boat(name, boat_frame) for name in ('Bateau', 'BateauAbime', 'BateauCasse')]
+add_details(boats, boat_frame)
 export(
     'boat.glb',
     [

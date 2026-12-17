@@ -34,6 +34,8 @@ interface Debris {
     spinAxis: Vector3;
     spinSpeed: number;
     age: number;
+    isThrown: boolean;
+    isFlying: boolean;
 }
 
 export default class HullDebrisThreeBehavior extends ThreeBehaviorBase {
@@ -70,7 +72,7 @@ export default class HullDebrisThreeBehavior extends ThreeBehaviorBase {
     private readonly _breakOrigin = new Vector3();
     private readonly _dustOrigin = new Vector3();
     private readonly _dustVelocity = new Vector3();
-    private _level = 0;
+    private _wear = 0;
     private _flyingCount = 0;
 
     constructor(target: Object3D, levels: readonly (readonly Mesh[])[], dust: Sprite, dustMaterial: DustThreeMaterial) {
@@ -92,6 +94,8 @@ export default class HullDebrisThreeBehavior extends ThreeBehaviorBase {
             spinAxis: new Vector3(),
             spinSpeed: 0,
             age: 0,
+            isThrown: false,
+            isFlying: false,
         };
     }
 
@@ -104,7 +108,6 @@ export default class HullDebrisThreeBehavior extends ThreeBehaviorBase {
     public override reset(): void {
         super.reset();
         this._removeCallbacks();
-        this._level = this._getLevel();
         this._hideAll();
     }
 
@@ -121,32 +124,36 @@ export default class HullDebrisThreeBehavior extends ThreeBehaviorBase {
         this._launchAtBreak();
     };
 
-    private _getLevel(): number {
-        return HullModel.getDamageLevel(this._levels.length + 1);
-    }
-
     private _hideAll(): void {
         for (const debris of this._debris) {
             debris.mesh.visible = false;
             debris.mesh.position.copy(debris.restPosition);
             debris.mesh.quaternion.copy(debris.restQuaternion);
+            debris.isThrown = false;
+            debris.isFlying = false;
         }
+        this._wear = 0;
         this._flyingCount = 0;
         this._dustMaterial.clear();
         this._dust.count = 0;
     }
 
-    private _updateLevel(): void {
-        const level = this._getLevel();
-        if (level < this._level) {
-            this._level = level;
-            this._hideAll();
+    private _updateWear(): void {
+        const wear = HullModel.wear * this._levels.length;
+        if (wear === this._wear) return;
+        if (wear < this._wear) this._hideAll();
+        this._wear = wear;
+        this._readTarget();
+        for (const [index, levelDebris] of this._levels.entries()) {
+            this._updateLevel(levelDebris, MathUtils.clamp(wear - index, 0, 1));
         }
-        while (this._level < level) {
-            const levelDebris = this._levels[this._level];
-            if (!levelDebris) throw new Error('[HullDebrisThreeBehavior]: no debris for this damage level');
-            this._launch(levelDebris);
-            this._level++;
+    }
+
+    private _updateLevel(levelDebris: readonly Debris[], share: number): void {
+        const thrownCount = Math.round(share * levelDebris.length);
+        for (const [index, debris] of levelDebris.entries()) {
+            if (index >= thrownCount) debris.mesh.visible = share > 0;
+            else if (!debris.isThrown) this._launchFromHull(debris);
         }
     }
 
@@ -157,12 +164,9 @@ export default class HullDebrisThreeBehavior extends ThreeBehaviorBase {
         this._localFromWorldQuaternion.copy(this._targetQuaternion).invert();
     }
 
-    private _launch(levelDebris: readonly Debris[]): void {
-        this._readTarget();
-        for (const debris of levelDebris) {
-            this._outward.set(debris.restPosition.x, 0, debris.restPosition.z).normalize();
-            this._launchPiece(debris, debris.restPosition, this._outward);
-        }
+    private _launchFromHull(debris: Debris): void {
+        this._outward.set(debris.restPosition.x, 0, debris.restPosition.z).normalize();
+        this._launchPiece(debris, debris.restPosition, this._outward);
     }
 
     private _launchAtBreak(): void {
@@ -188,7 +192,9 @@ export default class HullDebrisThreeBehavior extends ThreeBehaviorBase {
         debris.spinAxis.randomDirection();
         debris.spinSpeed = this._params.spinSpeed * this._getSpread();
         debris.age = 0;
-        if (!debris.mesh.visible) this._flyingCount++;
+        debris.isThrown = true;
+        if (!debris.isFlying) this._flyingCount++;
+        debris.isFlying = true;
         debris.mesh.visible = true;
         this._emitDust(debris.position);
     }
@@ -213,6 +219,7 @@ export default class HullDebrisThreeBehavior extends ThreeBehaviorBase {
     private _move(debris: Debris, dt: number): void {
         debris.age += dt;
         if (debris.age > this._params.lifetime) {
+            debris.isFlying = false;
             debris.mesh.visible = false;
             this._flyingCount--;
             return;
@@ -236,11 +243,11 @@ export default class HullDebrisThreeBehavior extends ThreeBehaviorBase {
     }
 
     public override update(dt: number): void {
-        this._updateLevel();
+        this._updateWear();
         if (this._dust.count > 0) this._updateDust(dt);
         if (this._flyingCount === 0) return;
         this._readTarget();
-        for (const debris of this._debris) if (debris.mesh.visible) this._move(debris, dt);
+        for (const debris of this._debris) if (debris.isFlying) this._move(debris, dt);
     }
 
     public override setupDebug(folder: FolderApi): void {

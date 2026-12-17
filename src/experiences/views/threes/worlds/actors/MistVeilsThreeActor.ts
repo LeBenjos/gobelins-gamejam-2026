@@ -72,7 +72,7 @@ export default class MistVeilsThreeActor extends ThreeActorBase {
         recycleDistance: 62,
         behind: 24,
         drift: 0.5,
-        fogZoneOpacity: 3,
+        fogZoneOpacity: 10,
     };
 
     private readonly _noisyFog: NoisyFogThreeShader;

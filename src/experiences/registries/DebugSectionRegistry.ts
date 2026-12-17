@@ -29,6 +29,7 @@ class DebugSectionRegistry {
                 'Lighthouse',
                 'Lighthouse glow',
                 'Mist around the lighthouse',
+                'Fog',
                 'Clouds',
                 'Camera',
             ],

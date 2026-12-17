@@ -73,9 +73,9 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
         { rate: 1.5, phase: 0.2, weight: 0.4 },
     ];
     private static readonly _DEFAULT_PARAMS: GameCameraParams = {
-        distance: 18,
-        height: 7,
-        lookAhead: 30,
+        distance: 8.5,
+        height: 3,
+        lookAhead: 5,
         positionResponse: 4,
         headingResponse: 2,
         orbitDistance: 9,
