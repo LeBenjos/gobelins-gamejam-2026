@@ -200,6 +200,7 @@ class GameManager {
 
     private readonly _onForcedZoneChange = (): void => {
         this._generateZones(LevelModel.seed);
+        ZoneModel.reset();
         RocksModel.reset();
         this._writeUrlZone();
     };
