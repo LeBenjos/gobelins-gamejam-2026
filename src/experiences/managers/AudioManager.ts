@@ -10,24 +10,32 @@ import DebugManager from '@/managers/DebugManager';
 import DomKeyboardManager from '@/managers/doms/DomKeyboardManager';
 import DomPointerManager from '@/managers/doms/DomPointerManager';
 import GameManager from '@/managers/GameManager';
+import GyroDynamoManager from '@/managers/GyroDynamoManager';
 import TickerManager from '@/managers/TickerManager';
 import BoatModel from '@/models/BoatModel';
 import GameModel from '@/models/GameModel';
+import HornModel from '@/models/HornModel';
 import HullModel from '@/models/HullModel';
 import LampModel from '@/models/LampModel';
 import LevelModel from '@/models/LevelModel';
 import LighthouseModel from '@/models/LighthouseModel';
+import RocksModel from '@/models/RocksModel';
+import StormModel from '@/models/StormModel';
+import ViewpointModel from '@/models/ViewpointModel';
 import MusicRegistry from '@/registries/MusicRegistry';
 import SoundRegistry from '@/registries/SoundRegistry';
 import { Action } from '@benjos/cookware';
 import { MathUtils, Vector3, type Object3D } from 'three';
 import type { FolderApi } from 'tweakpane';
 import AudioAmbience from './audios/AudioAmbience';
+import AudioBoat from './audios/AudioBoat';
 import AudioEmitter from './audios/AudioEmitter';
+import AudioLamp from './audios/AudioLamp';
 import AudioMixer from './audios/AudioMixer';
 import AudioMusic from './audios/AudioMusic';
 import AudioSpatial from './audios/AudioSpatial';
-import AudioVoices from './audios/AudioVoices';
+import AudioVariants from './audios/AudioVariants';
+import AudioVoices, { type VoiceOptions } from './audios/AudioVoices';
 
 type AudioId = SoundId | MusicId | MusicLayerId;
 
@@ -62,6 +70,25 @@ interface AudioDebugParams {
 }
 
 interface AudioManagerParams {
+    menuStorm: number;
+    menuLevel: number;
+    finishedLevel: number;
+    bedMixStart: number;
+    bedMixEnd: number;
+    bedMixResponse: number;
+    wavesBase: number;
+    wavesStorm: number;
+    rainBase: number;
+    rainStorm: number;
+    sinkDuck: number;
+    sinkDuckRecovery: number;
+    sinkDelay: number;
+    thunderMinDelay: number;
+    thunderMaxDelay: number;
+    thunderBase: number;
+    thunderStorm: number;
+    impactMinInterval: number;
+    calibrationEngineLevel: number;
     progressWeight: number;
     damageWeight: number;
     darknessWeight: number;
@@ -70,6 +97,7 @@ interface AudioManagerParams {
 class AudioManager {
     private static readonly _DEBUG_TITLE: string = 'Audio';
     private static readonly _FETCHED_PROGRESS: number = 0.5;
+    private static readonly _MAX_CUTOFF: number = 20000;
     private static readonly _DEBUG_SPATIAL_SIDE_DISTANCE: number = 15;
     private static readonly _DEBUG_SPATIAL_FORWARD_DISTANCE: number = 5;
     private static readonly _GAME_STATE_MUSIC: Readonly<Record<GameState, MusicId | null>> = {
@@ -78,12 +106,40 @@ class AudioManager {
         [GameState.TUTORIAL]: null,
         [GameState.READY]: null,
         [GameState.INTRO]: null,
-        [GameState.SAILING]: MusicId.MUSIC_TEMPLATE_SAILING,
-        [GameState.REPAIR]: MusicId.MUSIC_TEMPLATE_REPAIR,
+        [GameState.SAILING]: null,
+        [GameState.REPAIR]: null,
         [GameState.OUTRO]: null,
         [GameState.GAME_OVER]: null,
     };
+    private static readonly _THUNDER_IDS: readonly SoundId[] = [
+        SoundId.THUNDER_1,
+        SoundId.THUNDER_2,
+        SoundId.THUNDER_3,
+        SoundId.THUNDER_4,
+        SoundId.THUNDER_5,
+        SoundId.THUNDER_6,
+        SoundId.THUNDER_7,
+    ];
     private static readonly _DEFAULT_PARAMS: AudioManagerParams = {
+        menuStorm: 0.6,
+        menuLevel: 0.6,
+        finishedLevel: 0.5,
+        bedMixStart: 0.5,
+        bedMixEnd: 0.75,
+        bedMixResponse: 0.8,
+        wavesBase: 0.85,
+        wavesStorm: 0.34,
+        rainBase: 0.15,
+        rainStorm: 0.31,
+        sinkDuck: 0.75,
+        sinkDuckRecovery: 6,
+        sinkDelay: 0.08,
+        thunderMinDelay: 0.3,
+        thunderMaxDelay: 1.2,
+        thunderBase: 0.55,
+        thunderStorm: 0.45,
+        impactMinInterval: 0.3,
+        calibrationEngineLevel: 0.5,
         progressWeight: 0.7,
         damageWeight: 1,
         darknessWeight: 0.6,
@@ -92,8 +148,16 @@ class AudioManager {
     private readonly _params: AudioManagerParams = { ...AudioManager._DEFAULT_PARAMS };
     private readonly _buffers = new Map<AudioId, AudioBuffer>();
     private readonly _soundsToLoad: SoundToLoad[] = [];
+    private readonly _thunders = new AudioVariants(AudioManager._THUNDER_IDS);
+    private readonly _voiceOptions: VoiceOptions = {
+        volume: 1,
+        pan: 0,
+        rate: 1,
+        cutoff: AudioManager._MAX_CUTOFF,
+        delay: 0,
+    };
     private readonly _debugParams: AudioDebugParams = {
-        soundId: SoundId.TEMPLATE,
+        soundId: SoundId.HORN,
         music: AudioDebugMusic.AUTO,
         snapshot: AudioDebugSnapshot.AUTO,
         isIntensityForced: false,
@@ -101,12 +165,17 @@ class AudioManager {
     };
     private _expectedSoundCount = 0;
     private _intensity = 0;
+    private _bedMix = 0;
+    private _sinkDuck = 0;
+    private _lastImpactTime = -Infinity;
     declare private _context: AudioContext;
     declare private _mixer: AudioMixer;
     declare private _spatial: AudioSpatial;
     declare private _voices: AudioVoices;
     declare private _music: AudioMusic;
     declare private _ambience: AudioAmbience;
+    declare private _boat: AudioBoat;
+    declare private _lamp: AudioLamp;
 
     public readonly onLoad = new Action();
     public readonly onProgress = new Action();
@@ -119,6 +188,8 @@ class AudioManager {
         this._voices = this._generateVoices();
         this._music = this._generateMusic();
         this._ambience = this._generateAmbience();
+        this._boat = this._generateBoat();
+        this._lamp = this._generateLamp();
         this._declareSounds();
         this._addCallbacks();
         TickerManager.add(this._update);
@@ -148,9 +219,27 @@ class AudioManager {
     private _generateAmbience(): AudioAmbience {
         return new AudioAmbience(
             this._context,
-            this._mixer.getBus(AudioBusId.AMBIENCE),
+            this._mixer.getBus(SoundRegistry.get(SoundId.AMBIENCE_WAVES).busId),
             this._getSoundBuffer,
-            this._playSound
+            this._playWithOptions
+        );
+    }
+
+    private _generateBoat(): AudioBoat {
+        return new AudioBoat(
+            this._context,
+            this._mixer.getBus(SoundRegistry.get(SoundId.ENGINE_IDLE).busId),
+            this._getSoundBuffer,
+            this._playVolume
+        );
+    }
+
+    private _generateLamp(): AudioLamp {
+        return new AudioLamp(
+            this._context,
+            this._mixer.getBus(SoundRegistry.get(SoundId.LAMP_CRANK).busId),
+            this._getSoundBuffer,
+            this._playVolume
         );
     }
 
@@ -172,17 +261,52 @@ class AudioManager {
         DomKeyboardManager.onKeyDown.add(this._onUserInput);
         DomPointerManager.onPointerDown.add(this._onUserInput);
         AxisManager.onButtonDown.add(this._onUserInput);
+        StormModel.onStrike.add(this._onStrike);
+        HornModel.onSound.add(this._onHorn);
+        RocksModel.onBoatCollide.add(this._onImpact);
+        HullModel.onHit.add(this._onImpact);
+        HullModel.onBreak.add(this._onHullBreak);
     }
 
     private _removeCallbacks(): void {
         DomKeyboardManager.onKeyDown.remove(this._onUserInput);
         DomPointerManager.onPointerDown.remove(this._onUserInput);
         AxisManager.onButtonDown.remove(this._onUserInput);
+        StormModel.onStrike.remove(this._onStrike);
+        HornModel.onSound.remove(this._onHorn);
+        RocksModel.onBoatCollide.remove(this._onImpact);
+        HullModel.onHit.remove(this._onImpact);
+        HullModel.onBreak.remove(this._onHullBreak);
     }
 
     private readonly _onUserInput = (): void => {
         if (this._context.state !== 'suspended') return;
         void this._context.resume();
+    };
+
+    private readonly _onStrike = (): void => {
+        if (!GameManager.isRunning) return;
+        const { thunderMinDelay, thunderMaxDelay, thunderBase, thunderStorm } = this._params;
+        this.play(this._thunders.next(), {
+            volume: thunderBase + thunderStorm * this._getStorm(),
+            delay: MathUtils.lerp(thunderMinDelay, thunderMaxDelay, Math.random()),
+        });
+    };
+
+    private readonly _onHorn = (): void => {
+        this.play(SoundId.HORN);
+    };
+
+    private readonly _onImpact = (): void => {
+        const now = this._context.currentTime;
+        if (now - this._lastImpactTime < this._params.impactMinInterval) return;
+        this._lastImpactTime = now;
+        this.play(SoundId.ROCK_IMPACT);
+    };
+
+    private readonly _onHullBreak = (): void => {
+        this.play(SoundId.SINK, { delay: this._params.sinkDelay });
+        this._sinkDuck = 1;
     };
 
     public beginLoad(): void {
@@ -217,8 +341,14 @@ class AudioManager {
         }
     }
 
-    public play(id: SoundId): void {
-        this._playSound(id, 1, 0);
+    public play(id: SoundId, options?: Partial<Readonly<VoiceOptions>>): void {
+        const voiceOptions = this._voiceOptions;
+        voiceOptions.volume = options?.volume ?? 1;
+        voiceOptions.pan = options?.pan ?? 0;
+        voiceOptions.rate = options?.rate ?? 1;
+        voiceOptions.cutoff = options?.cutoff ?? AudioManager._MAX_CUTOFF;
+        voiceOptions.delay = options?.delay ?? 0;
+        this._playWithOptions(id, voiceOptions);
     }
 
     public playAt(id: SoundId, x: number, y: number, z: number): void {
@@ -244,12 +374,16 @@ class AudioManager {
         this._spatial.setListener(target);
     }
 
-    private readonly _playSound = (id: SoundId, volumeScale: number, pan: number): void => {
+    private readonly _playWithOptions = (id: SoundId, options: Readonly<VoiceOptions>): void => {
         const buffer = this._getBuffer(id);
         if (this._context.state !== 'running') return;
         const sound = SoundRegistry.get(id);
-        this._voices.play(buffer, this._mixer.getBus(sound.busId), sound, volumeScale, pan);
+        this._voices.play(buffer, this._mixer.getBus(sound.busId), sound, options);
         this._duckFor(sound.duckAmount, buffer);
+    };
+
+    private readonly _playVolume = (id: SoundId, volume: number): void => {
+        this.play(id, { volume });
     };
 
     private _getBuffer(id: AudioId): AudioBuffer {
@@ -261,11 +395,6 @@ class AudioManager {
     private readonly _getSoundBuffer = (id: SoundId): AudioBuffer => {
         return this._getBuffer(id);
     };
-
-    private _duckFor(duckAmount: number, buffer: AudioBuffer): void {
-        if (duckAmount <= 0) return;
-        this._mixer.duck(duckAmount, buffer.duration);
-    }
 
     private readonly _getMusicBuffer = (id: MusicId | MusicLayerId): AudioBuffer => {
         return this._getBuffer(id);
@@ -296,6 +425,36 @@ class AudioManager {
         return MathUtils.clamp(1 - distance / startDistance, 0, 1);
     }
 
+    private _duckFor(duckAmount: number, buffer: AudioBuffer): void {
+        if (duckAmount <= 0) return;
+        this._mixer.duck(duckAmount, buffer.duration);
+    }
+
+    private _getStorm(): number {
+        if (ViewpointModel.isOnLighthouse) return this._params.menuStorm;
+        return StormModel.intensity;
+    }
+
+    private _getBedLevel(): number {
+        if (!GameManager.isRunning) return 0;
+        switch (GameModel.state) {
+            case GameState.MENU:
+                return this._params.menuLevel;
+            case GameState.REPAIR:
+            case GameState.OUTRO:
+                return this._params.finishedLevel;
+            default:
+                return 1;
+        }
+    }
+
+    private _getEngineLevel(): number {
+        if (!GameManager.isRunning) return 0;
+        if (GameModel.state === GameState.SAILING) return 1;
+        if (GameModel.state === GameState.CALIBRATION) return this._params.calibrationEngineLevel;
+        return 0;
+    }
+
     private _getSnapshotId(): AudioSnapshotId {
         const debugSnapshot = this._debugParams.snapshot;
         if (debugSnapshot !== AudioDebugSnapshot.AUTO) return debugSnapshot;
@@ -306,20 +465,27 @@ class AudioManager {
     }
 
     private _updateAmbience(dt: number): void {
-        const speedLevel = BoatModel.maxSpeed > 0 ? BoatModel.speed / BoatModel.maxSpeed : 0;
-        this._ambience.setBedLevel(AmbienceBedId.SEA, 1);
-        this._ambience.setBedLevel(AmbienceBedId.WIND, 1);
-        this._ambience.setBedLevel(AmbienceBedId.WATER_RUSH, speedLevel);
-        this._ambience.update(dt, GameManager.isRunning);
+        const params = this._params;
+        const bedMixTarget = MathUtils.smoothstep(this._getStorm(), params.bedMixStart, params.bedMixEnd);
+        this._bedMix = MathUtils.damp(this._bedMix, bedMixTarget, params.bedMixResponse, dt);
+        this._sinkDuck = Math.max(0, this._sinkDuck - dt / params.sinkDuckRecovery);
+        const level = this._getBedLevel() * (1 - params.sinkDuck * this._sinkDuck);
+        this._ambience.setBedLevel(AmbienceBedId.WAVES, level * (params.wavesBase + params.wavesStorm * this._bedMix));
+        this._ambience.setBedLevel(AmbienceBedId.RAIN, level * (params.rainBase + params.rainStorm * this._bedMix));
+        const isSailing = GameManager.isRunning && GameModel.state === GameState.SAILING;
+        this._ambience.update(dt, isSailing);
     }
 
     private readonly _update = (dt: number): void => {
         this._spatial.update();
         if (!this.isLoaded) return;
+        const isSailing = GameManager.isRunning && GameModel.state === GameState.SAILING;
         this._intensity = this._getIntensity();
         this._mixer.setSnapshot(this._getSnapshotId());
         this._music.update(this._getMusicId(), this._intensity);
         this._updateAmbience(dt);
+        this._boat.update(dt, this._getEngineLevel(), isSailing);
+        this._lamp.update(dt, GyroDynamoManager.dynamoSpeed, isSailing);
     };
 
     public stopAll(): void {
@@ -345,10 +511,13 @@ class AudioManager {
         debugFolder.addBinding(this._debugParams, 'music', { options: AudioDebugMusic });
         debugFolder.addBinding(this._debugParams, 'snapshot', { options: AudioDebugSnapshot });
         this._setupIntensityDebug(debugFolder);
+        this._setupWeatherDebug(debugFolder);
         this._mixer.setupDebug(debugFolder);
         this._spatial.setupDebug(debugFolder);
         this._music.setupDebug(debugFolder);
         this._ambience.setupDebug(debugFolder);
+        this._boat.setupDebug(debugFolder);
+        this._lamp.setupDebug(debugFolder);
         this._voices.setupDebug(debugFolder);
     }
 
@@ -362,8 +531,31 @@ class AudioManager {
         intensityFolder.addBinding(this._params, 'darknessWeight', { min: 0, max: 1, step: 0.01 });
     }
 
+    private _setupWeatherDebug(folder: FolderApi): void {
+        const weatherFolder = folder.addFolder({ title: 'Weather', expanded: false });
+        weatherFolder.addBinding(this, 'bedMix', { readonly: true, format: (value: number) => value.toFixed(2) });
+        weatherFolder.addBinding(this._params, 'menuStorm', { min: 0, max: 1, step: 0.01 });
+        weatherFolder.addBinding(this._params, 'menuLevel', { min: 0, max: 1, step: 0.01 });
+        weatherFolder.addBinding(this._params, 'finishedLevel', { min: 0, max: 1, step: 0.01 });
+        weatherFolder.addBinding(this._params, 'bedMixStart', { min: 0, max: 1, step: 0.01 });
+        weatherFolder.addBinding(this._params, 'bedMixEnd', { min: 0, max: 1, step: 0.01 });
+        weatherFolder.addBinding(this._params, 'wavesBase', { min: 0, max: 2, step: 0.01 });
+        weatherFolder.addBinding(this._params, 'wavesStorm', { min: 0, max: 2, step: 0.01 });
+        weatherFolder.addBinding(this._params, 'rainBase', { min: 0, max: 2, step: 0.01 });
+        weatherFolder.addBinding(this._params, 'rainStorm', { min: 0, max: 2, step: 0.01 });
+        weatherFolder.addBinding(this._params, 'sinkDuck', { min: 0, max: 1, step: 0.01 });
+        weatherFolder.addBinding(this._params, 'sinkDuckRecovery', { min: 0.1, max: 20, step: 0.1 });
+        weatherFolder.addBinding(this._params, 'thunderBase', { min: 0, max: 2, step: 0.01 });
+        weatherFolder.addBinding(this._params, 'thunderStorm', { min: 0, max: 2, step: 0.01 });
+        weatherFolder.addBinding(this._params, 'calibrationEngineLevel', { min: 0, max: 1, step: 0.01 });
+    }
+
     public get intensity(): number {
         return this._intensity;
+    }
+
+    public get bedMix(): number {
+        return this._bedMix;
     }
 
     public get contextState(): AudioContextState {

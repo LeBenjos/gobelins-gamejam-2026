@@ -24,6 +24,8 @@ Our game has exactly that, in code:
 | The sound engineer                                    | `AudioManager`                     | `src/experiences/managers/`       |
 | The mixing desk (faders, master, effects)             | the **mixer** (`AudioMixer`)       | `managers/audios/`                |
 | The band, playing songs                               | the **music** (`AudioMusic`)       | `managers/audios/`                |
+| The boat's engine and hull                            | the **boat** (`AudioBoat`)         | `managers/audios/`                |
+| The searchlight's crank and motor                     | the **lamp** (`AudioLamp`)         | `managers/audios/`                |
 | The room's background noise (crowd, air conditioning) | the **ambience** (`AudioAmbience`) | `managers/audios/`                |
 | The singers' microphones (one per singer)             | the **voices** (`AudioVoices`)     | `managers/audios/`                |
 | The audience's ears                                   | the **listener** (the camera)      | `managers/audios/AudioSpatial.ts` |
@@ -49,8 +51,8 @@ Read this once, then come back to it whenever a word in this guide or the debug 
 | **BPM**                    | Beats per minute: the tempo of a track.                                                                                                               |
 | **Layer** (or stem)        | One part of a music track (drums, strings, drone) that can be turned up or down on its own.                                                           |
 | **Intensity**              | A number from 0 (calm) to 1 (panic) the game computes all the time. It decides which music layers are heard.                                          |
-| **Bed**                    | A continuous ambience loop (sea, wind, water rushing under the hull).                                                                                 |
-| **Scatter**                | Ambience sounds dropped at random moments (a creak here, a bell there).                                                                               |
+| **Bed**                    | A continuous ambience loop (waves, rain).                                                                                                             |
+| **Scatter**                | Ambience sounds dropped at random moments (a distant whale song).                                                                                     |
 | **Pan**                    | Left/right position in the speakers: -1 is full left, 0 is centre, 1 is full right.                                                                   |
 | **Spatial** / **3D sound** | A sound placed somewhere in the 3D world. Its volume and side depend on where the camera is and where it looks.                                       |
 | **Listener**               | The "ears" of the game: the camera.                                                                                                                   |
@@ -58,6 +60,7 @@ Read this once, then come back to it whenever a word in this guide or the debug 
 | **Low-pass filter**        | Cuts the high frequencies, so the sound becomes dull and muffled, as if heard through a wall or under water.                                          |
 | **Snapshot**               | A saved "look" of the mixing desk (filter + fader levels) we can switch to, like a scene on a lighting desk.                                          |
 | **Ducking**                | Briefly lowering the music when a big sound plays, so the big sound cuts through. Like a DJ lowering the track to speak into the mic.                 |
+| **Playback rate**          | How fast a file is read: above 1 it is faster and higher, below 1 slower and deeper. The engine and the crank use it to rev up.                       |
 
 ---
 
@@ -73,7 +76,8 @@ Every sound travels the same road, from its source to the speakers:
 │ ambience beds    │──► AMBIENCE bus ─┤   each bus:                      ┌──────────────┐
 │ + scatters       │                  ├─► volume ► snapshot ► duck ─────►│ master       │──► 🔊
 ├──────────────────┤                  │                                  │ low-pass     │
-│ voices (sfx, 3D) │──► SFX bus ──────┤                                  │ + master vol │
+│ voices (sfx, 3D) │──► SFX bus ──────┤
+│ engine, lamp     │                  │                                  │ + master vol │
 │ emitters (3D)    │                  │                                  └──────────────┘
 ├──────────────────┤                  │
 │ menus, UI        │──► UI bus ───────┘
@@ -86,13 +90,53 @@ Each bus passes through three faders in a row:
 2. **snapshot**: the mood of the moment ("lamp is off: music at 70 %").
 3. **duck**: the brief dip when a big sound plays.
 
-Then everything goes through one **master low-pass filter** (used by the snapshots to muffle the whole world) and the master volume.
+Then everything goes through one **master low-pass filter** (used by the snapshots to muffle the whole world) and the master volume (0.7). Sound volumes can go above 1 (the sinking is at 2.6): they are multipliers before that master.
 
 **Why three faders instead of one?** They answer different questions and never fight each other. A snapshot can lower the music without forgetting the volume you picked, and a duck can dip on top of a snapshot.
 
 ---
 
-## 4. Everyday recipes
+## 4. What the game plays, and when
+
+The sound bank comes from the sound design document (Camille, v2). Its files are in `public/assets/sounds/`, under the names of the bank (`amb_`, `bat_`, `proj_` for ambience, boat and searchlight; `_boucle` for a loop, `_01`… for variants picked at random, never twice in a row). The five loops that must not click are WAV: the four engine loops and the searchlight squeak. Every value below is tunable in `#debug` → **Audio**.
+
+### 4.1 Ambience
+
+| Sound                    | When                                                                                                                                                                  |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Waves (loop)             | Always. Gain `0.85 + 0.34 × bedMix`.                                                                                                                                  |
+| Rain (loop)              | Always. Gain `0.15 + 0.31 × bedMix`.                                                                                                                                  |
+| Thunder (7 variants)     | After every lightning flash of `StormModel`, 0.3 to 1.2 s later (the storm is far away). Gain `0.55 + 0.45 × storm`: it comes closer as the storm grows.              |
+| Whale songs (4 variants) | While sailing only: the first at 12 s, then every 18 to 35 s. Slower and deeper (rate 0.82 to 0.98), muffled under 1600 Hz as if under water, random side, gain 0.32. |
+
+`storm` is the storm's intensity (`StormModel.intensity`, 0.1 at the start to 1 near the lighthouse, back to calm in its safe circle); in the menu, which shows the lighthouse in the rain, it is a fixed `menuStorm` (0.6). `bedMix` goes from 0 to 1 as the storm goes from 50 % to 75 %, smoothed. Both beds are scaled by the moment: 0.6 in the menu, 1 in the run, 0.5 once at the lighthouse. When the hull gives way, they drop by 75 % and come back over 6 s.
+
+### 4.2 The boat
+
+| Sound                      | When                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Engine (4 loops mixed)     | Idle, slow and fast loops crossfade with the speed (as a share of the top speed): idle below 3 to 30 %, slow in between, fast from 50 to 85 %. Each one also revs up with the speed (playback rate). While the boat slows down, a deceleration loop takes over. Holding the throttle makes it 18 % louder. Full in the run, at half while calibrating (the boat idles), silent otherwise: the engine dies when the hull gives way. |
+| Hull creaks (8 variants)   | When the hull is under stress: turning hard at speed, speeding up, braking hard. At most one every 1.3 to 2.6 s, louder the harder the stress.                                                                                                                                                                                                                                                                                     |
+| Horn                       | When the pilot sounds the horn.                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Rock impact                | When the boat touches a rock (even while it can't lose a point), and on any hit that costs a hull point (ghost ship, tornado). Never twice within 0.3 s.                                                                                                                                                                                                                                                                           |
+| Sinking (underwater blast) | When the hull gives way (rocks, monsters or the whirlpool), 0.08 s after the hit, gain 2.6.                                                                                                                                                                                                                                                                                                                                        |
+
+### 4.3 The searchlight
+
+Only while sailing; silent in every other phase.
+
+| Sound                  | When                                                                                                                                                                                                  |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Crank (loop)           | While the scout cranks the dynamo: louder and higher the faster they crank.                                                                                                                           |
+| Coast (loop)           | While the lamp has charge: the wheel turning freely, slower and deeper as the charge drops. It fades out while cranking, to leave room for the gears, and stops when the lamp is empty or overloaded. |
+| Low-charge alarm       | Once when the charge drops into the "low" range, where the lamp starts to flicker. It plays again only after the charge went back above 50 %. Not after a light cut.                                  |
+| Rotation squeak (loop) | While the searchlight turns on its mount, louder and higher the faster it turns.                                                                                                                      |
+
+### 4.4 Not there yet
+
+The Kraken's sounds (the document describes them as synthesized recipes, to be replaced by files) wait for the Kraken itself. There is no music in the game for now: the music player is ready (section 5.2), but no game phase asks for a track. The template tracks stay as its example, playable from the debug panel, until real music replaces them.
+
+## 5. Everyday recipes
 
 Every recipe follows the same three moves:
 
@@ -100,7 +144,7 @@ Every recipe follows the same three moves:
 2. **Give it a name and describe it** in a registry, a file that lists every sound with its settings.
 3. **Use it**, from the game or from the debug panel.
 
-### 4.1 Add a sound effect
+### 5.1 Add a sound effect
 
 _Example: a crash when the hull hits a rock._
 
@@ -135,7 +179,7 @@ What each setting means:
 | ---------------- | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | `path`           | Where the file is, from `public/assets/`.                                                                      | `'sounds/hull-hit.wav'`                                           |
 | `busId`          | Which fader it goes through.                                                                                   | `SFX` for game sounds, `AMBIENCE` for background, `UI` for menus  |
-| `volume`         | Its own loudness, from 0 to 1.                                                                                 | 0.3 to 1                                                          |
+| `volume`         | Its own loudness, a multiplier (it can go above 1 for a quiet file).                                           | 0.3 to 2.6                                                        |
 | `pitchVariation` | Each time it plays, the pitch shifts a little at random so it never sounds copy-pasted. 0.1 means up to ±10 %. | 0 for music-like sounds, 0.05 to 0.15 for impacts and footsteps   |
 | `priority`       | Who wins when all 24 voices are busy. Higher wins.                                                             | 0 for small stuff, 1 to 2 for important, 3+ for "must be heard"   |
 | `refDistance`    | Only for 3D sounds: within this distance (in metres) it plays at full volume, farther it fades.                | 5 for small things, 20 to 80 for huge things (Kraken, lighthouse) |
@@ -143,7 +187,7 @@ What each setting means:
 
 That's it: the sound now loads with the game and appears in the debug panel's sound list.
 
-**Step 4 (🛠 devs).** Play it from the game. Sounds are triggered by **actors and behaviors**, never by models: a model says "a hit happened" with an `Action`, and the display side reacts. A small behavior on the boat could look like this:
+**Step 4 (🛠 devs).** Play it from the game. Sounds are triggered by `AudioManager`, actors and behaviors, never by models: a model says "a hit happened" with an `Action`, and the sound side reacts. The game's own sounds listen in `AudioManager._addCallbacks()` (`HullModel.onHit`, `HornModel.onSound`, `StormModel.onStrike`…). A sound tied to something on screen can be a small behavior instead:
 
 ```ts
 export default class HullHitSoundThreeBehavior extends ThreeBehaviorBase {
@@ -175,14 +219,14 @@ export default class HullHitSoundThreeBehavior extends ThreeBehaviorBase {
 
 Two ways to play a sound:
 
-- `AudioManager.play(SoundId.X)`: plain, centred. Good for UI clicks and for anything "in your head".
+- `AudioManager.play(SoundId.X)`: plain, centred. Good for UI clicks and for anything "in your head". It takes options: `AudioManager.play(SoundId.X, { volume, pan, rate, cutoff, delay })` (a volume multiplier, -1 to 1 left to right, a playback rate, a low-pass cutoff in Hz, a delay in seconds).
 - `AudioManager.playAt(SoundId.X, x, y, z)`: placed in the world. Its volume and side depend on the camera.
 
-### 4.2 Add a music track
+### 5.2 Add a music track
 
 _Example: a track for the fog zone._
 
-**Step 1.** Prepare the file (see [section 7](#7-preparing-audio-files) for the rules) and put it in `public/assets/sounds/`.
+**Step 1.** Prepare the file (see [section 8](#8-preparing-audio-files) for the rules) and put it in `public/assets/sounds/`.
 
 **Step 2.** Give it a name in `src/experiences/constants/MusicId.ts`:
 
@@ -210,14 +254,13 @@ this._add(MusicId.MUSIC_FOG, {
 | `beatsPerBar`  | Usually 4 (or 3 for a waltz, 6 for a 6/8).                                                                                     |
 | `fadeDuration` | How long the crossfade with the previous track lasts, in seconds. Short (1 s) feels like a cut; long (4 s) feels like a drift. |
 | `isBarSynced`  | `true`: wait for the next bar of the current track before switching. `false`: switch right away.                               |
-| `layers`       | Optional extra parts that come in with intensity ([section 4.3](#43-make-the-music-react-intensity-and-layers)).               |
+| `layers`       | Optional extra parts that come in with intensity ([section 5.3](#53-make-the-music-react-intensity-and-layers)).               |
 
-**Step 4 (🛠 devs).** Tell the game when to play it. Each frame, `AudioManager._getMusicId()` answers one question: **"which music should be playing right now?"** Today it looks the answer up from the game phase:
+**Step 4 (🛠 devs).** Tell the game when to play it. Each frame, `AudioManager._getMusicId()` answers one question: **"which music should be playing right now?"** It looks the answer up from the game phase; today every phase says `null` (silence), so the template tracks only play when forced from the debug panel. To play a track while sailing:
 
 ```ts
 private static readonly _GAME_STATE_MUSIC: Readonly<Record<GameState, MusicId | null>> = {
-    [GameState.SAILING]: MusicId.MUSIC_TEMPLATE_SAILING,
-    [GameState.REPAIR]: MusicId.MUSIC_TEMPLATE_REPAIR,
+    [GameState.SAILING]: MusicId.MUSIC_FOG,
     [GameState.GAME_OVER]: null, // null = silence
     // ...
 };
@@ -249,7 +292,7 @@ fog                          ░░░░▒▒▒▒▓▓▓▓█████
 3. Both tracks **crossfade** over `fadeDuration`. The fade follows an "equal-power" curve: a plain straight fade sounds like it dips in the middle; this one keeps the overall loudness steady.
 4. If the game changes its mind during a crossfade, the new request **waits** for the crossfade to finish. Fades never pile up into a mess.
 
-### 4.3 Make the music react: intensity and layers
+### 5.3 Make the music react: intensity and layers
 
 This is how we get "intensity rises gradually" from the jury feedback.
 
@@ -297,56 +340,54 @@ So with a damaged hull, the music gets tense even at the start of the run. And a
 
 🛠 **Devs:** the formula is in `AudioManager._getIntensity()`. When the storm timer or the Kraken exist, add them as new ingredients there (for example, Kraken proximity).
 
-### 4.4 Ambience: the world's background noise
+### 5.4 Ambience: the world's background noise
 
 Two kinds, like in a film's sound design:
 
-**Beds** are the constant "room tone": sea, wind, water rushing under the hull. They loop forever, each starting at a random point so they never line up. Their **pan drifts slowly** left and right, so the sea feels alive instead of a static hiss coming from the middle.
+**Beds** are the constant "room tone": waves and rain. They loop forever, each starting at a random point so they never line up. Their **pan drifts slowly** left and right, so the sea feels alive instead of a static hiss coming from the middle.
 
-**Scatters** are the little events that make a place feel real: a hull creak every few seconds, a distant buoy bell now and then. Each time:
+**Scatters** are the little events that make a place feel real: a distant whale song now and then. Each time:
 
 - a random sound is picked from its list (**never the same one twice in a row**);
-- it gets a random volume and a random left/right position;
+- it gets a random volume, left/right position and playback rate, through its low-pass filter;
 - the next one is scheduled after a random wait.
 
 Both are described in `src/experiences/registries/AmbienceRegistry.ts`. Their sounds go in `SoundRegistry` first, on the `AMBIENCE` bus.
 
 ```ts
-// A bed: the sea, drifting gently between left and right
-this._addBed(AmbienceBedId.SEA, {
-    soundId: SoundId.AMBIENCE_SEA,
-    panDrift: 0.3, // how far it drifts (0 = stays centred, 1 = goes fully left/right)
-    panDriftSpeed: 0.07, // drift cycles per second (0.07 ≈ one slow sway every 14 s)
+// A bed: the waves, drifting gently between left and right
+this._addBed(AmbienceBedId.WAVES, {
+    soundId: SoundId.AMBIENCE_WAVES,
+    panDrift: 0.15, // how far it drifts (0 = stays centred, 1 = goes fully left/right)
+    panDriftSpeed: 0.05, // drift cycles per second (0.05 = one slow sway every 20 s)
 });
 
-// A scatter: creaks, every 4 to 10 seconds
-this._addScatter(AmbienceScatterId.HULL_CREAKS, {
-    soundIds: [SoundId.CREAK_1, SoundId.CREAK_2, SoundId.CREAK_3],
-    minInterval: 4,
-    maxInterval: 10,
-    minVolume: 0.4,
+// A scatter: whale songs, the first at 12 s, then every 18 to 35 seconds
+this._addScatter(AmbienceScatterId.WHALES, {
+    soundIds: [SoundId.WHALE_1, SoundId.WHALE_2, SoundId.WHALE_3, SoundId.WHALE_4],
+    firstDelay: 12,
+    minInterval: 18,
+    maxInterval: 35,
+    minVolume: 1,
     maxVolume: 1,
-    panRange: 0.7, // anywhere from 70 % left to 70 % right
+    panRange: 0.6, // anywhere from 60 % left to 60 % right
+    minRate: 0.82, // slower and deeper
+    maxRate: 0.98,
+    cutoff: 1600, // muffled, as if heard under water
 });
 ```
 
 **Tip for sound designers:** give a scatter 3 to 5 variations. With only one, players notice the repetition within a minute.
 
-**🛠 Devs: making beds react.** Each frame, `AudioManager._updateAmbience()` sets every bed's level from 0 to 1. Today the water rush follows the boat's speed:
+**🛠 Devs: making beds react.** Each frame, `AudioManager._updateAmbience()` sets every bed's level (a gain, 0 or more) from the storm and the game phase:
 
 ```ts
-this._ambience.setBedLevel(AmbienceBedId.WATER_RUSH, BoatModel.speed / BoatModel.maxSpeed);
+this._ambience.setBedLevel(AmbienceBedId.RAIN, level * (params.rainBase + params.rainStorm * this._bedMix));
 ```
 
-When the storm exists, the wind becomes one line (with a future storm model):
+Beds play from the menu on; scatters only while sailing, and their first wait (`firstDelay`) starts again at each run.
 
-```ts
-this._ambience.setBedLevel(AmbienceBedId.WIND, StormModel.intensity);
-```
-
-Ambience plays only while the game is running, and fades out otherwise.
-
-### 4.5 3D sounds: sounds that live in the world
+### 5.5 3D sounds: sounds that live in the world
 
 This matters most for the Kraken, which is "heard, not seen": its position in sound tells the scout where to aim.
 
@@ -377,7 +418,7 @@ AudioManager.playAt(SoundId.KRAKEN_ROAR, krakenX, 0, krakenZ);
 this._addBehavior(new SpatialSoundThreeBehavior(this, SoundId.KRAKEN_BREATH));
 ```
 
-That's all. The behavior creates the sound when the world is shown, moves it with the actor every frame, and removes it when the world is left. The lighthouse already does this with its beacon hum: faint and muffled at the start, louder and clearer as you approach. That makes it an audio compass toward the goal.
+That's all. The behavior creates the sound when the world is shown, moves it with the actor every frame, and removes it when the world is left. No actor uses one today: a hum on the lighthouse, faint and muffled at the start and clearer as you approach, would make an audio compass toward the goal, once there is a file for it.
 
 **Choosing `refDistance`:** think "how far away should this still feel close?". A creak on the hull: 3 to 5 m. A Kraken that should be felt across the bay: 40 to 80 m.
 
@@ -385,15 +426,15 @@ That's all. The behavior creates the sound when the world is shown, moves it wit
 
 **🛠 Devs:** the listener is set by `MainThreeApp` (at start and on every camera change, so the debug camera works too). The distance and filter settings are global and live in `AudioSpatial`; only `refDistance` is per sound.
 
-### 4.6 Mood changes: snapshots
+### 5.6 Mood changes: snapshots
 
 A **snapshot** changes the whole mix at once: the master filter (how muffled everything is) and each bus's level. It fades in over its own duration.
 
-| Snapshot    | When                             | What it does                                                     | Feeling                             |
-| ----------- | -------------------------------- | ---------------------------------------------------------------- | ----------------------------------- |
-| `DEFAULT`   | normal play                      | nothing changed                                                  | —                                   |
-| `LAMP_OFF`  | while sailing with an empty lamp | everything muffled to 1200 Hz, music down to 70 %, fast (0.3 s)  | "I can't see, everything closes in" |
-| `GAME_OVER` | when the boat sinks              | heavy muffle to 500 Hz, music and ambience lowered, slow (1.5 s) | "sinking under the water"           |
+| Snapshot    | When                             | What it does                                                       | Feeling                             |
+| ----------- | -------------------------------- | ------------------------------------------------------------------ | ----------------------------------- |
+| `DEFAULT`   | normal play                      | nothing changed                                                    | —                                   |
+| `LAMP_OFF`  | while sailing with an empty lamp | everything muffled to 1200 Hz, music down to 70 %, fast (0.3 s)    | "I can't see, everything closes in" |
+| `GAME_OVER` | when the boat sinks              | muffled to 1200 Hz, music lowered, slowly (3 s): blast heard first | "sinking under the water"           |
 
 🛠 **Devs:** to add one (say `FOG`):
 
@@ -407,7 +448,7 @@ A **snapshot** changes the whole mix at once: the master filter (how muffled eve
 
 The order of the `if`s in that function is the priority: the first match wins.
 
-### 4.7 Big moments: ducking
+### 5.7 Big moments: ducking
 
 When the Kraken roars, you want it to **cut through** everything. Ducking does it automatically: set `duckAmount` on the sound in `SoundRegistry`, and every time it plays:
 
@@ -420,11 +461,11 @@ music:  ██████████▄▁▁▁▁▁▁▁▁▁▁▁▁▂
 - they stay down for the length of the sound;
 - they come back over 0.8 s.
 
-Use it sparingly: if every sound ducks, the music keeps pumping up and down, which is tiring. Keep it for the few sounds that must be heard no matter what.
+No sound of the bank ducks today: the sinking lowers the beds by itself (75 %, back over 6 s). Use it sparingly: if every sound ducks, the music keeps pumping up and down, which is tiring. Keep it for the few sounds that must be heard no matter what.
 
 ---
 
-## 5. The debug panel: tune without code
+## 6. The debug panel: tune without code
 
 Open the game with `#debug` at the end of the URL (`http://localhost:5173/#debug`), **click once** (browsers only allow sound after a first click or key), then open the **Audio** folder.
 
@@ -436,22 +477,25 @@ Open the game with `#debug` at the end of the URL (`http://localhost:5173/#debug
 | `music`                  | `AUTO` lets the game choose. Pick a track to force it, or `NONE` for silence. Great for listening to crossfades.                            |
 | `snapshot`               | `AUTO`, or force one (`LAMP_OFF`, `GAME_OVER`) to hear it.                                                                                  |
 | **Intensity**            | The live value, a switch + slider to force it (to hear layers come in), and the three weights.                                              |
+| **Weather**              | The live `bedMix`, the storm used in the menu, the bed levels per phase, the waves and rain formulas, the sink duck, the thunder.           |
 | **Mixer**                | Mute, master and per-bus volumes, duck attack and release. **Snapshots** inside: every value of every snapshot.                             |
 | **Spatial**              | HRTF on/off, how fast sound fades with distance (`rolloffFactor`), and the distance muffling (`nearCutoff`, `farCutoff`, `filterDistance`). |
 | **Music**                | Which track is playing and which one is requested, and the intensity.                                                                       |
-| **Ambience**             | Whether ambience is on, and a `trigger` button per scatter so you don't wait for it.                                                        |
+| **Ambience**             | Whether the scatters are on (only while sailing), and a `trigger` button per scatter so you don't wait for it.                              |
+| **Boat**                 | The live hull `stress`, the engine crossfade points and volume, the deceleration, the creak threshold, delays and gain.                     |
+| **Lamp**                 | The live `cranking` and `turning`, the crank speed that counts as "full", the crank and coast gains, the alarm rearm, the squeak.           |
 | **Voices**               | How many of the 24 voices are busy, and `stopAll`.                                                                                          |
 
-Each 3D loop on an actor also gets its own volume slider in that actor's folder (for example Main App → Views → THREE_GAME → Lighthouse).
+Each 3D loop on an actor also gets its own volume slider in that actor's folder. The **Storm Model** folder (Game) has a `strike` button: a flash, then its thunder.
 
 ⚠️ **The panel doesn't save anything.** Once you like a value, write it down and ask a dev to copy it into the code (the registries for sounds, `_DEFAULT_PARAMS` and `_DEFAULT_SNAPSHOTS` for the rest). Reloading the page brings back the values from the code.
 
 ---
 
-## 6. Rules worth knowing
+## 7. Rules worth knowing
 
 - **Nothing plays before the first input.** Browsers block sound until the player presses a key, clicks, or presses an arcade button. Sounds asked for before that are skipped (not played late). On the arcade machine, the first button press unlocks it.
-- **24 voices at once.** Beyond that, a new sound takes the slot of the oldest sound with equal or lower priority, or is skipped if every voice is busy with something more important. Loops (music, beds, emitters) don't use voices.
+- **24 voices at once.** Beyond that, a new sound takes the slot of the oldest sound with equal or lower priority, or is skipped if every voice is busy with something more important. Loops (music, beds, engine, lamp, emitters) don't use voices.
 - **Everything loads at startup**, with the 3D assets, behind the loading screen. No sound loads mid-game, so there are no hiccups, but every file adds to the loading time and memory.
 - **Music loops must be a whole number of bars**, and **layers must match their main track exactly**. Otherwise the bar timing drifts and layers fall out of sync.
 - 🛠 **Models never play sounds.** A model signals what happened (`Action`), and an actor, behavior or `AudioManager` reacts. Same rule as for visuals.
@@ -459,7 +503,7 @@ Each 3D loop on an actor also gets its own volume slider in that actor's folder 
 
 ---
 
-## 7. Preparing audio files
+## 8. Preparing audio files
 
 For sound designers and composers.
 
@@ -470,17 +514,17 @@ For sound designers and composers.
 | Music + layers      | `.ogg` or `.wav` | stereo                                           | Whole number of bars. Every layer exactly as long as its main track, exported from the same session. |
 | 3D loops (emitters) | `.ogg` or `.wav` | **mono**                                         | Stereo files lose their width once placed in 3D anyway.                                              |
 
-- **Avoid `.mp3` for loops.** MP3 adds a tiny silence at the start of the file, which makes a click or gap at every loop. It's fine for one-shot sounds. (Before shipping a web build, check `.ogg` files play in Safari; the arcade machine runs Chrome, where `.ogg` is fine.)
+- **Avoid `.mp3` for loops that must not click.** MP3 adds a tiny silence at the start of the file, which makes a gap at every loop: that is why the engine and squeak loops are WAV. Long beds (waves 60 s, rain 22 s) and the crank and coast loops stay MP3, as in the sound design. It's fine for one-shot sounds. (Before shipping a web build, check `.ogg` files play in Safari; the arcade machine runs Chrome, where `.ogg` is fine.)
 - **Leave headroom.** Peak around -3 dB rather than 0 dB: many sounds will play at once.
 - **Music:** give the devs the exact **BPM** and **beats per bar** of each track.
-- **Names:** lowercase with dashes, by family: `kraken-roar-1.wav`, `kraken-roar-2.wav`, `music-fog.ogg`, `music-fog-drums.ogg`.
+- **Names:** the sound bank's rule, `family_description[_boucle | _NN]`: `amb_` ambience, `bat_` boat, `proj_` searchlight (and `kraken_` later), `_boucle` for a loop, `_01`, `_02`… for variants. Music: `music-fog.ogg`, `music-fog-drums.ogg`.
 - **Size:** everything loads at startup, so a 3-minute stereo `.wav` (~30 MB) is heavy. Prefer `.ogg` for anything long.
 
-The files in `public/assets/sounds/` today are **generated placeholders** (beeps, filtered noise), there only to test the system. Replace them file by file, keeping the same names, or update the paths in the registries.
+The `template-*.wav` music files are **generated placeholders**, there only to test the music player. To replace any sound, overwrite its file keeping the same name, or change its file name in the registry.
 
 ---
 
-## 8. Troubleshooting
+## 9. Troubleshooting
 
 | Problem                                 | Likely cause and fix                                                                                                                        |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -494,21 +538,27 @@ The files in `public/assets/sounds/` today are **generated placeholders** (beeps
 | A 3D sound is too quiet from afar       | Raise its `refDistance`, or lower **Spatial → rolloffFactor** (that one affects every 3D sound).                                            |
 | A 3D sound doesn't move left/right      | The file may be stereo with everything on one side; use mono. Also check the camera is the listener (`playLeft` should come from the left). |
 | Everything sounds muffled               | A snapshot is active (lamp off?). Check **Mixer → Snapshots → snapshotId**.                                                                 |
+| The crank never sounds                  | The dynamo's speed never reaches **Lamp → crankReference**: lower it until `cranking` reaches about 1 when cranking hard.                   |
 
 ---
 
-## 9. 🛠 For devs: where things are
+## 10. 🛠 For devs: where things are
 
 ```
 src/experiences/
 ├── managers/
 │   ├── AudioManager.ts          the only entry point: play, playAt, createEmitter, setListener,
-│   │                            plus the game rules: _getMusicId, _getIntensity, _getSnapshotId, _updateAmbience
+│   │                            plus the game rules: _getMusicId, _getIntensity, _getSnapshotId, _updateAmbience,
+│   │                            the callbacks (thunder, horn, impact, sink)
 │   └── audios/
 │       ├── AudioMixer.ts        buses (volume ► snapshot ► duck), master low-pass, snapshots, ducking
 │       ├── AudioMusic.ts        two tracks taking turns: bar-synced equal-power crossfades, layers
 │       ├── AudioAmbience.ts     beds (looping, pan drift, levels) and scatters (random one-shots)
-│       ├── AudioVoices.ts       24 voices for one-shots: stereo pan or 3D route, priority
+│       ├── AudioBoat.ts         engine (4 loops mixed by speed) and hull creaks
+│       ├── AudioLamp.ts         crank, coast, squeak loops and the low-charge alarm
+│       ├── AudioLoop.ts         one looping sound with a smoothed gain and playback rate
+│       ├── AudioVariants.ts     picks one of several sounds, never twice in a row
+│       ├── AudioVoices.ts       24 voices for one-shots: stereo (pan, rate, low-pass, delay) or 3D route, priority
 │       ├── AudioEmitter.ts      one looping 3D sound (made by AudioManager.createEmitter)
 │       └── AudioSpatial.ts      the listener (camera), 3D and distance-filter settings
 ├── behaviors/threes/
@@ -527,7 +577,7 @@ src/experiences/
 
 | Call                                | Use                                                                                                                                                             |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `play(id)`                          | Play a sound, centred.                                                                                                                                          |
+| `play(id, options?)`                | Play a sound, centred, with an optional volume, pan, rate, cutoff and delay.                                                                                    |
 | `playAt(id, x, y, z)`               | Play a sound at a point of the world.                                                                                                                           |
 | `createEmitter(id)`                 | A looping 3D sound you own: `start()`, `stop()`, `setPosition()`, `setVolume()`, `dispose()`. Prefer `SpatialSoundThreeBehavior`, which does all of it for you. |
 | `setListener(object3D)`             | Set the "ears". `MainThreeApp` already does it with the current camera.                                                                                         |
@@ -542,18 +592,20 @@ src/experiences/
 | How tense is it?               | `_getIntensity()`   |
 | Which mix mood?                | `_getSnapshotId()`  |
 | How loud is each ambience bed? | `_updateAmbience()` |
+| What reacts to a game event?   | `_addCallbacks()`   |
+| How loud is the engine?        | `_getEngineLevel()` |
 
 **How it's built:**
 
 - `AudioManager` is a singleton started by `InitCommand` after the input managers, so it can unlock audio on the first key, click or arcade button. It's also the second asset source of `LoaderManager`: sounds load and decode behind the loading screen.
-- Each frame (`TickerManager`), it updates the listener, then (once loaded) intensity, snapshot, music and ambience. These run every frame but are cheap: no per-frame allocation, and the audio engine only gets a new value when a target actually changes.
+- Each frame (`TickerManager`), it updates the listener, then (once loaded) intensity, snapshot, music, ambience, the boat and the lamp (`AudioBoat`, `AudioLamp`, which read `BoatModel` and `LampModel`). These run every frame but are cheap: no per-frame allocation, and the audio engine only gets a new value when a target actually changes.
 - Web Audio requires a new source node each time a sound starts. That's the one allocation per play, never per frame.
-- Music, beds and emitters use their own looping sources. Voices are only for one-shots.
+- Music, beds, the engine and lamp loops (`AudioLoop`) and emitters use their own looping sources. Voices are only for one-shots.
 - Fades use the audio engine's own scheduling (`setTargetAtTime`, `setValueCurveAtTime`, ramps), so they stay smooth even if a frame drops.
 
 ---
 
-## 10. Cheat sheet
+## 11. Cheat sheet
 
 | I want to…                               | Do this                                                                                        |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------- |
