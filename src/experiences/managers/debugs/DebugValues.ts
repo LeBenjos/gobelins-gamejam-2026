@@ -2,7 +2,13 @@ import { DomEvent } from '@benjos/spices';
 import { Color } from 'three';
 import type { BladeApi, FolderApi, InputBindingApi, TpChangeEvent } from 'tweakpane';
 
-type DebugValuesFile = Record<string, Record<string, unknown>>;
+interface DebugValueChange {
+    from: unknown;
+    to: unknown;
+    key?: string;
+}
+
+type DebugValuesFile = Record<string, Record<string, DebugValueChange>>;
 
 interface DebugBindingState {
     key: string;
@@ -22,8 +28,10 @@ export default class DebugValues {
     private static readonly _PATH_SEPARATOR: string = ' / ';
     private static readonly _JSON_INDENT: number = 4;
     private static readonly _NUMBER_PRECISION: number = 1e6;
+    private static readonly _UNIFORM_KEY: string = 'value';
 
     private readonly _root: FolderApi;
+    private readonly _initialValues = new Map<BladeApi, unknown>();
     private readonly _changedBindings = new Set<BladeApi>();
     private readonly _fileInput: HTMLInputElement;
 
@@ -46,11 +54,15 @@ export default class DebugValues {
     private _addCallbacks(): void {
         this._removeCallbacks();
         this._root.on('change', this._onChange);
+        this._root.element.addEventListener(DomEvent.POINTER_DOWN, this._onPanelInput, true);
+        this._root.element.addEventListener(DomEvent.FOCUS_IN, this._onPanelInput, true);
         this._fileInput.addEventListener(DomEvent.CHANGE, this._onFileChange);
     }
 
     private _removeCallbacks(): void {
         this._root.off('change', this._onChange);
+        this._root.element.removeEventListener(DomEvent.POINTER_DOWN, this._onPanelInput, true);
+        this._root.element.removeEventListener(DomEvent.FOCUS_IN, this._onPanelInput, true);
         this._fileInput.removeEventListener(DomEvent.CHANGE, this._onFileChange);
     }
 
@@ -59,7 +71,12 @@ export default class DebugValues {
         for (const { binding, path, label } of this._getBindingEntries()) {
             if (!this._changedBindings.has(binding)) continue;
             if (!values[path]) values[path] = {};
-            values[path][label] = this._toFileValue(this._getBindingState(binding).value);
+            const change: DebugValueChange = {
+                from: this._initialValues.get(binding) ?? null,
+                to: this._toFileValue(this._getBindingState(binding).value),
+            };
+            if (binding.key !== label && binding.key !== DebugValues._UNIFORM_KEY) change.key = binding.key;
+            values[path][label] = change;
         }
         this._download(JSON.stringify(values, null, DebugValues._JSON_INDENT));
     }
@@ -70,17 +87,25 @@ export default class DebugValues {
     }
 
     private _apply(values: DebugValuesFile): void {
+        this._captureInitialValues();
         const missing = new Set<string>();
         for (const [path, labels] of Object.entries(values)) {
             for (const label of Object.keys(labels)) missing.add(path + DebugValues._PATH_SEPARATOR + label);
         }
         for (const { binding, path, label } of this._getBindingEntries()) {
-            const value = values[path]?.[label];
-            if (value === undefined) continue;
-            this._setBindingValue(binding, value);
+            const change = values[path]?.[label];
+            if (!change) continue;
+            this._setBindingValue(binding, change.to);
             missing.delete(path + DebugValues._PATH_SEPARATOR + label);
         }
         if (missing.size > 0) throw new Error(`[DebugValues]: no debug value for ${[...missing].join(', ')}`);
+    }
+
+    private _captureInitialValues(): void {
+        for (const { binding } of this._getBindingEntries()) {
+            if (this._initialValues.has(binding)) continue;
+            this._initialValues.set(binding, this._toFileValue(this._getBindingState(binding).value));
+        }
     }
 
     private _getBindingEntries(): DebugBindingEntry[] {
@@ -118,8 +143,10 @@ export default class DebugValues {
 
     private _toFileValue(value: unknown): unknown {
         if (value instanceof Color) return `#${value.getHexString()}`;
-        if (typeof value === 'number')
+        if (typeof value === 'number') {
             return Math.round(value * DebugValues._NUMBER_PRECISION) / DebugValues._NUMBER_PRECISION;
+        }
+        if (typeof value === 'object') return structuredClone(value);
         return value;
     }
 
@@ -130,6 +157,10 @@ export default class DebugValues {
         link.download = DebugValues._FILE_NAME;
         link.click();
         URL.revokeObjectURL(url);
+    }
+
+    private async _readFile(file: File): Promise<void> {
+        this._apply(JSON.parse(await file.text()) as DebugValuesFile);
     }
 
     private _isFolder(blade: BladeApi): blade is FolderApi {
@@ -144,9 +175,9 @@ export default class DebugValues {
         this._changedBindings.add(e.target);
     };
 
-    private async _readFile(file: File): Promise<void> {
-        this._apply(JSON.parse(await file.text()) as DebugValuesFile);
-    }
+    private readonly _onPanelInput = (): void => {
+        this._captureInitialValues();
+    };
 
     private readonly _onFileChange = (): void => {
         const file = this._fileInput.files?.[0];

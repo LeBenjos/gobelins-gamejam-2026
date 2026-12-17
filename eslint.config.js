@@ -129,6 +129,16 @@ export default defineConfig(
         },
     },
     {
+        files: ['scripts/**/*.mjs'],
+        extends: [tseslint.configs.disableTypeChecked],
+        languageOptions: {
+            globals: { console: 'readonly', process: 'readonly' },
+        },
+        rules: {
+            '@typescript-eslint/explicit-function-return-type': 'off',
+        },
+    },
+    {
         ignores: ['dist/**', 'node_modules/**', '*.config.js', '*.config.ts', 'public/**'],
     }
 );

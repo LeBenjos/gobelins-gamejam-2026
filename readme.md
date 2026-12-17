@@ -545,6 +545,12 @@ The panel's "Experience" folder shows the refresh rate, the frame budget, the JS
 
 The "Shortcuts" folder, at the top of the panel, lists the debug keys with the keyboard's own letters.
 
+Values tuned in the panel can be handed over and written into the code:
+
+1. `exportChangedValues`, at the top of the panel, downloads `debug-values.json`: each value changed since the page loaded, by folder path and label, with its value before (`from`) and after (`to`), colours as hex. A reload forgets the changes: export before.
+2. `importValues` applies such a file to the panel, to look at someone's tuning or carry on with it. An entry whose folder or label no longer exists is listed in an error; the others still apply.
+3. `npm run debug-values:apply -- debug-values.json` writes the `to` values into the code: for each entry, it looks for a declaration named after the label (or the binding key, `_DEFAULT_LABEL`, `_LABEL`, or a constant ending in `_LABEL`) whose literal equals `from`, preferring the files and objects named like the entry's folders, and replaces the literal. It prints what it wrote, and lists what it could not place (no such literal, several candidates, a computed default): set those by hand. Review the diff before committing.
+
 ## 📦 Optional libraries
 
 Installed but not imported anywhere: they cost nothing in the build until you import them.
