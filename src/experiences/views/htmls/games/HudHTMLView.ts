@@ -1,9 +1,7 @@
 import { GameState } from '@/constants/GameState';
 import { HTMLLayerId } from '@/constants/HTMLLayerId';
 import { IconId } from '@/constants/IconId';
-import type { InputDevice } from '@/constants/InputDevice';
 import { ViewId } from '@/constants/ViewId';
-import GyroDynamoManager from '@/managers/GyroDynamoManager';
 import TickerManager from '@/managers/TickerManager';
 import GameModel from '@/models/GameModel';
 import HornModel from '@/models/HornModel';
@@ -25,14 +23,15 @@ export default class HudHTMLView extends HTMLViewBase {
     private static readonly _STORM_TIME_SELECTOR: string = '.hud-storm-time';
     private static readonly _LAMP_SELECTOR: string = '.hud-lamp';
     private static readonly _LAMP_FILL_SELECTOR: string = '.hud-lamp-fill';
-    private static readonly _ALERT_SELECTOR: string = '.hud-alert';
+    private static readonly _NOTE_SELECTOR: string = '.hud-note';
     private static readonly _HORN_SELECTOR: string = '.hud-horn';
     private static readonly _SAILING_CLASS_NAME: string = 'is-sailing';
     private static readonly _CRITICAL_CLASS_NAME: string = 'is-critical';
     private static readonly _RUNNING_OUT_CLASS_NAME: string = 'is-running-out';
     private static readonly _LOW_CLASS_NAME: string = 'is-low';
     private static readonly _HEATING_CLASS_NAME: string = 'is-heating';
-    private static readonly _OVERLOADED_CLASS_NAME: string = 'is-overloaded';
+    private static readonly _SHOWN_CLASS_NAME: string = 'is-shown';
+    private static readonly _HIDDEN_CLASS_NAME: string = 'is-hidden';
     private static readonly _CALIBRATING_CLASS_NAME: string = 'is-calibrating';
     private static readonly _READY_CLASS_NAME: string = 'is-ready';
     private static readonly _HEATING_THRESHOLD: number = 0.05;
@@ -53,7 +52,7 @@ export default class HudHTMLView extends HTMLViewBase {
     private readonly _stormTime: HTMLParagraphElement;
     private readonly _lamp: HTMLDivElement;
     private readonly _lampFill: HTMLSpanElement;
-    private readonly _alert: HTMLParagraphElement;
+    private readonly _note: HTMLDivElement;
     private readonly _horn: HTMLDivElement;
     private readonly _cells: IconHTMLComponent[] = [];
     private _isShownSailing = false;
@@ -64,9 +63,8 @@ export default class HudHTMLView extends HTMLViewBase {
     private _shownChargeStep = -1;
     private _isChargeShownLow = false;
     private _isChargeShownHeating = false;
-    private _isAlertShownOverloaded = false;
-    private _isAlertShownCalibrating = false;
-    private _shownDevice: InputDevice | null = null;
+    private _isNoteShown = false;
+    private _isNoteShownCalibrating = false;
     private _shownReadinessStep = -1;
     private _isHornShownReady = false;
 
@@ -83,7 +81,7 @@ export default class HudHTMLView extends HTMLViewBase {
         );
         this._lamp = DomUtils.GetElement(this._htmlElement, HudHTMLView._LAMP_SELECTOR, HTMLDivElement);
         this._lampFill = DomUtils.GetElement(this._htmlElement, HudHTMLView._LAMP_FILL_SELECTOR, HTMLSpanElement);
-        this._alert = DomUtils.GetElement(this._htmlElement, HudHTMLView._ALERT_SELECTOR, HTMLParagraphElement);
+        this._note = DomUtils.GetElement(this._htmlElement, HudHTMLView._NOTE_SELECTOR, HTMLDivElement);
         this._horn = DomUtils.GetElement(this._htmlElement, HudHTMLView._HORN_SELECTOR, HTMLDivElement);
     }
 
@@ -112,10 +110,13 @@ export default class HudHTMLView extends HTMLViewBase {
         this._isChargeShownLow = false;
         this._isChargeShownHeating = false;
         this._lamp.classList.remove(HudHTMLView._LOW_CLASS_NAME, HudHTMLView._HEATING_CLASS_NAME);
-        this._isAlertShownOverloaded = false;
-        this._isAlertShownCalibrating = false;
-        this._shownDevice = null;
-        this._alert.classList.remove(HudHTMLView._OVERLOADED_CLASS_NAME, HudHTMLView._CALIBRATING_CLASS_NAME);
+        this._isNoteShown = false;
+        this._isNoteShownCalibrating = false;
+        this._note.classList.remove(
+            HudHTMLView._SHOWN_CLASS_NAME,
+            HudHTMLView._HIDDEN_CLASS_NAME,
+            HudHTMLView._CALIBRATING_CLASS_NAME
+        );
         this._shownReadinessStep = -1;
         this._isHornShownReady = false;
         this._horn.classList.remove(HudHTMLView._READY_CLASS_NAME);
@@ -203,25 +204,18 @@ export default class HudHTMLView extends HTMLViewBase {
         this._lamp.classList.toggle(HudHTMLView._HEATING_CLASS_NAME, isHeating);
     }
 
-    private _updateAlert(): void {
-        const isOverloaded = LampModel.isOverloaded;
-        if (isOverloaded !== this._isAlertShownOverloaded) {
-            this._isAlertShownOverloaded = isOverloaded;
-            this._alert.classList.toggle(HudHTMLView._OVERLOADED_CLASS_NAME, isOverloaded);
+    private _updateOverload(): void {
+        const isNoteShown = LampModel.isOverloaded;
+        if (isNoteShown !== this._isNoteShown) {
+            this._isNoteShown = isNoteShown;
+            this._note.classList.toggle(HudHTMLView._SHOWN_CLASS_NAME, isNoteShown);
+            this._note.classList.toggle(HudHTMLView._HIDDEN_CLASS_NAME, !isNoteShown);
         }
-        if (!isOverloaded) return;
-        this._updateAlertDevice();
+        if (!isNoteShown) return;
         const isCalibrating = LampModel.isRecalibrating;
-        if (isCalibrating === this._isAlertShownCalibrating) return;
-        this._isAlertShownCalibrating = isCalibrating;
-        this._alert.classList.toggle(HudHTMLView._CALIBRATING_CLASS_NAME, isCalibrating);
-    }
-
-    private _updateAlertDevice(): void {
-        const device = GyroDynamoManager.device;
-        if (device === this._shownDevice) return;
-        this._shownDevice = device;
-        this._alert.dataset.device = device;
+        if (isCalibrating === this._isNoteShownCalibrating) return;
+        this._isNoteShownCalibrating = isCalibrating;
+        this._note.classList.toggle(HudHTMLView._CALIBRATING_CLASS_NAME, isCalibrating);
     }
 
     private _updateHorn(): void {
@@ -241,7 +235,7 @@ export default class HudHTMLView extends HTMLViewBase {
         this._updateHull();
         this._updateStorm();
         this._updateLamp();
-        this._updateAlert();
+        this._updateOverload();
         this._updateHorn();
     };
 }

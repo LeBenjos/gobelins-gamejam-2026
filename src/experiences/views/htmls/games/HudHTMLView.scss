@@ -206,42 +206,29 @@ body {
                 stroke-dashoffset: calc((1 - var(--readiness, 1)) * #{$hornArcLength});
             }
 
-            .hud-alert {
-                @include textPrimary;
-                @include dangerText;
-                position: absolute;
-                top: 30%;
-                left: 0;
-                width: 100%;
-                margin: 0;
-                opacity: 0;
-                transition: opacity 0.2s ease;
+            .hud-note {
+                @include notesCard;
 
-                &.is-overloaded {
-                    opacity: 1;
-                    animation: hud-lamp-blink 0.5s ease-in-out infinite alternate;
+                &.is-shown {
+                    @include notesCardShown;
                 }
 
-                .hud-alert-calibrating,
-                .hud-alert-hint {
+                &.is-hidden {
+                    @include notesCardHidden;
+                }
+
+                .hud-note-progress {
                     display: none;
                 }
 
-                @each $device in CONTROLLER, GAMEPAD, KEYBOARD, MACHINE {
-                    &[data-device='#{$device}'] .hud-alert-hint[data-device='#{$device}'] {
-                        display: inline;
-                    }
-                }
-
                 &.is-calibrating {
-                    animation: none;
-
-                    .hud-alert-overload {
+                    .hud-note-hint {
                         display: none;
                     }
 
-                    .hud-alert-calibrating {
+                    .hud-note-progress {
                         display: inline;
+                        animation: hud-lamp-blink 0.8s ease-in-out infinite alternate;
                     }
                 }
             }

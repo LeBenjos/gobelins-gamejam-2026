@@ -190,3 +190,80 @@
         }
     }
 }
+
+@mixin notesCard {
+    position: absolute;
+    top: toVw(-50px);
+    right: toVw(-110px);
+    width: toVw(1750px);
+    height: toVw(1480px);
+    color: $secondary;
+    translate: 75% -120%;
+    rotate: 18deg;
+    will-change: translate, rotate, transform;
+
+    .notes-card-paper {
+        position: absolute;
+        inset: 0;
+        background-color: $notesPaper;
+        mask: getAssetUrl('images/note-background.svg') center / 100% 100% no-repeat;
+    }
+
+    .notes-card-frame {
+        position: absolute;
+        inset: toVw(70px) toVw(70px) toVw(80px) toVw(55px);
+        @include brushBorder($secondary, toVw(14px));
+    }
+
+    .notes-card-title {
+        @include textNotesTitle;
+        position: absolute;
+        top: toVw(190px);
+        left: toVw(150px);
+        margin: 0;
+        white-space: nowrap;
+    }
+
+    .notes-card-text {
+        @include textNotesParagraph;
+        position: absolute;
+        top: toVw(430px);
+        left: toVw(160px);
+        width: toVw(1080px);
+        margin: 0;
+    }
+
+    .notes-card-photo {
+        position: absolute;
+        right: toVw(78px);
+        bottom: toVw(340px);
+        width: toVw(470px);
+        height: toVw(844px);
+        background: getAssetUrl('images/calibrate.svg') center / contain no-repeat;
+    }
+
+    .notes-card-signature {
+        @include textNotesParagraph;
+        position: absolute;
+        right: toVw(180px);
+        bottom: toVw(190px);
+        margin: 0;
+        font-size: toVw(100px);
+        white-space: nowrap;
+    }
+}
+
+@mixin notesCardShown {
+    translate: 0 0;
+    rotate: -4deg;
+    animation:
+        notes-card-in-translate 1.6s cubic-bezier(0.16, 1, 0.3, 1),
+        notes-card-in-rotate 1.8s cubic-bezier(0.22, 1, 0.36, 1),
+        notes-card-sway 6s ease-in-out infinite alternate;
+}
+
+@mixin notesCardHidden {
+    animation:
+        notes-card-out-translate $notesCardTransition cubic-bezier(0.6, 0, 0.8, 0.4) both,
+        notes-card-out-rotate $notesCardTransition cubic-bezier(0.4, 0, 0.7, 0.3) both;
+}

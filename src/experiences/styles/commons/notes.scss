@@ -1,0 +1,49 @@
+@keyframes notes-card-in-translate {
+    from {
+        translate: 75% -120%;
+    }
+
+    to {
+        translate: 0 0;
+    }
+}
+
+@keyframes notes-card-in-rotate {
+    from {
+        rotate: 18deg;
+    }
+
+    to {
+        rotate: -4deg;
+    }
+}
+
+@keyframes notes-card-sway {
+    from {
+        transform: none;
+    }
+
+    to {
+        transform: translateY(0.8%) rotate(0.8deg);
+    }
+}
+
+@keyframes notes-card-out-translate {
+    from {
+        translate: 0 0;
+    }
+
+    to {
+        translate: 75% -120%;
+    }
+}
+
+@keyframes notes-card-out-rotate {
+    from {
+        rotate: -4deg;
+    }
+
+    to {
+        rotate: 18deg;
+    }
+}

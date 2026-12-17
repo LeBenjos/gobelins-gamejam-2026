@@ -155,16 +155,25 @@ video.setVideoId(VideoId.CRANK_ROTATION);
     - **Corne** (bottom right): a sonar drawn as an SVG inline in `HudHTMLView.html` (not an `<img>`, so code and CSS reach its parts), roughened by one shared filter `#hud-horn-grain`. `.hud-horn-arc`, the white outer arc, fills clockwise from the top with `HornModel.readiness` (0 when the horn sounds, 1 after `cooldown`, 30 s), passed as `--readiness` to its `stroke-dashoffset`. While it charges the cone and the centre dot pulse; once `HornModel.isReady` (`is-ready`) the cone sweeps around and a ring pings out from the centre. The standalone `images/sonar-charging.svg` and `images/sonar-active.svg` are the same two states, animated in SMIL, for reference.
 - **Game over** (`GameOverHTMLView`, `UI_2`): header, title and paragraph come from `GameOverTextRegistry`, a table of texts by `GameOverTextId`. `GameModel` draws one at random when the run is lost (never the same twice in a row) and exposes it as `gameOverTextId`. **Add a text:** its id in `constants/GameOverTextId.ts`, its entry in `registries/GameOverTextRegistry.ts`, the id in `GameModel._GAME_OVER_TEXT_IDS`. A (either gamepad, after `menuInputDelay`) replays a new map from `READY`; without input the game goes back to the title after `gameOverDuration` (30 s).
 
+## Notes cards
+
+A torn grey paper note ("– Notes retrouvées à bord"), partly off the top right corner of the screen, that glides in from that corner and settles without overshooting, sways gently, then glides back out. Two exist: the calibration screen (`CalibrationHTMLView`, "Calibrez la lentille") and the lamp overload in the HUD ("Trop de lumière…", shown while `LampModel.isOverloaded`). Like the calibration note, its text turns into a pulsing "Recalibrage de la lentille… Ne bougez plus la manette." while the lentille recalibrates (`is-calibrating`), and keeps it while the note leaves.
+
+- Markup: a `.notes-card` holding `.notes-card-paper`, `.notes-card-frame`, `.notes-card-title`, `.notes-card-text`, `.notes-card-photo` and `.notes-card-signature`.
+- Style: `@include notesCard` on the card (layout, paper `$notesPaper`, frame, texts, off screen by default), `notesCardShown` for the shown state, `notesCardHidden` for the way out (`$notesCardTransition`). The glide animates `translate` and `rotate` separately (the turn lasts a little longer than the slide, with no overshoot) and the sway animates `transform`, which adds to them without a jump. The keyframes are in `styles/commons/notes.scss`.
+- The way out needs its own state: in a view that only toggles the card (the HUD), switch between `is-shown` and `is-hidden`, never back to no class. A card that leaves with its view (calibration) keys off the view's `show` class and delays the view's fade by `$notesCardTransition`, so the card is out before the view goes.
+- The drawing is `images/calibrate.svg` (the base and its red button circled, already inked in `$secondary` and red for the paper), shown in both notes. The overload note has one text for every device; the calibration note keeps a sentence per device.
+
 ## Screens in the mockups
 
-Where each screen of the mockups goes, as decided for the UI work. All but the notes card exist.
+Where each screen of the mockups goes, as decided for the UI work. All of them exist.
 
 | Screen                                 | Layer         | Built with                                                                  |
 | -------------------------------------- | ------------- | --------------------------------------------------------------------------- |
 | HUD (Coque, Tempête, Lampe, Corne)     | `UI_1`        | hull cell icons, `textPrimary`, lamp bar frame, inline sonar SVG            |
 | Title, pitch, tutorial                 | `UI_2`        | `textPrimaryTitle`, `textPrimaryParagraph`, videos, `brushBorder($primary)` |
 | "Êtes-vous prêts ?", game over         | `UI_2`        | `textPrimaryTitle`, `textPrimaryParagraph`, `textCta` + `BUTTON_A`          |
-| Notes card ("Notes retrouvées à bord") | `UI_3`        | paper card, `brushBorder`, `textNotesTitle`, `textNotesParagraph`           |
+| Notes card ("Notes retrouvées à bord") | in its screen | `notesCard`, `notesCardShown`, `notesCardHidden`                            |
 | "(A) pour continuer" strip             | in its screen | `textCta`, `BUTTON_A` / `BUTTON_X`                                          |
 
 The HUD stays under "Êtes-vous prêts ?" (its storm timer shows) but not under the game over screen.
