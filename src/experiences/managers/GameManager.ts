@@ -123,6 +123,7 @@ class GameManager {
         RocksModel.reset();
         LighthouseModel.reset();
         StormModel.reset();
+        TyphoonModel.reset();
         ZoneModel.reset();
         HornModel.reset();
         GhostsModel.reset();
@@ -180,6 +181,7 @@ class GameManager {
 
     private _updateGameOver(dt: number): void {
         BoatModel.sink(dt);
+        TyphoonModel.swallow(dt);
         LampModel.sink(dt, GyroDynamoManager.yaw, GyroDynamoManager.pitch);
         GhostsModel.dismiss(dt);
         TornadoesModel.dismiss(dt);
