@@ -33,7 +33,7 @@ export default class CameraFilmThreeShader {
         vignetteStrength: 0.7,
         vignetteRadius: 0.3,
         vignetteSoftness: 0.45,
-        grainAmount: 0.055,
+        grainAmount: 0.11,
         grainShadowBoost: 0.8,
         grainRate: 24,
     };
