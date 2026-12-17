@@ -3,6 +3,7 @@ import ToonThreeMaterial, { type ToonThreeMaterialParameters } from '@/materials
 import ThreeAssetManager from '@/managers/threes/ThreeAssetManager';
 import RocksModel from '@/models/RocksModel';
 import type HornThreeShader from '@/shaders/threes/HornThreeShader';
+import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
 import type LanternThreeShader from '@/shaders/threes/LanternThreeShader';
 import type NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
 import Rng from '@/tools/Rng';
@@ -62,6 +63,7 @@ export default class RocksThreeActor extends ThreeActorBase {
     private readonly _horn: HornThreeShader;
     private readonly _noisyFog: NoisyFogThreeShader;
     private readonly _lantern: LanternThreeShader;
+    private readonly _lampBeam: LampBeamThreeShader;
     private readonly _variantAspects: Float64Array;
     private readonly _brightness: UniformNode<'float', number> = uniform(RocksThreeActor._DEFAULT_BRIGHTNESS);
     private readonly _waterlineBlend: UniformNode<'float', number> = uniform(RocksThreeActor._DEFAULT_WATERLINE_BLEND);
@@ -71,11 +73,17 @@ export default class RocksThreeActor extends ThreeActorBase {
     private readonly _variantRng = new Rng(0);
     private _isDirty = true;
 
-    constructor(horn: HornThreeShader, noisyFog: NoisyFogThreeShader, lantern: LanternThreeShader) {
+    constructor(
+        horn: HornThreeShader,
+        noisyFog: NoisyFogThreeShader,
+        lantern: LanternThreeShader,
+        lampBeam: LampBeamThreeShader
+    ) {
         super();
         this._horn = horn;
         this._noisyFog = noisyFog;
         this._lantern = lantern;
+        this._lampBeam = lampBeam;
         this._variantAspects = this._generateVariantAspects();
         this._material = this._generateMaterial();
         this._mesh = this._generateMesh();
@@ -161,7 +169,8 @@ export default class RocksThreeActor extends ThreeActorBase {
         const lanternLight = this._lantern.getLightNode(positionWorld, normalWorld);
         material.emissiveNode = diffuseColor.rgb.mul(material.getBandedLightNode(lanternLight));
         const aboveWaterline = smoothstep(0, this._waterlineBlend, positionWorld.y);
-        const brightness = mix(float(1), this._brightness, aboveWaterline);
+        const fogLight = this._lampBeam.getLightNode(positionWorld).max(this._lantern.getFalloffNode(positionWorld));
+        const brightness = mix(float(1), this._brightness, aboveWaterline.mul(fogLight));
         material.outputNode = vec4(output.rgb.mul(brightness).add(reveal), output.a);
         return material;
     }
