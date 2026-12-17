@@ -75,7 +75,7 @@ class GhostsModel {
         radius: 1.5,
         beamTolerance: 3,
         minLampPower: 0.3,
-        dissolveDuration: 1,
+        dissolveDuration: 2.5,
         exposureRecovery: 0.5,
         exposureSlowdown: 0.8,
     };
