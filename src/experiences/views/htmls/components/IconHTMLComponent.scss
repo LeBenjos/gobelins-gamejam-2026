@@ -1,0 +1,17 @@
+body {
+    > #app,
+    > #root {
+        .icon {
+            display: inline-block;
+            width: 1em;
+            height: 1em;
+            object-fit: contain;
+            vertical-align: middle;
+            user-select: none;
+
+            &[data-icon-id='CELL_FILL'] {
+                filter: drop-shadow(0 0.03em 0.47em rgba(255, 255, 255, 0.17));
+            }
+        }
+    }
+}

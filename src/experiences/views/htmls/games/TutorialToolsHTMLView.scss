@@ -1,0 +1,75 @@
+@use '../../../styles/abstracts/import.scss' as *;
+
+body {
+    > #app,
+    > #root {
+        .tutorial-tools {
+            @include tutorialPage;
+
+            .tutorial-header {
+                top: toVw(250px);
+            }
+
+            .tutorial-tools-sonar,
+            .tutorial-tools-photo {
+                position: absolute;
+                background: center / contain no-repeat;
+            }
+
+            .tutorial-tools-sonar {
+                top: toVw(983px);
+                width: toVw(451px);
+                height: toVw(451px);
+            }
+
+            .tutorial-tools-sonar-charging {
+                left: toVw(343px);
+                background-image: getAssetUrl('images/sonar-charging.svg');
+            }
+
+            .tutorial-tools-arrow {
+                top: toVw(925px);
+                left: toVw(750px);
+                width: toVw(320px);
+                height: toVw(90px);
+                background-image: getAssetUrl('images/arrow-curved.svg');
+            }
+
+            .tutorial-tools-sonar-active {
+                left: toVw(960px);
+                background-image: getAssetUrl('images/sonar-active.svg');
+            }
+
+            .tutorial-tools-sonar-button {
+                top: toVw(993px);
+                left: toVw(1334px);
+                width: toVw(1047px);
+                height: toVw(1087px);
+                background-image: getAssetUrl('images/tools-sonar-button.png');
+            }
+
+            .tutorial-tools-recalibrate-button {
+                top: toVw(1001px);
+                left: toVw(3602px);
+                width: toVw(1155px);
+                height: toVw(1128px);
+                background-image: getAssetUrl('images/tools-recalibrate-button.png');
+            }
+
+            .tutorial-tools-sonar-label,
+            .tutorial-tools-recalibrate-label {
+                text-align: center;
+            }
+
+            .tutorial-tools-sonar-label {
+                top: toVw(1790px);
+                left: toVw(909px);
+            }
+
+            .tutorial-tools-recalibrate-label {
+                top: toVw(1810px);
+                left: toVw(3354px);
+            }
+        }
+    }
+}

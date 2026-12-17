@@ -4,55 +4,30 @@ body {
     > #app,
     > #root {
         .calibration {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: flex-end;
-            gap: calc(var(--calibration-gap) * 1rem);
-            padding-bottom: calc(var(--calibration-bottom-margin) * 1vh);
-            background: linear-gradient(
-                to top,
-                rgba(5, 5, 5, var(--calibration-backdrop-strength)) 0%,
-                rgba(5, 5, 5, 0) calc(var(--calibration-backdrop-height) * 1%)
-            );
-            color: $hudInk;
-            text-align: center;
             user-select: none;
+            transition-duration: 0.1s;
+            transition-delay: $notesCardTransition;
 
-            .calibration-title {
-                margin: 0;
-                font-family: $hudSerifFontFamily;
-                font-size: calc(var(--calibration-title-size) * 1rem);
+            &.show {
+                transition-duration: 0.5s;
+                transition-delay: 0s;
+
+                .calibration-note {
+                    @include notesCardShown;
+                }
             }
 
-            .calibration-hint,
-            .calibration-progress {
-                margin: 0;
-                color: $hudDim;
-                font-family: $hudMonoFontFamily;
-                font-size: calc(var(--calibration-text-size) * 1rem);
-                letter-spacing: 0.2em;
-                text-transform: uppercase;
+            &:not(.show) .calibration-note {
+                @include notesCardHidden;
             }
 
-            .calibration-failed {
-                margin: 0;
-                color: $hudRed;
-                font-family: $hudMonoFontFamily;
-                font-size: calc(var(--calibration-text-size) * 1rem);
-                letter-spacing: 0.2em;
-                text-shadow: 0 0 0.75rem color-mix(in srgb, $hudRed 60%, transparent);
-                text-transform: uppercase;
+            .calibration-note {
+                @include notesCard;
             }
 
             .calibration-device,
-            .calibration-progress,
-            .calibration-failed {
+            .calibration-progress {
                 display: none;
-            }
-
-            &.is-failed .calibration-failed {
-                display: block;
             }
 
             @each $device in CONTROLLER, GAMEPAD, KEYBOARD, MACHINE {
@@ -67,8 +42,7 @@ body {
                 }
 
                 .calibration-progress {
-                    display: block;
-                    color: $hudInk;
+                    display: inline;
                     animation: calibration-progress 0.8s ease-in-out infinite alternate;
                 }
             }

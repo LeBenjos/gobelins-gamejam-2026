@@ -1,0 +1,12 @@
+<svg width="1002" height="60" viewBox="34.9248 24.9453 1002 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g filter="url(#filter0_gf_484_1482)">
+<rect x="38.4248" y="28.4453" width="995" height="53" rx="6.5" stroke="#ECEAE4" stroke-width="7" shape-rendering="crispEdges"/>
+</g>
+<defs>
+<filter id="filter0_gf_484_1482" x="0" y="-0.000976562" width="1071.85" height="129.85" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feTurbulence type="fractalNoise" baseFrequency="0.014556040987372398 0.014556040987372398" numOctaves="3" seed="7119" />
+<feDisplacementMap in="SourceGraphic" scale="9.8000001907348633" xChannelSelector="R" yChannelSelector="G" result="displacedImage" />
+<feGaussianBlur in="displacedImage" stdDeviation="1.87097" />
+</filter>
+</defs>
+</svg>

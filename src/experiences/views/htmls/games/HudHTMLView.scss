@@ -1,179 +1,271 @@
 @use '../../../styles/abstracts/import.scss' as *;
 
+$hudInset: toVw(140px);
+$hudTransition: 0.5s ease;
+$hullCellSize: toVw(67px);
+$lampBarWidth: toVw(1002px);
+$lampBarHeight: toVw(60px);
+$lampBarRadius: toVw(10px);
+$hornSize: toVw(271px);
+$hornCenter: 135.4px 135.4px;
+$hornArcLength: 790.31;
+$hornRingWidth: 9.43374;
+$hornConeWidth: 18.8675;
+$hornPingWidth: 4;
+$hornPingStartScale: 0.1485;
+$hornPulseDuration: 0.8s;
+$hornSweepDuration: 3s;
+$hornPingDuration: 1.5s;
+
+@mixin dangerText {
+    color: $tertiary;
+    text-shadow: 0 0 toVw(60px) rgba($tertiary, 0.6);
+}
+
 body {
     > #app,
     > #root {
         .hud {
-            color: $hudInk;
-            font-family: $hudMonoFontFamily;
+            color: $primary;
             user-select: none;
 
             .hud-flash {
                 position: absolute;
                 inset: 0;
-                background: radial-gradient(ellipse at center, transparent 45%, $hudRed 130%);
+                background: radial-gradient(ellipse at center, transparent 45%, $tertiary 130%);
                 opacity: 0;
-            }
-
-            .hud-gauges {
-                position: absolute;
-                top: calc(var(--hud-margin) * 1rem);
-                left: calc(var(--hud-margin) * 1rem);
-                display: flex;
-                flex-direction: column;
-                gap: calc(var(--hud-gauges-gap) * 1rem);
             }
 
             .hud-label {
+                @include textPrimary;
+                @include textGlow;
                 margin: 0;
-                color: $hudDim;
-                font-size: calc(var(--hud-label-size) * 1rem);
-                letter-spacing: 0.3em;
-                text-transform: uppercase;
+                white-space: nowrap;
+            }
+
+            .hud-hull,
+            .hud-lamp,
+            .hud-horn {
+                position: absolute;
+                display: flex;
+                align-items: center;
+                opacity: 0;
+                transition: opacity $hudTransition;
+            }
+
+            &.is-sailing {
+                .hud-hull,
+                .hud-lamp,
+                .hud-horn {
+                    opacity: 1;
+                }
             }
 
             .hud-hull {
+                top: $hudInset;
+                left: $hudInset;
+                gap: toVw(67px);
+
+                &.is-critical .hud-label {
+                    @include dangerText;
+                }
+            }
+
+            .hud-hull-cells {
                 display: flex;
-                gap: calc(var(--hud-hull-cells-gap) * 1rem);
+                gap: toVw(25px);
+                font-size: $hullCellSize;
             }
 
-            .hud-hull-cell {
-                width: calc(var(--hud-hull-cell-width) * 1rem);
-                height: calc(var(--hud-hull-cell-height) * 1rem);
-                background: $hudInk;
-                opacity: 0.85;
+            .hud-storm {
+                position: absolute;
+                top: $hudInset;
+                left: 50%;
+                text-align: center;
+                transform: translateX(-50%);
 
-                &.is-lost {
-                    animation: hud-hull-cell-lost 1.2s ease-out forwards;
+                &.is-running-out {
+                    .hud-label,
+                    .hud-storm-time {
+                        @include dangerText;
+                    }
                 }
             }
 
-            .hud-charge {
-                width: calc(var(--hud-gauge-width) * 1rem);
-                height: calc(var(--hud-gauge-height) * 1rem);
-                background: rgba(255, 255, 255, 0.1);
+            .hud-storm-time {
+                @include textPrimary;
+                @include textGlow;
+                margin: 0;
+                font-size: toVw(180px);
+                font-variant-numeric: tabular-nums;
+            }
 
-                &.is-heating .hud-charge-fill {
-                    background: $hudRed;
-                    opacity: 1;
-                    animation: hud-charge-low 0.15s ease-in-out infinite alternate;
+            .hud-lamp {
+                bottom: $hudInset;
+                left: 50%;
+                gap: toVw(100px);
+                transform: translateX(-50%);
+
+                &.is-heating .hud-lamp-fill {
+                    background: $tertiary;
+                    animation: hud-lamp-blink 0.15s ease-in-out infinite alternate;
                 }
 
-                &.is-low .hud-charge-fill {
-                    background: $hudRed;
-                    opacity: 1;
-                    animation: hud-charge-low 0.8s ease-in-out infinite alternate;
+                &.is-low .hud-lamp-fill {
+                    background: $tertiary;
+                    animation: hud-lamp-blink 0.8s ease-in-out infinite alternate;
                 }
+            }
+
+            .hud-lamp-bar {
+                position: relative;
+                width: $lampBarWidth;
+                height: $lampBarHeight;
+                filter: drop-shadow(0 toVw(10px) toVw(35px) rgba($white, 0.47));
+
+                &::after {
+                    content: '';
+                    position: absolute;
+                    inset: 0;
+                    background: getAssetUrl('images/progress-full.svg') center / 100% 100% no-repeat;
+                }
+            }
+
+            .hud-lamp-fill {
+                position: absolute;
+                inset: 0;
+                border-radius: $lampBarRadius;
+                background: $primary;
+                clip-path: inset(0 calc((1 - var(--charge, 1)) * 100%) 0 0 round $lampBarRadius);
             }
 
             .hud-horn {
-                width: calc(var(--hud-gauge-width) * 1rem);
-                height: calc(var(--hud-gauge-height) * 1rem);
-                background: rgba(255, 255, 255, 0.1);
+                right: $hudInset;
+                bottom: $hudInset;
+                width: $hornSize;
+                height: $hornSize;
 
-                &.is-ready .hud-horn-fill {
-                    opacity: 1;
-                    box-shadow: 0 0 0.5rem rgba(255, 255, 255, 0.6);
+                &.is-ready {
+                    .hud-horn-dot {
+                        animation: none;
+                    }
+
+                    .hud-horn-cone {
+                        animation: hud-horn-sweep $hornSweepDuration linear infinite;
+                    }
+
+                    .hud-horn-ping {
+                        animation: hud-horn-ping $hornPingDuration linear infinite;
+                    }
                 }
             }
 
-            .hud-horn-fill {
+            .hud-horn-sonar {
                 display: block;
                 width: 100%;
                 height: 100%;
-                background: $hudInk;
-                opacity: 0.35;
-                transform: scaleX(var(--horn, 1));
-                transform-origin: left center;
+                overflow: visible;
             }
 
-            .hud-charge-fill {
-                display: block;
-                width: 100%;
-                height: 100%;
-                background: $hudInk;
-                opacity: 0.85;
-                transform: scaleX(var(--charge, 1));
-                transform-origin: left center;
+            .hud-horn-dot {
+                fill: $primary;
+                animation: hud-horn-pulse $hornPulseDuration ease-in-out infinite alternate;
             }
 
-            .hud-alert {
-                position: absolute;
-                top: calc(var(--hud-alert-top) * 1%);
-                left: 50%;
-                margin: 0;
-                color: $hudRed;
-                font-size: calc(var(--hud-alert-size) * 1rem);
-                letter-spacing: 0.2em;
-                text-align: center;
-                text-shadow: 0 0 0.75rem color-mix(in srgb, $hudRed 60%, transparent);
-                text-transform: uppercase;
+            .hud-horn-ring {
+                stroke: $primary;
+                stroke-width: $hornRingWidth;
+            }
+
+            .hud-horn-cone {
+                stroke: $primary;
+                stroke-width: $hornConeWidth;
+                transform-box: view-box;
+                transform-origin: $hornCenter;
+                animation: hud-horn-pulse $hornPulseDuration ease-in-out infinite alternate;
+            }
+
+            .hud-horn-ping {
+                stroke: $primary;
+                stroke-width: $hornPingWidth;
                 opacity: 0;
-                transform: translateX(-50%);
-                transition: opacity 0.2s ease;
+                transform-box: view-box;
+                transform-origin: $hornCenter;
+            }
 
-                &.is-overloaded {
-                    opacity: 1;
-                    animation: hud-charge-low 0.5s ease-in-out infinite alternate;
+            .hud-horn-track {
+                stroke: $white;
+                stroke-opacity: 0.34;
+                stroke-width: $hornRingWidth;
+            }
+
+            .hud-horn-arc {
+                stroke: $white;
+                stroke-width: $hornRingWidth;
+                stroke-dasharray: $hornArcLength;
+                stroke-dashoffset: calc((1 - var(--readiness, 1)) * #{$hornArcLength});
+            }
+
+            .hud-note {
+                @include notesCard;
+
+                &.is-shown {
+                    @include notesCardShown;
                 }
 
-                .hud-alert-calibrating,
-                .hud-alert-hint {
+                &.is-hidden {
+                    @include notesCardHidden;
+                }
+
+                .hud-note-progress {
                     display: none;
                 }
 
-                @each $device in CONTROLLER, GAMEPAD, KEYBOARD, MACHINE {
-                    &[data-device='#{$device}'] .hud-alert-hint[data-device='#{$device}'] {
-                        display: inline;
-                    }
-                }
-
                 &.is-calibrating {
-                    animation: none;
-
-                    .hud-alert-overload {
+                    .hud-note-hint {
                         display: none;
                     }
 
-                    .hud-alert-calibrating {
+                    .hud-note-progress {
                         display: inline;
+                        animation: hud-lamp-blink 0.8s ease-in-out infinite alternate;
                     }
                 }
-            }
-
-            .hud-stats {
-                position: absolute;
-                bottom: calc(var(--hud-stats-bottom) * 1rem);
-                left: 50%;
-                display: flex;
-                gap: 2rem;
-                margin: 0;
-                color: $hudDim;
-                font-size: calc(var(--hud-stats-size) * 1rem);
-                font-variant-numeric: tabular-nums;
-                letter-spacing: 0.08em;
-                transform: translateX(-50%);
             }
         }
     }
 }
 
-@keyframes hud-hull-cell-lost {
-    0% {
-        background: $hudRed;
-        opacity: 1;
-        box-shadow: 0 0 0.75rem $hudRed;
-    }
-
-    100% {
-        background: $hudInk;
-        opacity: 0.12;
-        box-shadow: none;
+@keyframes hud-lamp-blink {
+    to {
+        opacity: 0.35;
     }
 }
 
-@keyframes hud-charge-low {
-    to {
+@keyframes hud-horn-pulse {
+    from {
         opacity: 0.35;
+    }
+
+    to {
+        opacity: 0.8;
+    }
+}
+
+@keyframes hud-horn-sweep {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes hud-horn-ping {
+    from {
+        opacity: 0.7;
+        transform: scale($hornPingStartScale);
+    }
+
+    to {
+        opacity: 0;
+        transform: scale(1);
     }
 }

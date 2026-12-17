@@ -12,6 +12,7 @@ interface ViewpointParams {
 }
 
 class ViewpointModel {
+    private static readonly _LIGHTHOUSE_STATES: readonly GameState[] = [GameState.MENU, GameState.TUTORIAL];
     private static readonly _DEFAULT_PARAMS: ViewpointParams = {
         lighthouseDistance: 45,
         lighthouseOrbitSpeed: 3,
@@ -38,7 +39,7 @@ class ViewpointModel {
     }
 
     public get isOnLighthouse(): boolean {
-        return GameModel.state === GameState.MENU;
+        return ViewpointModel._LIGHTHOUSE_STATES.includes(GameModel.state);
     }
 
     public get x(): number {

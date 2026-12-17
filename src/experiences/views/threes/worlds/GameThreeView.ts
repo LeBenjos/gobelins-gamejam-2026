@@ -1,5 +1,6 @@
 import { AssetId } from '@/constants/AssetId';
 import { GameState } from '@/constants/GameState';
+import { TutorialPageId } from '@/constants/TutorialPageId';
 import { ViewId, type HTMLViewId } from '@/constants/ViewId';
 import HTMLEngine from '@/engines/htmls/HTMLEngine';
 import DebugManager from '@/managers/DebugManager';
@@ -7,6 +8,7 @@ import DomKeyboardManager from '@/managers/doms/DomKeyboardManager';
 import GameManager from '@/managers/GameManager';
 import ThreeAssetManager from '@/managers/threes/ThreeAssetManager';
 import GameModel from '@/models/GameModel';
+import TutorialModel from '@/models/TutorialModel';
 import FoamThreeShader from '@/shaders/threes/FoamThreeShader';
 import Waves from '@/tools/Waves';
 import type ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
@@ -36,17 +38,31 @@ import WaterThreeActor from './actors/WaterThreeActor';
 import ZonesThreeActor from './actors/ZonesThreeActor';
 
 export default class GameThreeView extends ThreeViewBase {
-    private static readonly _STATE_HTML_VIEW_IDS: ReadonlyMap<GameState, HTMLViewId> = new Map<GameState, HTMLViewId>([
-        [GameState.MENU, ViewId.HTML_MENU],
-        [GameState.CALIBRATION, ViewId.HTML_CALIBRATION],
-        [GameState.SAILING, ViewId.HTML_HUD],
-        [GameState.REPAIR, ViewId.HTML_REPAIR],
-        [GameState.GAME_OVER, ViewId.HTML_GAME_OVER],
+    private static readonly _STATE_HTML_VIEW_IDS: ReadonlyMap<GameState, readonly HTMLViewId[]> = new Map<
+        GameState,
+        readonly HTMLViewId[]
+    >([
+        [GameState.MENU, [ViewId.HTML_MENU]],
+        [GameState.CALIBRATION, [ViewId.HTML_CALIBRATION]],
+        [GameState.READY, [ViewId.HTML_HUD, ViewId.HTML_READY]],
+        [GameState.SAILING, [ViewId.HTML_HUD]],
+        [GameState.REPAIR, [ViewId.HTML_REPAIR]],
+        [GameState.GAME_OVER, [ViewId.HTML_GAME_OVER]],
+    ]);
+    private static readonly _TUTORIAL_PAGE_HTML_VIEW_IDS: ReadonlyMap<TutorialPageId, readonly HTMLViewId[]> = new Map<
+        TutorialPageId,
+        readonly HTMLViewId[]
+    >([
+        [TutorialPageId.PITCH, [ViewId.HTML_PITCH]],
+        [TutorialPageId.SETUP, [ViewId.HTML_TUTORIAL_SETUP]],
+        [TutorialPageId.SCOUT, [ViewId.HTML_TUTORIAL_SCOUT]],
+        [TutorialPageId.CAPTAIN, [ViewId.HTML_TUTORIAL_CAPTAIN]],
+        [TutorialPageId.TOOLS, [ViewId.HTML_TUTORIAL_TOOLS]],
     ]);
     private static readonly _TOGGLE_ZONE_MAP_KEYS: string[] = [KeyboardCode.SHIFT_LEFT, KeyboardCode.KEY_M];
     private static readonly _DEFAULT_IS_ZONE_MAP_ACTIVE: boolean = true;
 
-    private _shownHTMLViewId: HTMLViewId | null = null;
+    private _shownHTMLViewIds: readonly HTMLViewId[] = [];
     private _isZoneMapActive = GameThreeView._DEFAULT_IS_ZONE_MAP_ACTIVE;
 
     constructor(scene: Scene) {
@@ -72,8 +88,8 @@ export default class GameThreeView extends ThreeViewBase {
         super.reset();
         GameManager.stop();
         this._removeCallbacks();
-        if (this._shownHTMLViewId) void HTMLEngine.hide(this._shownHTMLViewId);
-        this._shownHTMLViewId = null;
+        for (const htmlViewId of this._shownHTMLViewIds) void HTMLEngine.hide(htmlViewId);
+        this._shownHTMLViewIds = [];
         void HTMLEngine.hide(ViewId.HTML_ZONE_MAP);
     }
 
@@ -81,11 +97,13 @@ export default class GameThreeView extends ThreeViewBase {
         this._removeCallbacks();
         GameModel.onStateChange.add(this._onGameStateChange);
         if (DebugManager.isActive) DomKeyboardManager.onKeyDown.add(this._onKeyDown);
+        TutorialModel.onPageChange.add(this._onTutorialPageChange);
     }
 
     private _removeCallbacks(): void {
         GameModel.onStateChange.remove(this._onGameStateChange);
         DomKeyboardManager.onKeyDown.remove(this._onKeyDown);
+        TutorialModel.onPageChange.remove(this._onTutorialPageChange);
     }
 
     private readonly _onGameStateChange = (state: GameState): void => {
@@ -107,11 +125,32 @@ export default class GameThreeView extends ThreeViewBase {
         else void HTMLEngine.hide(ViewId.HTML_ZONE_MAP);
     }
 
+    private readonly _onTutorialPageChange = (page: TutorialPageId): void => {
+        if (GameModel.state === GameState.TUTORIAL) this._showTutorialPageHTMLView(page);
+    };
+
     private _showStateHTMLView(state: GameState): void {
-        const htmlViewId = GameThreeView._STATE_HTML_VIEW_IDS.get(state);
-        if (!htmlViewId) throw new Error(`[GameThreeView]: no HTML view for the state '${state}'`);
-        this._shownHTMLViewId = htmlViewId;
-        void HTMLEngine.show(htmlViewId);
+        if (state === GameState.TUTORIAL) {
+            this._showTutorialPageHTMLView(TutorialModel.page);
+            return;
+        }
+        const htmlViewIds = GameThreeView._STATE_HTML_VIEW_IDS.get(state);
+        if (!htmlViewIds) throw new Error(`[GameThreeView]: no HTML view for the state '${state}'`);
+        this._showHTMLViews(htmlViewIds);
+    }
+
+    private _showTutorialPageHTMLView(page: TutorialPageId): void {
+        const htmlViewIds = GameThreeView._TUTORIAL_PAGE_HTML_VIEW_IDS.get(page);
+        if (!htmlViewIds) throw new Error(`[GameThreeView]: no HTML view for the tutorial page '${page}'`);
+        this._showHTMLViews(htmlViewIds);
+    }
+
+    private _showHTMLViews(htmlViewIds: readonly HTMLViewId[]): void {
+        for (const htmlViewId of this._shownHTMLViewIds) {
+            if (!htmlViewIds.includes(htmlViewId)) void HTMLEngine.hide(htmlViewId);
+        }
+        this._shownHTMLViewIds = htmlViewIds;
+        for (const htmlViewId of htmlViewIds) void HTMLEngine.show(htmlViewId);
     }
 
     protected override _generateActors(): ThreeActorBase[] {

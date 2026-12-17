@@ -10,6 +10,8 @@ import { MathUtils } from 'three';
 import type { FolderApi } from 'tweakpane';
 
 interface StormParams {
+    timeLimit: number;
+    warningTime: number;
     calmIntensity: number;
     rampExponent: number;
     shelterBlend: number;
@@ -50,6 +52,8 @@ class StormModel {
         { rate: 0.37, phase: 1.4, weight: 0.2 },
     ];
     private static readonly _DEFAULT_PARAMS: StormParams = {
+        timeLimit: 180,
+        warningTime: 10,
         calmIntensity: 0.1,
         rampExponent: 1.5,
         shelterBlend: 40,
@@ -77,12 +81,15 @@ class StormModel {
     private _windSpeed = 0;
     private _yawSpeed = 0;
     private _flashTime = -1;
+    private _sailingTime = 0;
+    public readonly onTimeOut = new Action();
 
     public reset(): void {
         this._startDistance = Math.max(StormModel._MIN_START_DISTANCE, this._getLighthouseDistance());
         this._windSide = LevelModel.seed % 2 === 0 ? 1 : -1;
         this._time = 0;
         this._flashTime = -1;
+        this._sailingTime = 0;
         this._updateIntensity();
         this._updateWind();
     }
@@ -130,8 +137,11 @@ class StormModel {
     }
 
     public update(dt: number): void {
+        const wasTimeLeft = this.remainingTime > 0;
+        this._sailingTime += dt;
         this.updateWeather(dt);
         BoatModel.drift(this.windX, this.windZ, this._yawSpeed, dt);
+        if (wasTimeLeft && this.remainingTime <= 0) this.onTimeOut.execute();
     }
 
     public updateWeather(dt: number): void {
@@ -149,6 +159,9 @@ class StormModel {
 
     public setupDebug(folder: FolderApi): void {
         const stormFolder = folder.addFolder({ title: 'Storm Model', expanded: false });
+        stormFolder.addBinding(this, 'remainingTime', { readonly: true });
+        stormFolder.addBinding(this._params, 'timeLimit', { min: 10, max: 600, step: 1 });
+        stormFolder.addBinding(this._params, 'warningTime', { min: 0, max: 60, step: 1 });
         stormFolder.addBinding(this, 'intensity', { readonly: true });
         stormFolder.addBinding(this._params, 'calmIntensity', { min: 0, max: 1, step: 0.01 });
         stormFolder.addBinding(this._params, 'rampExponent', { min: 0.2, max: 5, step: 0.1 });
@@ -183,6 +196,14 @@ class StormModel {
             StormModel._SECOND_STRIKE_LEVEL *
             Math.exp(-(time - StormModel._SECOND_STRIKE_END) * StormModel._AFTERGLOW_DECAY)
         );
+    }
+
+    public get remainingTime(): number {
+        return Math.max(0, this._params.timeLimit - this._sailingTime);
+    }
+
+    public get isRunningOut(): boolean {
+        return this.remainingTime <= this._params.warningTime;
     }
 
     public get swell(): number {

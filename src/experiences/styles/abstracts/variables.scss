@@ -6,8 +6,24 @@ $jet: #333333;
 $silverGrey: #aaaaaa;
 $blue: #3f79f3;
 
+$primary: #eceae4;
+$secondary: #313130;
+$tertiary: #dc171f;
+$primaryMuted: rgba($primary, 0.7);
+
+$crimsonTextFontFamily: 'Crimson Text', Georgia, serif;
+$imFellEnglishFontFamily: 'IM Fell English', Georgia, serif;
+
+$designWidth: 5120px;
+
 $hudInk: var(--screen-ink-color);
 $hudDim: color-mix(in srgb, var(--screen-ink-color) calc(var(--screen-dim-opacity) * 100%), transparent);
 $hudRed: var(--screen-alert-color);
 $hudSerifFontFamily: 'IM Fell English', Georgia, serif;
 $hudMonoFontFamily: 'Special Elite', 'Courier New', monospace;
+
+$borderColor: #2e2e2e;
+$borderThickness: 16px;
+
+$notesPaper: #7f7e7b;
+$notesCardTransition: 1s;
