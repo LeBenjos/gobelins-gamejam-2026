@@ -1,0 +1,57 @@
+@use '../../../styles/abstracts/import.scss' as *;
+
+body {
+    > #app,
+    > #root {
+        .tutorial-setup {
+            @include menuTexture;
+            color: $primary;
+            user-select: none;
+
+            .tutorial-setup-shade {
+                position: absolute;
+                inset: 0;
+                background: radial-gradient(ellipse at center, rgba($black, 0.35) 0%, rgba($black, 0.6) 100%);
+            }
+
+            .tutorial-setup-text {
+                @include textPrimaryParagraph;
+                position: absolute;
+                top: toVw(190px);
+                left: 0;
+                width: 100%;
+                margin: 0;
+                color: $primaryMuted;
+            }
+
+            .tutorial-setup-illustration {
+                position: absolute;
+                top: toVw(740px);
+                left: 50%;
+                width: toVw(4510px);
+                aspect-ratio: 2000 / 713;
+                background: getAssetUrl('images/setup-controller.webp') center / contain no-repeat;
+                transform: translateX(-50%);
+            }
+
+            .tutorial-setup-cta {
+                @include textCta;
+                position: absolute;
+                bottom: toVw(320px);
+                left: 0;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: toVw(40px);
+                width: 100%;
+                margin: 0;
+                font-size: toVw(130px);
+            }
+
+            .tutorial-setup-cta-icon {
+                width: 1.1em;
+                height: 1.1em;
+            }
+        }
+    }
+}

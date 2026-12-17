@@ -1,0 +1,12 @@
+body {
+    > #app,
+    > #root {
+        .video {
+            display: block;
+            object-fit: contain;
+            filter: url('#luminance-to-alpha');
+            pointer-events: none;
+            user-select: none;
+        }
+    }
+}

@@ -1,0 +1,8 @@
+export const VideoId = {
+    JOYSTICK_LEFT_RIGHT: 'JOYSTICK_LEFT_RIGHT',
+    JOYSTICK_UP_DOWN: 'JOYSTICK_UP_DOWN',
+    CRANK_ROTATION: 'CRANK_ROTATION',
+    CRANK_TILT: 'CRANK_TILT',
+} as const;
+
+export type VideoId = (typeof VideoId)[keyof typeof VideoId];

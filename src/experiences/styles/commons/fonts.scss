@@ -1,10 +1,25 @@
 @use '../abstracts/import.scss' as *;
 
-// @font-face {
-//     font-family: 'din-condensed';
-//     src: getAssetUrl('fonts/din_bold_c.woff') format('woff'),
-//         getAssetUrl('fonts/din_bold_c.woff2') format('woff2');
-//     font-weight: bold;
-//     font-style: normal;
-//     font-display: swap;
-// }
+@font-face {
+    font-family: 'Crimson Text';
+    src: getAssetUrl('fonts/crimson_text_regular.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'IM Fell English';
+    src: getAssetUrl('fonts/im_fell_english_regular.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'IM Fell English';
+    src: getAssetUrl('fonts/im_fell_english_italic.woff2') format('woff2');
+    font-weight: 400;
+    font-style: italic;
+    font-display: swap;
+}

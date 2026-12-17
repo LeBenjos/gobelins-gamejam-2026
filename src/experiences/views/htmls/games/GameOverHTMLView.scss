@@ -4,47 +4,95 @@ body {
     > #app,
     > #root {
         .game-over {
-            display: flex;
-            align-items: flex-end;
-            justify-content: center;
-            padding-bottom: calc(var(--game-over-bottom-margin) * 1vh);
-            background: linear-gradient(
-                to top,
-                rgba(5, 5, 5, var(--game-over-backdrop-strength)) 0%,
-                rgba(5, 5, 5, 0) calc(var(--game-over-backdrop-height) * 1%)
-            );
-            color: $hudInk;
-            text-align: center;
+            @include menuTexture;
+            color: $primary;
             user-select: none;
 
-            .game-over-fade {
+            .game-over-shade {
                 position: absolute;
                 inset: 0;
-                background: $black;
+                background: rgba($tertiary, 0.13);
                 opacity: 0;
             }
 
-            .game-over-message {
-                position: relative;
-                display: flex;
-                flex-direction: column;
-                gap: calc(var(--game-over-gap) * 1rem);
+            .game-over-header {
+                @include textCta;
+                position: absolute;
+                top: toVw(150px);
+                left: 0;
+                width: 100%;
+                margin: 0;
+                color: $primaryMuted;
+                font-size: toVw(120px);
+                text-align: center;
+            }
+
+            .game-over-text {
+                position: absolute;
+                top: 50%;
+                left: 0;
+                width: 100%;
+                transform: translateY(-50%);
             }
 
             .game-over-title {
+                @include textPrimaryTitle;
+                @include textGlow;
                 margin: 0;
-                color: $hudRed;
-                font-family: $hudSerifFontFamily;
-                font-size: calc(var(--game-over-title-size) * 1rem);
             }
 
-            .game-over-subtitle {
+            .game-over-paragraph {
+                @include textPrimaryParagraph;
                 margin: 0;
-                color: $hudDim;
-                font-family: $hudMonoFontFamily;
-                font-size: calc(var(--game-over-subtitle-size) * 1rem);
-                letter-spacing: 0.2em;
+                color: $primaryMuted;
+            }
+
+            .game-over-cta {
+                @include textCta;
+                position: absolute;
+                bottom: toVw(300px);
+                left: 0;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: toVw(40px);
+                width: 100%;
+                margin: 0;
+                opacity: 0;
+            }
+
+            .game-over-cta-icon {
+                width: 1.2em;
+                height: 1.2em;
+            }
+
+            &.show {
+                .game-over-shade {
+                    animation: game-over-in 0.8s ease 0.25s forwards;
+                }
+
+                .game-over-cta {
+                    animation:
+                        game-over-in 0.8s ease-out 0.5s forwards,
+                        game-over-cta-pulse 1.6s ease-in-out 1.3s infinite alternate;
+                }
             }
         }
+    }
+}
+
+@keyframes game-over-in {
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes game-over-cta-pulse {
+    from {
+        opacity: 1;
+    }
+
+    to {
+        opacity: 0.45;
     }
 }

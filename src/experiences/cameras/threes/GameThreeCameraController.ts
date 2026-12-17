@@ -54,7 +54,12 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
         near: 0.1,
         far: 2000,
     };
-    private static readonly _ORBIT_STATES: readonly GameState[] = [GameState.MENU, GameState.CALIBRATION];
+    private static readonly _ORBIT_STATES: readonly GameState[] = [
+        GameState.MENU,
+        GameState.TUTORIAL,
+        GameState.CALIBRATION,
+        GameState.READY,
+    ];
     private static readonly _VIEWPOINT_CUT_STATES: readonly GameState[] = [GameState.MENU, GameState.CALIBRATION];
     private static readonly _DRIFT_ANGLE_HARMONICS: readonly Harmonic[] = [
         { rate: 0.11, phase: 0, weight: 0.7 },

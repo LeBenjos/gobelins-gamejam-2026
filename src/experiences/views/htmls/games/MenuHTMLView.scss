@@ -1,112 +1,81 @@
 @use '../../../styles/abstracts/import.scss' as *;
 
-$menuBackdrop: radial-gradient(
-    ellipse at center,
-    rgba(5, 5, 5, var(--menu-backdrop-center)) 0%,
-    rgba(5, 5, 5, var(--menu-backdrop-edge)) 100%
-);
-
 body {
     > #app,
     > #root {
         .menu {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: calc(var(--menu-gap) * 1rem);
-            background: $menuBackdrop;
-            color: $hudInk;
-            font-family: $hudMonoFontFamily;
-            text-align: center;
+            @include menuTexture;
+            color: $primary;
             user-select: none;
 
-            .menu-kicker {
-                margin: 0;
-                color: $hudDim;
-                font-family: $hudSerifFontFamily;
-                font-size: calc(var(--menu-kicker-size) * 1rem);
-                font-style: italic;
-                letter-spacing: 0.12em;
+            .menu-shade {
+                position: absolute;
+                inset: 0;
+                background: radial-gradient(ellipse at center, transparent 30%, rgba($black, 0.55) 100%);
             }
 
             .menu-logo {
-                width: min(calc(var(--menu-logo-width) * 1rem), calc(var(--menu-logo-max-width) * 1vw));
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                width: toVw(1700px);
                 height: auto;
+                transform: translate(-50%, -50%);
             }
 
-            .menu-mode {
+            .menu-cta {
+                @include textCta;
+                position: absolute;
+                bottom: toVw(330px);
+                left: 0;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: toVw(40px);
+                width: 100%;
                 margin: 0;
-                color: $hudDim;
-                font-size: calc(var(--menu-mode-size) * 1rem);
-                letter-spacing: 0.3em;
-                text-transform: uppercase;
+                opacity: 0;
             }
 
-            .menu-device {
-                display: none;
+            .menu-cta-icon {
+                width: 1.2em;
+                height: 1.2em;
             }
 
-            @each $device in CONTROLLER, MACHINE, KEYBOARD, GAMEPAD {
-                &[data-device='#{$device}'] .menu-device[data-device~='#{$device}'] {
-                    display: inline;
+            &.show {
+                .menu-logo {
+                    animation: menu-logo-in 2s ease-out both;
                 }
-            }
 
-            .menu-roles {
-                display: flex;
-                gap: calc(var(--menu-roles-gap) * 1rem);
-            }
-
-            .menu-role {
-                display: flex;
-                flex-direction: column;
-                gap: 0.5rem;
-            }
-
-            .menu-role-name {
-                margin: 0;
-                color: $hudDim;
-                font-size: calc(var(--menu-role-name-size) * 1rem);
-                font-weight: normal;
-                letter-spacing: 0.3em;
-                text-transform: uppercase;
-            }
-
-            .menu-key {
-                display: flex;
-                gap: 0.75rem;
-                margin: 0;
-                font-size: calc(var(--menu-key-size) * 1rem);
-            }
-
-            .menu-key-name {
-                color: $hudInk;
-            }
-
-            .menu-key-action {
-                color: $hudDim;
-            }
-
-            .menu-goal {
-                margin: 0;
-                font-family: $hudSerifFontFamily;
-                font-size: calc(var(--menu-goal-size) * 1rem);
-                font-style: italic;
-            }
-
-            .menu-start {
-                margin: 0;
-                font-size: calc(var(--menu-start-size) * 1rem);
-                letter-spacing: 0.2em;
-                animation: menu-start-pulse 1.6s ease-in-out infinite alternate;
+                .menu-cta {
+                    animation:
+                        menu-cta-in 0.8s ease-out 1.2s forwards,
+                        menu-cta-pulse 1.6s ease-in-out 2s infinite alternate;
+                }
             }
         }
     }
 }
 
-@keyframes menu-start-pulse {
+@keyframes menu-logo-in {
+    from {
+        opacity: 0;
+        filter: blur(toVw(12px));
+    }
+}
+
+@keyframes menu-cta-in {
     to {
-        opacity: 0.35;
+        opacity: 1;
+    }
+}
+
+@keyframes menu-cta-pulse {
+    from {
+        opacity: 1;
+    }
+
+    to {
+        opacity: 0.45;
     }
 }
