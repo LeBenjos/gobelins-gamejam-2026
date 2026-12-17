@@ -1,0 +1,56 @@
+@use '../../../styles/abstracts/import.scss' as *;
+
+body {
+    > #app,
+    > #root {
+        .cutscene {
+            @include menuTexture;
+            user-select: none;
+
+            .cutscene-shade {
+                position: absolute;
+                inset: 0;
+                background: radial-gradient(ellipse at center, rgba($black, 0.35) 0%, rgba($black, 0.6) 100%);
+            }
+
+            .cutscene-photo {
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                padding: toVw(230px) toVw(250px) toVw(260px);
+                transform: translate(-50%, -50%) rotate(-4deg);
+            }
+
+            .cutscene-paper {
+                position: absolute;
+                inset: 0;
+                background-color: $notesPaper;
+                mask: getAssetUrl('images/note-background.svg') center / 100% 100% no-repeat;
+            }
+
+            .cutscene-picture {
+                position: relative;
+                width: toVw(3000px);
+                aspect-ratio: 1.37;
+                background-color: $black;
+                @include brushBorder($secondary, toVw(18px));
+
+                &::before {
+                    inset: toVw(-22px);
+                    z-index: 1;
+                }
+            }
+
+            .cutscene-video {
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+                filter: none;
+            }
+
+            .cta-strip {
+                @include ctaStrip;
+            }
+        }
+    }
+}
