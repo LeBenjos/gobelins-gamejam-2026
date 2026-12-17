@@ -5,6 +5,7 @@ import LighthouseModel from '@/models/LighthouseModel';
 import ViewpointModel from '@/models/ViewpointModel';
 import ZoneModel from '@/models/ZoneModel';
 import HarmonicUtils, { type Harmonic } from '@/utils/HarmonicUtils';
+import { Action } from '@benjos/cookware';
 import { MathUtils } from 'three';
 import type { FolderApi } from 'tweakpane';
 
@@ -18,6 +19,7 @@ interface StormParams {
     windWander: number;
     waveYaw: number;
     lightningRate: number;
+    stormLightningRate: number;
     typhoonLightningRate: number;
     rainStart: number;
     lighthouseViewRain: number;
@@ -56,12 +58,15 @@ class StormModel {
         gustStrength: 0.6,
         windWander: 30,
         waveYaw: 25,
-        lightningRate: 0.02,
-        typhoonLightningRate: 0.15,
+        lightningRate: 0.08,
+        stormLightningRate: 0.2,
+        typhoonLightningRate: 0.3,
         rainStart: 0.05,
         lighthouseViewRain: 0.5,
         lighthouseViewLightningRate: 0.15,
     };
+
+    public readonly onStrike = new Action();
 
     private readonly _params: StormParams = { ...StormModel._DEFAULT_PARAMS };
     private _startDistance = StormModel._MIN_START_DISTANCE;
@@ -109,13 +114,19 @@ class StormModel {
 
     private _updateLightning(dt: number): void {
         if (this._flashTime >= 0) return;
-        if (Math.random() < this._getLightningRate() * dt) this._flashTime = 0;
+        if (Math.random() < this._getLightningRate() * dt) this._strike();
+    }
+
+    private _strike(): void {
+        this._flashTime = 0;
+        this.onStrike.execute();
     }
 
     private _getLightningRate(): number {
-        const { lightningRate, typhoonLightningRate, lighthouseViewLightningRate } = this._params;
+        const { lightningRate, stormLightningRate, typhoonLightningRate, lighthouseViewLightningRate } = this._params;
         if (ViewpointModel.isOnLighthouse) return lighthouseViewLightningRate;
-        return MathUtils.lerp(lightningRate, typhoonLightningRate, ZoneModel.getBoatWeight(ZoneId.TYPHOON));
+        const stormRate = MathUtils.lerp(lightningRate, stormLightningRate, this._intensity);
+        return MathUtils.lerp(stormRate, typhoonLightningRate, ZoneModel.getBoatWeight(ZoneId.TYPHOON));
     }
 
     public update(dt: number): void {
@@ -148,12 +159,13 @@ class StormModel {
         stormFolder.addBinding(this._params, 'windWander', { min: 0, max: 90, step: 1 });
         stormFolder.addBinding(this._params, 'waveYaw', { min: 0, max: 90, step: 1 });
         stormFolder.addBinding(this._params, 'lightningRate', { min: 0, max: 1, step: 0.01 });
+        stormFolder.addBinding(this._params, 'stormLightningRate', { min: 0, max: 2, step: 0.01 });
         stormFolder.addBinding(this._params, 'typhoonLightningRate', { min: 0, max: 2, step: 0.01 });
         stormFolder.addBinding(this._params, 'rainStart', { min: 0, max: 0.95, step: 0.01 });
         stormFolder.addBinding(this._params, 'lighthouseViewRain', { min: 0, max: 1, step: 0.01 });
         stormFolder.addBinding(this._params, 'lighthouseViewLightningRate', { min: 0, max: 2, step: 0.01 });
         stormFolder.addButton({ title: 'strike' }).on('click', () => {
-            this._flashTime = 0;
+            this._strike();
         });
     }
 

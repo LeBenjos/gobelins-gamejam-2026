@@ -24,6 +24,7 @@ import GridThreeActor from './actors/GridThreeActor';
 import HitboxesThreeActor from './actors/HitboxesThreeActor';
 import LighthouseMistThreeActor from './actors/LighthouseMistThreeActor';
 import LighthouseThreeActor from './actors/LighthouseThreeActor';
+import LightningThreeActor from './actors/LightningThreeActor';
 import MistVeilsThreeActor from './actors/MistVeilsThreeActor';
 import RainThreeActor from './actors/RainThreeActor';
 import RockFoamThreeActor from './actors/RockFoamThreeActor';
@@ -127,6 +128,7 @@ export default class GameThreeView extends ThreeViewBase {
         const actors: ThreeActorBase[] = [
             atmosphere,
             new SkyThreeActor(atmosphere.noisyFog),
+            new LightningThreeActor(atmosphere.noisyFog),
             new WaterThreeActor(
                 waves,
                 atmosphere.lantern,
