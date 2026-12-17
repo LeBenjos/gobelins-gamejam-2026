@@ -6,6 +6,7 @@ import type { FolderApi, Pane } from 'tweakpane';
 import DebugFrameStats from './debugs/DebugFrameStats';
 import DebugPanel from './debugs/DebugPanel';
 import DebugPause from './debugs/DebugPause';
+import DebugShortcuts from './debugs/DebugShortcuts';
 import DebugStats from './debugs/DebugStats';
 import DebugValues from './debugs/DebugValues';
 import DomKeyboardManager from './doms/DomKeyboardManager';
@@ -23,6 +24,7 @@ class DebugManager {
     private _frameStats: DebugFrameStats | null = null;
     private _pause: DebugPause | null = null;
     private _values: DebugValues | null = null;
+    private _shortcuts: DebugShortcuts | null = null;
     public readonly onToggleVisibility = new Action();
 
     public async load(): Promise<void> {
@@ -39,7 +41,10 @@ class DebugManager {
         this._frameStats = this._generateFrameStats();
         this._pause = this._generatePause();
         this._values = this._generateValues(this._panel);
-        this._setupExperienceFolder(this._frameStats, this._pause, this._values);
+        this._shortcuts = this._generateShortcuts();
+        this._setupValuesButtons(this._panel, this._values);
+        this._shortcuts.setupDebug(this._panel.root);
+        this._setupExperienceFolder(this._frameStats, this._pause);
         this._stats.init();
         this._frameStats.init();
         this._values.init();
@@ -79,11 +84,18 @@ class DebugManager {
         return new DebugValues(panel.root);
     }
 
-    private _setupExperienceFolder(frameStats: DebugFrameStats, pause: DebugPause, values: DebugValues): void {
+    private _generateShortcuts(): DebugShortcuts {
+        return new DebugShortcuts();
+    }
+
+    private _setupValuesButtons(panel: DebugPanel, values: DebugValues): void {
+        panel.root.addButton({ title: 'exportChangedValues' }).on('click', () => values.export());
+        panel.root.addButton({ title: 'importValues' }).on('click', () => values.import());
+    }
+
+    private _setupExperienceFolder(frameStats: DebugFrameStats, pause: DebugPause): void {
         const experienceFolder = this.addFolder('Experience');
         experienceFolder.addButton({ title: 'togglePause' }).on('click', () => pause.toggle());
-        experienceFolder.addButton({ title: 'exportChangedValues' }).on('click', () => values.export());
-        experienceFolder.addButton({ title: 'importValues' }).on('click', () => values.import());
         frameStats.setupDebug(experienceFolder);
     }
 

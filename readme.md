@@ -543,6 +543,8 @@ Add `#debug` to the URL: `http://localhost:5173/#debug`.
 
 The panel's "Experience" folder shows the refresh rate, the frame budget, the JS time per frame and the dropped frames, and can pause the experience. The "Main App" folder shows the draw calls and triangles of the last frame. Each world has its folder, filled by its actors.
 
+The "Shortcuts" folder, at the top of the panel, lists the debug keys with the keyboard's own letters.
+
 ## 📦 Optional libraries
 
 Installed but not imported anywhere: they cost nothing in the build until you import them.
