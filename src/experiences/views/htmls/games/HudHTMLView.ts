@@ -51,7 +51,7 @@ export default class HudHTMLView extends HTMLViewBase {
     private static readonly _DEFAULT_PARAMS = {
         hudMargin: 1.75,
         hudLabelSize: 0.7,
-        hudHullCellWidth: 2.1,
+        hudHullCellWidth: 1.1,
         hudGaugeWidth: 7,
         hudAlertSize: 1.1,
         hudStatsSize: 0.8,
