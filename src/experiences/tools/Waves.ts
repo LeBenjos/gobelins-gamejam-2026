@@ -32,7 +32,7 @@ export default class Waves {
     private static readonly _DIRECTION_OFFSETS: readonly number[] = [0, -0.7, 0.45, -0.3, 0.85, -0.95, 0.2, 0.6];
     private static readonly _PHASE_OFFSETS: readonly number[] = [0, 1.7, 4.1, 2.9, 0.6, 5.3, 3.7, 1.1];
     private static readonly _MAX_STEEPNESS: number = 0.95;
-    private static readonly _INVERSE_ITERATIONS: number = 2;
+    private static readonly _INVERSE_ITERATIONS: number = 3;
     private static readonly _DEFAULT_PARAMS: WavesParams = {
         windDirection: 20,
         spread: 50,
@@ -135,12 +135,20 @@ export default class Waves {
     }
 
     public getSurfaceHeightNode(positionXZ: Node<'vec2'>): Node<'float'> {
+        let gridXZ: Node<'vec2'> = positionXZ;
+        for (let iteration = 0; iteration < Waves._INVERSE_ITERATIONS; iteration++) {
+            gridXZ = positionXZ.sub(this._getOffsetNode(gridXZ));
+        }
+        return this.getHeightNode(gridXZ);
+    }
+
+    private _getOffsetNode(gridXZ: Node<'vec2'>): Node<'vec2'> {
         let offset: Node<'vec2'> = vec2(0);
         for (const waveUniforms of this._waveUniforms) {
-            const phase = this._getPhaseNode(waveUniforms, positionXZ);
+            const phase = this._getPhaseNode(waveUniforms, gridXZ);
             offset = offset.add(waveUniforms.shape.xy.mul(this._chop.div(waveUniforms.shape.w).mul(cos(phase))));
         }
-        return this.getHeightNode(positionXZ.sub(offset));
+        return offset;
     }
 
     public getSurface(gridXZ: Node<'vec2'>): WaveSurface {
@@ -202,7 +210,7 @@ export default class Waves {
         for (const waveUniforms of this._waveUniforms) {
             height += waveUniforms.shape.value.z * Math.sin(this._getPhase(waveUniforms, gridX, gridZ, time));
         }
-        return height * this._swell.value + this._getWhirlpoolHeight(x, z);
+        return height * this._swell.value + this._getWhirlpoolHeight(gridX, gridZ);
     }
 
     public setWindAngle(angle: number): void {
