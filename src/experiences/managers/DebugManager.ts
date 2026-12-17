@@ -7,6 +7,7 @@ import DebugFrameStats from './debugs/DebugFrameStats';
 import DebugPanel from './debugs/DebugPanel';
 import DebugPause from './debugs/DebugPause';
 import DebugStats from './debugs/DebugStats';
+import DebugValues from './debugs/DebugValues';
 import DomKeyboardManager from './doms/DomKeyboardManager';
 
 class DebugManager {
@@ -21,6 +22,7 @@ class DebugManager {
     private _stats: DebugStats | null = null;
     private _frameStats: DebugFrameStats | null = null;
     private _pause: DebugPause | null = null;
+    private _values: DebugValues | null = null;
     public readonly onToggleVisibility = new Action();
 
     public async load(): Promise<void> {
@@ -36,9 +38,11 @@ class DebugManager {
         this._stats = this._generateStats();
         this._frameStats = this._generateFrameStats();
         this._pause = this._generatePause();
-        this._setupExperienceFolder(this._frameStats, this._pause);
+        this._values = this._generateValues(this._panel);
+        this._setupExperienceFolder(this._frameStats, this._pause, this._values);
         this._stats.init();
         this._frameStats.init();
+        this._values.init();
         this._addCallbacks();
     }
 
@@ -71,9 +75,15 @@ class DebugManager {
         return new DebugPause();
     }
 
-    private _setupExperienceFolder(frameStats: DebugFrameStats, pause: DebugPause): void {
+    private _generateValues(panel: DebugPanel): DebugValues {
+        return new DebugValues(panel.root);
+    }
+
+    private _setupExperienceFolder(frameStats: DebugFrameStats, pause: DebugPause, values: DebugValues): void {
         const experienceFolder = this.addFolder('Experience');
         experienceFolder.addButton({ title: 'togglePause' }).on('click', () => pause.toggle());
+        experienceFolder.addButton({ title: 'exportChangedValues' }).on('click', () => values.export());
+        experienceFolder.addButton({ title: 'importValues' }).on('click', () => values.import());
         frameStats.setupDebug(experienceFolder);
     }
 
