@@ -3,8 +3,10 @@ import { ViewId } from '@/constants/ViewId';
 import { ZoneId } from '@/constants/ZoneId';
 import TickerManager from '@/managers/TickerManager';
 import { GhostPhase } from '@/constants/GhostPhase';
+import { TornadoPhase } from '@/constants/TornadoPhase';
 import BoatModel from '@/models/BoatModel';
 import GhostsModel from '@/models/GhostsModel';
+import TornadoesModel from '@/models/TornadoesModel';
 import LevelModel, { type LevelPoint } from '@/models/LevelModel';
 import LighthouseModel from '@/models/LighthouseModel';
 import ZoneModel from '@/models/ZoneModel';
@@ -39,6 +41,8 @@ export default class ZoneMapHTMLView extends HTMLViewBase {
     private static readonly _BOAT_BACK_RATIO: number = 0.6;
     private static readonly _GHOST_COLOR: string = '#e8ecf0';
     private static readonly _GHOST_RADIUS: number = 3;
+    private static readonly _TORNADO_COLOR: string = '#7fd4ff';
+    private static readonly _TORNADO_RADIUS: number = 4;
 
     private readonly _zonesContext: CanvasRenderingContext2D;
     private readonly _overlayContext: CanvasRenderingContext2D;
@@ -120,6 +124,7 @@ export default class ZoneMapHTMLView extends HTMLViewBase {
         if (this._isDirty) this._drawZones();
         this._overlayContext.clearRect(0, 0, ZoneMapHTMLView._RESOLUTION, ZoneMapHTMLView._RESOLUTION);
         this._drawGhosts();
+        this._drawTornadoes();
         this._drawBoat();
         this._updateLegend();
     };
@@ -200,6 +205,25 @@ export default class ZoneMapHTMLView extends HTMLViewBase {
                 Math.PI * 2
             );
             context.fill();
+        }
+        context.globalAlpha = 1;
+    }
+
+    private _drawTornadoes(): void {
+        const context = this._overlayContext;
+        context.strokeStyle = ZoneMapHTMLView._TORNADO_COLOR;
+        for (const tornado of TornadoesModel.tornadoes) {
+            if (tornado.phase === TornadoPhase.IDLE) continue;
+            context.globalAlpha = tornado.presence;
+            context.beginPath();
+            context.arc(
+                this._toCanvasX(tornado.x),
+                this._toCanvasY(tornado.z),
+                ZoneMapHTMLView._TORNADO_RADIUS,
+                0,
+                Math.PI * 2
+            );
+            context.stroke();
         }
         context.globalAlpha = 1;
     }

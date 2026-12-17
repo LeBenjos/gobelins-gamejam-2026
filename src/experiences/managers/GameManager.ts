@@ -17,6 +17,7 @@ import LevelModel, { type LevelPoint } from '@/models/LevelModel';
 import LighthouseModel from '@/models/LighthouseModel';
 import RocksModel from '@/models/RocksModel';
 import StormModel from '@/models/StormModel';
+import TornadoesModel from '@/models/TornadoesModel';
 import TyphoonModel from '@/models/TyphoonModel';
 import ViewpointModel from '@/models/ViewpointModel';
 import ZoneModel from '@/models/ZoneModel';
@@ -125,6 +126,7 @@ class GameManager {
         ZoneModel.reset();
         HornModel.reset();
         GhostsModel.reset();
+        TornadoesModel.reset();
         GameModel.reset();
     }
 
@@ -169,6 +171,7 @@ class GameManager {
             GyroDynamoManager.isCalibrating
         );
         GhostsModel.update(dt);
+        TornadoesModel.update(dt);
     }
 
     private _updateRepair(): void {
@@ -179,6 +182,7 @@ class GameManager {
         BoatModel.sink(dt);
         LampModel.sink(dt, GyroDynamoManager.yaw, GyroDynamoManager.pitch);
         GhostsModel.dismiss(dt);
+        TornadoesModel.dismiss(dt);
         if (GameModel.stateTime >= this._params.gameOverDuration) this._resetModels(this._getRunSeed());
     }
 
@@ -256,6 +260,7 @@ class GameManager {
         StormModel.setupDebug(debugFolder);
         TyphoonModel.setupDebug(debugFolder);
         GhostsModel.setupDebug(debugFolder);
+        TornadoesModel.setupDebug(debugFolder);
         ZoneModel.setupDebug(debugFolder);
         HornModel.setupDebug(debugFolder);
         LampModel.setupDebug(debugFolder);

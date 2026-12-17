@@ -107,6 +107,12 @@ class BoatModel {
         this._velocityZ *= keptRatio;
     }
 
+    public push(velocityX: number, velocityZ: number, angularVelocity: number): void {
+        this._velocityX += velocityX;
+        this._velocityZ += velocityZ;
+        this._angularVelocity += angularVelocity;
+    }
+
     public drift(velocityX: number, velocityZ: number, angularVelocity: number, dt: number): void {
         this._x += velocityX * dt;
         this._z += velocityZ * dt;
