@@ -125,6 +125,7 @@ export default class GameThreeView extends ThreeViewBase {
         );
         const boat = new BoatThreeActor(waves, atmosphere.lampBeam, atmosphere.lantern);
         const foam = new FoamThreeShader(waves, atmosphere.noisyFog, atmosphere.lampBeam, atmosphere.lantern);
+        const rain = new RainThreeActor(waves, atmosphere.noisyFog, atmosphere.lampBeam, atmosphere.lantern);
         const actors: ThreeActorBase[] = [
             atmosphere,
             new SkyThreeActor(atmosphere.noisyFog),
@@ -135,7 +136,8 @@ export default class GameThreeView extends ThreeViewBase {
                 atmosphere.ghostLights,
                 atmosphere.lampBeam,
                 atmosphere.horn,
-                atmosphere.noisyFog
+                atmosphere.noisyFog,
+                rain.ripples
             ),
             new GhostsThreeActor(atmosphere.noisyFog, atmosphere.lampBeam, atmosphere.horn),
             new TornadoesThreeActor(atmosphere.noisyFog, atmosphere.lampBeam, atmosphere.horn),
@@ -148,7 +150,7 @@ export default class GameThreeView extends ThreeViewBase {
             new BoatSinkFoamThreeActor(foam),
             new BoatSprayThreeActor(waves, foam),
             boat,
-            new RainThreeActor(atmosphere.noisyFog, atmosphere.lampBeam, atmosphere.lantern),
+            rain,
         ];
         if (DebugManager.isActive) {
             actors.push(new GridThreeActor(), new HitboxesThreeActor(), new RoutesThreeActor(), new ZonesThreeActor());

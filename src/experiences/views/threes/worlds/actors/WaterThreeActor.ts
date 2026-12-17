@@ -12,7 +12,7 @@ import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
 import type GhostLightsThreeShader from '@/shaders/threes/GhostLightsThreeShader';
 import type LanternThreeShader from '@/shaders/threes/LanternThreeShader';
 import type NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
-import RainRipplesThreeShader from '@/shaders/threes/RainRipplesThreeShader';
+import type RainRipplesThreeShader from '@/shaders/threes/RainRipplesThreeShader';
 import type Waves from '@/tools/Waves';
 import NoiseTextureUtils from '@/utils/NoiseTextureUtils';
 import OceanSpectrumUtils, { type OceanBand } from '@/utils/OceanSpectrumUtils';
@@ -36,10 +36,10 @@ export default class WaterThreeActor extends ThreeActorBase {
     private readonly _lampBeam: LampBeamThreeShader;
     private readonly _horn: HornThreeShader;
     private readonly _noisyFog: NoisyFogThreeShader;
+    private readonly _rainRipples: RainRipplesThreeShader;
     private readonly _geometry: PlaneGeometry;
     private readonly _texture: CanvasTexture;
     private readonly _bands: OceanBand[];
-    private readonly _rainRipples: RainRipplesThreeShader;
     private _windSeed = Number.NaN;
     private readonly _material: WaterThreeMaterial;
     private readonly _mesh: Mesh;
@@ -50,7 +50,8 @@ export default class WaterThreeActor extends ThreeActorBase {
         ghostLights: GhostLightsThreeShader,
         lampBeam: LampBeamThreeShader,
         horn: HornThreeShader,
-        noisyFog: NoisyFogThreeShader
+        noisyFog: NoisyFogThreeShader,
+        rainRipples: RainRipplesThreeShader
     ) {
         super();
         this._waves = waves;
@@ -59,10 +60,10 @@ export default class WaterThreeActor extends ThreeActorBase {
         this._lampBeam = lampBeam;
         this._horn = horn;
         this._noisyFog = noisyFog;
+        this._rainRipples = rainRipples;
         this._geometry = this._generateGeometry();
         this._texture = this._generateTexture();
         this._bands = this._generateBands();
-        this._rainRipples = this._generateRainRipples();
         this._material = this._generateMaterial();
         this._mesh = this._generateMesh();
     }
@@ -88,10 +89,6 @@ export default class WaterThreeActor extends ThreeActorBase {
 
     private _generateBands(): OceanBand[] {
         return OceanSpectrumUtils.CreateBands(WaterThreeActor._SPECTRUM_TEXTURE_SIZE);
-    }
-
-    private _generateRainRipples(): RainRipplesThreeShader {
-        return new RainRipplesThreeShader(this._waves.timeNode);
     }
 
     private _generateMaterial(): WaterThreeMaterial {
@@ -154,7 +151,6 @@ export default class WaterThreeActor extends ThreeActorBase {
         this._updateWind();
         this._updateWhirlpool();
         this._waves.update(TickerManager.elapsedTime, StormModel.swell);
-        this._rainRipples.update();
         const cellSize = WaterThreeActor._CELL_SIZE;
         const centerX = ViewpointModel.x + Math.sin(ViewpointModel.heading) * WaterThreeActor._FORWARD_OFFSET;
         const centerZ = ViewpointModel.z + Math.cos(ViewpointModel.heading) * WaterThreeActor._FORWARD_OFFSET;
@@ -181,7 +177,6 @@ export default class WaterThreeActor extends ThreeActorBase {
         this._setupWhirlpoolsDebug();
         this._waves.setupDebug();
         this._material.setupDebug();
-        this._rainRipples.setupDebug(waterFolder);
     }
 
     private _setupSeaDebug(): void {
