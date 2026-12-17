@@ -2,6 +2,7 @@ import TickerManager from '@/managers/TickerManager';
 import StormModel from '@/models/StormModel';
 import HornThreeShader from '@/shaders/threes/HornThreeShader';
 import LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
+import GhostLightsThreeShader from '@/shaders/threes/GhostLightsThreeShader';
 import LanternThreeShader from '@/shaders/threes/LanternThreeShader';
 import NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
@@ -32,6 +33,7 @@ export default class AtmosphereThreeActor extends ThreeActorBase {
     private readonly _params: AtmosphereParams = { ...AtmosphereThreeActor._DEFAULT_PARAMS };
     private readonly _lampBeam: LampBeamThreeShader;
     private readonly _lantern: LanternThreeShader;
+    private readonly _ghostLights: GhostLightsThreeShader;
     private readonly _noisyFog: NoisyFogThreeShader;
     private readonly _horn: HornThreeShader;
     private readonly _light: HemisphereLight;
@@ -42,6 +44,7 @@ export default class AtmosphereThreeActor extends ThreeActorBase {
         this._scene = scene;
         this._lampBeam = this._generateLampBeam();
         this._lantern = this._generateLantern();
+        this._ghostLights = this._generateGhostLights();
         this._noisyFog = this._generateNoisyFog();
         this._horn = this._generateHorn();
         this._light = this._generateLight();
@@ -55,8 +58,12 @@ export default class AtmosphereThreeActor extends ThreeActorBase {
         return new LanternThreeShader();
     }
 
+    private _generateGhostLights(): GhostLightsThreeShader {
+        return new GhostLightsThreeShader();
+    }
+
     private _generateNoisyFog(): NoisyFogThreeShader {
-        return new NoisyFogThreeShader(this._lampBeam, this._lantern);
+        return new NoisyFogThreeShader(this._lampBeam, this._lantern, this._ghostLights);
     }
 
     private _generateHorn(): HornThreeShader {
@@ -114,6 +121,7 @@ export default class AtmosphereThreeActor extends ThreeActorBase {
         super.update(dt);
         this._lampBeam.update();
         this._lantern.update();
+        this._ghostLights.update();
         this._noisyFog.update(TickerManager.elapsedTime);
         this._light.intensity = this._params.lightIntensity + StormModel.flash * this._params.flashIntensity;
         this._horn.update();
@@ -141,6 +149,7 @@ export default class AtmosphereThreeActor extends ThreeActorBase {
         this._noisyFog.setupDebug(atmosphereFolder);
         this._lampBeam.setupDebug(atmosphereFolder);
         this._lantern.setupDebug(atmosphereFolder);
+        this._ghostLights.setupDebug(atmosphereFolder);
         this._horn.setupDebug(atmosphereFolder);
     }
 
@@ -150,6 +159,10 @@ export default class AtmosphereThreeActor extends ThreeActorBase {
 
     public get lantern(): LanternThreeShader {
         return this._lantern;
+    }
+
+    public get ghostLights(): GhostLightsThreeShader {
+        return this._ghostLights;
     }
 
     public get noisyFog(): NoisyFogThreeShader {

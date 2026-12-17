@@ -1,5 +1,6 @@
 import type HornThreeShader from '@/shaders/threes/HornThreeShader';
 import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
+import type GhostLightsThreeShader from '@/shaders/threes/GhostLightsThreeShader';
 import type LanternThreeShader from '@/shaders/threes/LanternThreeShader';
 import type RainRipplesThreeShader from '@/shaders/threes/RainRipplesThreeShader';
 import type Waves from '@/tools/Waves';
@@ -126,6 +127,7 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
         foamMap: Texture,
         bands: OceanBand[],
         lantern: LanternThreeShader,
+        ghostLights: GhostLightsThreeShader,
         lampBeam: LampBeamThreeShader,
         horn: HornThreeShader,
         rainRipples: RainRipplesThreeShader,
@@ -150,7 +152,7 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
         this.colorNode = mix(this._deepColor, this._foamColor, this._foam);
         this.normalNode = transformNormalToView(this._surfaceNormal);
         this.roughnessNode = this._alpha.sqrt();
-        this.emissiveNode = this._generateEmissiveNode(lantern, lampBeam, rainRipples);
+        this.emissiveNode = this._generateEmissiveNode(lantern, ghostLights, lampBeam, rainRipples);
         this.outputNode = vec4(output.rgb.add(this._generateHornWaveNode(horn, size)), output.a);
     }
 
@@ -264,12 +266,13 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
         lampBeam: LampBeamThreeShader,
         rainRipples: RainRipplesThreeShader,
         beamLit: Node<'float'>,
-        lanternFalloff: Node<'float'>
+        lanternFalloff: Node<'float'>,
+        ghostFalloff: Node<'float'>
     ): Node<'float'> {
         return Fn(() => {
             const normal = this._surfaceNormal.toVar();
             const alpha = this._alpha.toVar();
-            const lit = beamLit.max(lanternFalloff).toVar();
+            const lit = beamLit.max(lanternFalloff).max(ghostFalloff).toVar();
             const reflection = float(0).toVar();
             If(lit.greaterThan(WaterThreeMaterial._MIN_LIT), () => {
                 const mist = this._getLobeNode(
@@ -305,7 +308,7 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
                 );
                 const ringLight = lampBeam.power
                     .mul(beamLit)
-                    .add(lanternFalloff.mul(WaterThreeMaterial._LANTERN_RING_RATIO));
+                    .add(lanternFalloff.add(ghostFalloff).mul(WaterThreeMaterial._LANTERN_RING_RATIO));
                 const rings = rainRipples.getRingNode(this._gridXZ, this._cameraDistance).mul(ringLight);
                 reflection.assign(mist.add(streak).add(lanternSpecular).add(rings));
             });
@@ -315,19 +318,33 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
 
     private _generateEmissiveNode(
         lantern: LanternThreeShader,
+        ghostLights: GhostLightsThreeShader,
         lampBeam: LampBeamThreeShader,
         rainRipples: RainRipplesThreeShader
     ): Node<'vec3'> {
         const notFoam = float(1).sub(this._foam);
         const beamLit = lampBeam.getShapeNode(positionWorld);
         const lanternFalloff = lantern.getFalloffNode(positionWorld);
+        const ghostFalloff = ghostLights.getFalloffNode(positionWorld);
         const thickness = this._crest
             .mul(1 - WaterThreeMaterial._THICKNESS_BASE)
             .add(WaterThreeMaterial._THICKNESS_BASE);
         const volume = this._scatterColor
-            .mul(lampBeam.power.mul(beamLit).mul(this._scatter).add(lanternFalloff.mul(this._lanternScatter)))
+            .mul(
+                lampBeam.power
+                    .mul(beamLit)
+                    .mul(this._scatter)
+                    .add(lanternFalloff.add(ghostFalloff).mul(this._lanternScatter))
+            )
             .mul(thickness);
-        const reflection = this._generateReflectionNode(lantern, lampBeam, rainRipples, beamLit, lanternFalloff);
+        const reflection = this._generateReflectionNode(
+            lantern,
+            lampBeam,
+            rainRipples,
+            beamLit,
+            lanternFalloff,
+            ghostFalloff
+        );
         const foamLit = this._foamColor.mul(this._foam).mul(lantern.getLightNode(positionWorld, this._surfaceNormal));
         return color(WaterThreeMaterial._LAMP_COLOR).mul(reflection).add(volume).mul(notFoam).add(foamLit);
     }

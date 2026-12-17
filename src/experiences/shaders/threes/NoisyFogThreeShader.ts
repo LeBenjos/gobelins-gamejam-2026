@@ -4,6 +4,7 @@ import StormModel from '@/models/StormModel';
 import ViewpointModel from '@/models/ViewpointModel';
 import ZoneModel from '@/models/ZoneModel';
 import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
+import type GhostLightsThreeShader from '@/shaders/threes/GhostLightsThreeShader';
 import type LanternThreeShader from '@/shaders/threes/LanternThreeShader';
 import NoiseTextureUtils from '@/utils/NoiseTextureUtils';
 import { Color, MathUtils, Vector3, type Data3DTexture, type DataTexture } from 'three';
@@ -245,13 +246,15 @@ export default class NoisyFogThreeShader {
     private readonly _lanternGlow: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
     private readonly _lampBeam: LampBeamThreeShader;
     private readonly _lantern: LanternThreeShader;
+    private readonly _ghostLights: GhostLightsThreeShader;
     private readonly _noiseTexture: Data3DTexture;
     private readonly _cloudTexture: DataTexture;
     private readonly _node: Node;
 
-    constructor(lampBeam: LampBeamThreeShader, lantern: LanternThreeShader) {
+    constructor(lampBeam: LampBeamThreeShader, lantern: LanternThreeShader, ghostLights: GhostLightsThreeShader) {
         this._lampBeam = lampBeam;
         this._lantern = lantern;
+        this._ghostLights = ghostLights;
         this._applyParams();
         this._noiseTexture = this._generateNoiseTexture();
         this._cloudTexture = this._generateCloudTexture();
@@ -453,6 +456,7 @@ export default class NoisyFogThreeShader {
         const glowBuildUp = smoothstep(this._glowNear, this._glowFar, positionView.z.negate());
         const glow = this._getHorizonGlowNode(viewDirection, glowBuildUp);
         const lanternGlow = lantern
+            .add(this._ghostLights.getFalloffNode(positionWorld))
             .mul(this._lanternGlow)
             .mul(
                 mix(

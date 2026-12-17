@@ -57,7 +57,7 @@ class ZoneModel {
             [ZoneId.NEUTRAL]: 0.6,
             [ZoneId.FOG]: 1,
             [ZoneId.TYPHOON]: 0.5,
-            [ZoneId.GHOSTS]: 0.8,
+            [ZoneId.GHOSTS]: 0.5,
             [ZoneId.ROCKS]: 2,
             [ZoneId.KRAKEN]: 0.5,
         },

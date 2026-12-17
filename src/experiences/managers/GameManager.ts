@@ -9,6 +9,7 @@ import GyroDynamoManager from '@/managers/GyroDynamoManager';
 import TickerManager from '@/managers/TickerManager';
 import BoatModel from '@/models/BoatModel';
 import GameModel from '@/models/GameModel';
+import GhostsModel from '@/models/GhostsModel';
 import HornModel from '@/models/HornModel';
 import HullModel from '@/models/HullModel';
 import LampModel from '@/models/LampModel';
@@ -123,6 +124,7 @@ class GameManager {
         StormModel.reset();
         ZoneModel.reset();
         HornModel.reset();
+        GhostsModel.reset();
         GameModel.reset();
     }
 
@@ -165,6 +167,7 @@ class GameManager {
             GyroDynamoManager.dynamoSpeed,
             GyroDynamoManager.isCalibrating
         );
+        GhostsModel.update(dt);
     }
 
     private _updateRepair(): void {
@@ -174,6 +177,7 @@ class GameManager {
     private _updateGameOver(dt: number): void {
         BoatModel.sink(dt);
         LampModel.sink(dt, GyroDynamoManager.yaw, GyroDynamoManager.pitch);
+        GhostsModel.dismiss(dt);
         if (GameModel.stateTime >= this._params.gameOverDuration) this._resetModels(this._getRunSeed());
     }
 
@@ -250,6 +254,7 @@ class GameManager {
         LighthouseModel.setupDebug(debugFolder);
         StormModel.setupDebug(debugFolder);
         TyphoonModel.setupDebug(debugFolder);
+        GhostsModel.setupDebug(debugFolder);
         ZoneModel.setupDebug(debugFolder);
         HornModel.setupDebug(debugFolder);
         LampModel.setupDebug(debugFolder);

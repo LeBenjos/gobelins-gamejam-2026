@@ -2,7 +2,9 @@ import { HTMLLayerId } from '@/constants/HTMLLayerId';
 import { ViewId } from '@/constants/ViewId';
 import { ZoneId } from '@/constants/ZoneId';
 import TickerManager from '@/managers/TickerManager';
+import { GhostPhase } from '@/constants/GhostPhase';
 import BoatModel from '@/models/BoatModel';
+import GhostsModel from '@/models/GhostsModel';
 import LevelModel, { type LevelPoint } from '@/models/LevelModel';
 import LighthouseModel from '@/models/LighthouseModel';
 import ZoneModel from '@/models/ZoneModel';
@@ -14,7 +16,7 @@ import './ZoneMapHTMLView.scss';
 
 export default class ZoneMapHTMLView extends HTMLViewBase {
     private static readonly _ZONES_SELECTOR: string = '.zone-map-zones';
-    private static readonly _BOAT_SELECTOR: string = '.zone-map-boat';
+    private static readonly _OVERLAY_SELECTOR: string = '.zone-map-overlay';
     private static readonly _LEGEND_SELECTOR: string = '.zone-map-legend';
     private static readonly _CONTEXT_TYPE: string = '2d';
     private static readonly _LEGEND_ITEM_TAG_NAME: string = 'li';
@@ -35,9 +37,11 @@ export default class ZoneMapHTMLView extends HTMLViewBase {
     private static readonly _BOAT_COLOR: string = '#ffe040';
     private static readonly _BOAT_LENGTH: number = 7;
     private static readonly _BOAT_BACK_RATIO: number = 0.6;
+    private static readonly _GHOST_COLOR: string = '#e8ecf0';
+    private static readonly _GHOST_RADIUS: number = 3;
 
     private readonly _zonesContext: CanvasRenderingContext2D;
-    private readonly _boatContext: CanvasRenderingContext2D;
+    private readonly _overlayContext: CanvasRenderingContext2D;
     private readonly _legendItems: ReadonlyMap<ZoneId, HTMLElement>;
     private readonly _routePoint: LevelPoint = { x: 0, z: 0 };
     private _isDirty = true;
@@ -46,7 +50,7 @@ export default class ZoneMapHTMLView extends HTMLViewBase {
     constructor() {
         super(ViewId.HTML_ZONE_MAP, HTMLLayerId.UI_10, DomUtils.CreateElement(markup, HTMLDivElement));
         this._zonesContext = this._generateContext(ZoneMapHTMLView._ZONES_SELECTOR);
-        this._boatContext = this._generateContext(ZoneMapHTMLView._BOAT_SELECTOR);
+        this._overlayContext = this._generateContext(ZoneMapHTMLView._OVERLAY_SELECTOR);
         this._legendItems = this._generateLegendItems();
     }
 
@@ -114,6 +118,8 @@ export default class ZoneMapHTMLView extends HTMLViewBase {
 
     private readonly _update = (): void => {
         if (this._isDirty) this._drawZones();
+        this._overlayContext.clearRect(0, 0, ZoneMapHTMLView._RESOLUTION, ZoneMapHTMLView._RESOLUTION);
+        this._drawGhosts();
         this._drawBoat();
         this._updateLegend();
     };
@@ -179,15 +185,33 @@ export default class ZoneMapHTMLView extends HTMLViewBase {
         context.fill();
     }
 
+    private _drawGhosts(): void {
+        const context = this._overlayContext;
+        context.fillStyle = ZoneMapHTMLView._GHOST_COLOR;
+        for (const ghost of GhostsModel.ghosts) {
+            if (ghost.phase === GhostPhase.IDLE) continue;
+            context.globalAlpha = ghost.presence;
+            context.beginPath();
+            context.arc(
+                this._toCanvasX(ghost.x),
+                this._toCanvasY(ghost.z),
+                ZoneMapHTMLView._GHOST_RADIUS,
+                0,
+                Math.PI * 2
+            );
+            context.fill();
+        }
+        context.globalAlpha = 1;
+    }
+
     private _drawBoat(): void {
-        const context = this._boatContext;
+        const context = this._overlayContext;
         const length = ZoneMapHTMLView._BOAT_LENGTH;
         const back = length * ZoneMapHTMLView._BOAT_BACK_RATIO;
         const x = this._toCanvasX(BoatModel.x);
         const y = this._toCanvasY(BoatModel.z);
         const forwardX = Math.sin(BoatModel.heading);
         const forwardY = Math.cos(BoatModel.heading);
-        context.clearRect(0, 0, ZoneMapHTMLView._RESOLUTION, ZoneMapHTMLView._RESOLUTION);
         context.fillStyle = ZoneMapHTMLView._BOAT_COLOR;
         context.beginPath();
         context.moveTo(x + forwardX * length, y + forwardY * length);

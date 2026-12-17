@@ -6,6 +6,7 @@ import LighthouseModel from '@/models/LighthouseModel';
 import StormModel from '@/models/StormModel';
 import type HornThreeShader from '@/shaders/threes/HornThreeShader';
 import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
+import type GhostLightsThreeShader from '@/shaders/threes/GhostLightsThreeShader';
 import type LanternThreeShader from '@/shaders/threes/LanternThreeShader';
 import RainRipplesThreeShader from '@/shaders/threes/RainRipplesThreeShader';
 import type Waves from '@/tools/Waves';
@@ -27,6 +28,7 @@ export default class WaterThreeActor extends ThreeActorBase {
 
     private readonly _waves: Waves;
     private readonly _lantern: LanternThreeShader;
+    private readonly _ghostLights: GhostLightsThreeShader;
     private readonly _lampBeam: LampBeamThreeShader;
     private readonly _horn: HornThreeShader;
     private readonly _geometry: PlaneGeometry;
@@ -37,10 +39,17 @@ export default class WaterThreeActor extends ThreeActorBase {
     private readonly _material: WaterThreeMaterial;
     private readonly _mesh: Mesh;
 
-    constructor(waves: Waves, lantern: LanternThreeShader, lampBeam: LampBeamThreeShader, horn: HornThreeShader) {
+    constructor(
+        waves: Waves,
+        lantern: LanternThreeShader,
+        ghostLights: GhostLightsThreeShader,
+        lampBeam: LampBeamThreeShader,
+        horn: HornThreeShader
+    ) {
         super();
         this._waves = waves;
         this._lantern = lantern;
+        this._ghostLights = ghostLights;
         this._lampBeam = lampBeam;
         this._horn = horn;
         this._geometry = this._generateGeometry();
@@ -84,6 +93,7 @@ export default class WaterThreeActor extends ThreeActorBase {
             this._texture,
             this._bands,
             this._lantern,
+            this._ghostLights,
             this._lampBeam,
             this._horn,
             this._rainRipples,

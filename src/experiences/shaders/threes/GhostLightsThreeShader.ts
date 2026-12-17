@@ -1,0 +1,64 @@
+import { GhostPhase } from '@/constants/GhostPhase';
+import GhostsModel, { type Ghost } from '@/models/GhostsModel';
+import { Vector3 } from 'three';
+import { float, renderGroup, smoothstep, uniform } from 'three/tsl';
+import type { Node, UniformNode } from 'three/webgpu';
+import type { FolderApi } from 'tweakpane';
+
+interface GhostLightsParams {
+    radius: number;
+    intensity: number;
+}
+
+export default class GhostLightsThreeShader {
+    private static readonly _DEFAULT_PARAMS: GhostLightsParams = {
+        radius: 5,
+        intensity: 1,
+    };
+
+    private readonly _params: GhostLightsParams = { ...GhostLightsThreeShader._DEFAULT_PARAMS };
+    private readonly _lights: UniformNode<'vec3', Vector3>[] = GhostsModel.ghosts.map(() =>
+        uniform(new Vector3()).setGroup(renderGroup)
+    );
+    private readonly _radius: UniformNode<'float', number> = uniform(1).setGroup(renderGroup);
+
+    constructor() {
+        this._applyParams();
+    }
+
+    private _applyParams(): void {
+        this._radius.value = this._params.radius;
+    }
+
+    public getFalloffNode(position: Node<'vec3'>): Node<'float'> {
+        let falloff: Node<'float'> = float(0);
+        for (const light of this._lights) {
+            const distance = position.xz.distance(light.xy);
+            const shape = float(1)
+                .sub(smoothstep(0, this._radius, distance))
+                .pow(2);
+            falloff = falloff.add(shape.mul(light.z));
+        }
+        return falloff;
+    }
+
+    public update(): void {
+        for (let index = 0; index < this._lights.length; index++) {
+            const light = this._lights[index];
+            const ghost = GhostsModel.ghosts[index];
+            if (light && ghost) this._updateLight(light.value, ghost);
+        }
+    }
+
+    private _updateLight(light: Vector3, ghost: Readonly<Ghost>): void {
+        const strength = ghost.phase === GhostPhase.IDLE ? 0 : ghost.presence * this._params.intensity;
+        light.set(ghost.x, ghost.z, strength);
+    }
+
+    public setupDebug(folder: FolderApi): void {
+        const lightsFolder = folder.addFolder({ title: 'Ghost Lights', expanded: false });
+        lightsFolder.addBinding(this._params, 'radius', { min: 0.5, max: 20, step: 0.5 });
+        lightsFolder.addBinding(this._params, 'intensity', { min: 0, max: 3, step: 0.01 });
+        lightsFolder.on('change', () => this._applyParams());
+    }
+}
