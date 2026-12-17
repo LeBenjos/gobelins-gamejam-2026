@@ -124,7 +124,7 @@ interface CloudRing {
 }
 
 export default class NoisyFogThreeShader {
-    private static readonly _DEFAULT_COLOR: number = 0x050505;
+    private static readonly _DEFAULT_COLOR: number = 0x383838;
     private static readonly _DEFAULT_FOG_ZONE_COLOR: number = 0x1a1a1a;
     private static readonly _DEFAULT_GLOW_COLOR: number = 0xff1408;
     private static readonly _DEFAULT_GLOW_CORE_COLOR: number = 0xff3a1e;
