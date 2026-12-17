@@ -4,6 +4,7 @@ body {
     > #app,
     > #root {
         .pitch {
+            @include menuTexture;
             color: $primary;
             user-select: none;
 

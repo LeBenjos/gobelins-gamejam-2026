@@ -4,6 +4,7 @@ body {
     > #app,
     > #root {
         .tutorial-setup {
+            @include menuTexture;
             color: $primary;
             user-select: none;
 

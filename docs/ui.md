@@ -52,7 +52,7 @@ One mixin per text style of the mockups, sizes already through `toVw()`:
 | `textNotesParagraph`   | notes p     | IM Fell English italic  | 86          |
 | `textCta`              | cta         | Crimson Text, uppercase | 100         |
 
-`textGlow` adds the soft halo of the big titles. Secondary text of the tutorial is `$primaryMuted` (`$primary` at 70 %). Two layout mixins are shared by the onboarding screens: `ctaStrip` (the tilted torn-paper strip `images/note-background.svg`, mostly off screen in the bottom right corner, holding `.cta-strip-frame` and its `.cta` lines, with dark-inked `.cta-icon`s) and `tutorialPage` (dark panel, chalk frame, "Joueur" header, labels, the strip).
+`textGlow` adds the soft halo of the big titles. Secondary text of the tutorial is `$primaryMuted` (`$primary` at 70 %). Two layout mixins are shared by the onboarding screens: `ctaStrip` (the tilted torn-paper strip `images/note-background.svg`, mostly off screen in the bottom right corner, holding `.cta-strip-frame` and its `.cta` lines, with dark-inked `.cta-icon`s, the frame open on its right side) and `tutorialPage` (dark panel, chalk frame, "Joueur" header, labels, the strip). `menuTexture` lays the dusty film texture `images/menu-texture.webp` over a whole view (`::after` at 50 %, on top of the transparency the image already carries); the menu, pitch, setup, tutorial, ready and game over views use it, not the HUD, calibration or repair notes.
 
 ```scss
 .tutorial-title {

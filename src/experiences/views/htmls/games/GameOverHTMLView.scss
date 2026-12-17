@@ -4,6 +4,7 @@ body {
     > #app,
     > #root {
         .game-over {
+            @include menuTexture;
             color: $primary;
             user-select: none;
 

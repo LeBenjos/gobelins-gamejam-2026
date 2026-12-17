@@ -4,6 +4,7 @@ body {
     > #app,
     > #root {
         .menu {
+            @include menuTexture;
             color: $primary;
             user-select: none;
 

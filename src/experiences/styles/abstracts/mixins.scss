@@ -81,7 +81,7 @@
 
 @mixin ctaStrip {
     position: absolute;
-    right: toVw(-150px);
+    right: toVw(-360px);
     bottom: toVw(-140px);
     padding: toVw(80px) toVw(230px) toVw(100px) toVw(80px);
     background: getAssetUrl('images/note-background.svg') center / 100% 100% no-repeat;
@@ -95,6 +95,17 @@
         gap: toVw(420px);
         padding: toVw(110px) toVw(240px) toVw(220px) toVw(90px);
         @include brushBorder($secondary, toVw(14px));
+
+        &::before {
+            mask-image:
+                getAssetUrl('images/border-horizontal.svg'), getAssetUrl('images/border-horizontal.svg'),
+                getAssetUrl('images/border-vertical.svg');
+            mask-position: top, bottom, left;
+            mask-size:
+                100% toVw(14px),
+                100% toVw(14px),
+                toVw(14px) 100%;
+        }
     }
 
     .cta {
@@ -113,6 +124,17 @@
     }
 }
 
+@mixin menuTexture {
+    &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: getAssetUrl('images/menu-texture.webp') center / cover no-repeat;
+        opacity: 0.3;
+    }
+}
+
 @mixin videoContentBox($frameWidth, $frameHeight, $contentBox, $contentHeight) {
     $x0: list.nth($contentBox, 1);
     $y0: list.nth($contentBox, 2);
@@ -125,6 +147,7 @@
 }
 
 @mixin tutorialPage {
+    @include menuTexture;
     color: $primaryMuted;
     user-select: none;
 
