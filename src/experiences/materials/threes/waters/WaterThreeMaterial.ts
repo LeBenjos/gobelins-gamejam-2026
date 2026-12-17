@@ -2,18 +2,21 @@ import type HornThreeShader from '@/shaders/threes/HornThreeShader';
 import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
 import type GhostLightsThreeShader from '@/shaders/threes/GhostLightsThreeShader';
 import type LanternThreeShader from '@/shaders/threes/LanternThreeShader';
+import type NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
 import type RainRipplesThreeShader from '@/shaders/threes/RainRipplesThreeShader';
 import type Waves from '@/tools/Waves';
 import type { WaveSurface } from '@/tools/Waves';
 import type { OceanBand } from '@/utils/OceanSpectrumUtils';
 import { Color, type Texture } from 'three';
 import {
+    atan,
     cameraPosition,
     color,
     cos,
     float,
     Fn,
     If,
+    log,
     materialRoughness,
     max,
     mix,
@@ -84,6 +87,22 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
     private static readonly _CREST_START: number = -0.2;
     private static readonly _CREST_END: number = 0.8;
     private static readonly _HORN_EDGE_FADE: number = 8;
+    private static readonly _WHIRLPOOL_STREAKS: number = 7;
+    private static readonly _WHIRLPOOL_MIN_DISTANCE: number = 0.01;
+    private static readonly _WHIRLPOOL_STREAK_LOW: number = 0.4;
+    private static readonly _WHIRLPOOL_STREAK_HIGH: number = 0.85;
+    private static readonly _WHIRLPOOL_EYE_START: number = 0.4;
+    private static readonly _WHIRLPOOL_EYE_END: number = 1;
+    private static readonly _WHIRLPOOL_OUTER_START: number = 0.45;
+    private static readonly _WHIRLPOOL_OUTER_END: number = 0.95;
+    private static readonly _WHIRLPOOL_COLLAR_START: number = 1.2;
+    private static readonly _WHIRLPOOL_COLLAR_END: number = 2.8;
+    private static readonly _WHIRLPOOL_MIN_BREAKUP: number = 0.4;
+    private static readonly _DEFAULT_WHIRLPOOL_SPIN: number = 1.5;
+    private static readonly _DEFAULT_WHIRLPOOL_TWIST: number = 25;
+    private static readonly _DEFAULT_WHIRLPOOL_FOAM: number = 1.6;
+    private static readonly _DEFAULT_WHIRLPOOL_COLLAR: number = 1;
+    private static readonly _DEFAULT_WHIRLPOOL_GLINT: number = 3;
     private static readonly _DEFAULT_PARAMETERS: MeshStandardNodeMaterialParameters = {
         roughness: 0.06,
         metalness: 0,
@@ -111,6 +130,17 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
     private readonly _mistLobe: UniformNode<'float', number> = uniform(WaterThreeMaterial._DEFAULT_MIST_LOBE);
     private readonly _streakLobe: UniformNode<'float', number> = uniform(WaterThreeMaterial._DEFAULT_STREAK_LOBE);
     private readonly _lanternLobe: UniformNode<'float', number> = uniform(WaterThreeMaterial._DEFAULT_LANTERN_LOBE);
+    private readonly _whirlpoolSpin: UniformNode<'float', number> = uniform(WaterThreeMaterial._DEFAULT_WHIRLPOOL_SPIN);
+    private readonly _whirlpoolTwist: UniformNode<'float', number> = uniform(
+        WaterThreeMaterial._DEFAULT_WHIRLPOOL_TWIST
+    );
+    private readonly _whirlpoolFoam: UniformNode<'float', number> = uniform(WaterThreeMaterial._DEFAULT_WHIRLPOOL_FOAM);
+    private readonly _whirlpoolCollar: UniformNode<'float', number> = uniform(
+        WaterThreeMaterial._DEFAULT_WHIRLPOOL_COLLAR
+    );
+    private readonly _whirlpoolGlint: UniformNode<'float', number> = uniform(
+        WaterThreeMaterial._DEFAULT_WHIRLPOOL_GLINT
+    );
     private readonly _waves: Waves;
     private readonly _waveSurface: WaveSurface;
     private readonly _gridXZ: Node<'vec2'>;
@@ -118,6 +148,7 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
     private readonly _cameraDistance: Node<'float'>;
     private readonly _storm: Node<'float'>;
     private readonly _crest: Node<'float'>;
+    private readonly _whirlpoolArea: Node<'float'>;
     private readonly _foam: Node<'float'>;
     private readonly _surfaceNormal: Node<'vec3'>;
     private readonly _alpha: Node<'float'>;
@@ -130,6 +161,7 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
         ghostLights: GhostLightsThreeShader,
         lampBeam: LampBeamThreeShader,
         horn: HornThreeShader,
+        noisyFog: NoisyFogThreeShader,
         rainRipples: RainRipplesThreeShader,
         size: number
     ) {
@@ -145,6 +177,7 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
             waves.swellNode
         );
         this._crest = this._generateCrestNode();
+        this._whirlpoolArea = this._generateWhirlpoolAreaNode();
         this._foam = this._generateFoamNode(foamMap);
         this._surfaceNormal = this._generateSurfaceNormalNode(bands);
         this._alpha = this._generateAlphaNode();
@@ -153,14 +186,20 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
         this.normalNode = transformNormalToView(this._surfaceNormal);
         this.roughnessNode = this._alpha.sqrt();
         this.emissiveNode = this._generateEmissiveNode(lantern, ghostLights, lampBeam, rainRipples);
-        this.outputNode = vec4(output.rgb.add(this._generateHornWaveNode(horn, size)), output.a);
+        this.outputNode = vec4(output.rgb.add(this._generateUnfoggedLightNode(horn, noisyFog, size)), output.a);
     }
 
-    private _generateHornWaveNode(horn: HornThreeShader, size: number): Node<'vec3'> {
+    private _generateUnfoggedLightNode(
+        horn: HornThreeShader,
+        noisyFog: NoisyFogThreeShader,
+        size: number
+    ): Node<'vec3'> {
         const border = positionGeometry.xz.abs();
         const edgeDistance = float(size / 2).sub(max(border.x, border.y));
         const inPlane = smoothstep(0, WaterThreeMaterial._HORN_EDGE_FADE, edgeDistance);
-        return horn.getWaveLightNode(positionWorld).mul(inPlane);
+        const whirlpoolLight = noisyFog.flashNode.add(horn.getRevealNode(positionWorld).min(1));
+        const whirlpoolFoam = this._foamColor.mul(this._foam).mul(this._whirlpoolArea).mul(whirlpoolLight);
+        return horn.getWaveLightNode(positionWorld).add(whirlpoolFoam).mul(inPlane);
     }
 
     private _generateGridNode(): Node<'vec2'> {
@@ -178,8 +217,68 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
     private _generateFoamNode(foamMap: Texture): Node<'float'> {
         const drift = vec2(0, this._waves.timeNode.mul(WaterThreeMaterial._FOAM_DRIFT_SPEED));
         const breakup = texture(foamMap, this._gridXZ.mul(WaterThreeMaterial._FOAM_TILES_PER_METER).add(drift)).r;
-        const fold = vertexStage(this._waveSurface.fold).add(breakup.sub(0.5).mul(WaterThreeMaterial._FOAM_BREAKUP));
+        const fold = vertexStage(this._waveSurface.fold)
+            .add(breakup.sub(0.5).mul(WaterThreeMaterial._FOAM_BREAKUP))
+            .add(this._generateWhirlpoolFoamNode(foamMap, drift));
         return smoothstep(this._foamThreshold, this._foamThreshold.add(WaterThreeMaterial._FOAM_SOFTNESS), fold);
+    }
+
+    private _generateWhirlpoolAreaNode(): Node<'float'> {
+        const whirlpool = this._waves.whirlpoolNode;
+        const eye = this._waves.whirlpoolEyeNode;
+        const distance = this._gridXZ.sub(whirlpool.xy).length();
+        const inner = smoothstep(
+            eye.mul(WaterThreeMaterial._WHIRLPOOL_EYE_START),
+            eye.mul(WaterThreeMaterial._WHIRLPOOL_EYE_END),
+            distance
+        );
+        const outer = float(1).sub(
+            smoothstep(
+                whirlpool.z.mul(WaterThreeMaterial._WHIRLPOOL_OUTER_START),
+                whirlpool.z.mul(WaterThreeMaterial._WHIRLPOOL_OUTER_END),
+                distance
+            )
+        );
+        return inner.mul(outer).mul(whirlpool.w);
+    }
+
+    private _generateWhirlpoolFoamNode(foamMap: Texture, drift: Node<'vec2'>): Node<'float'> {
+        const whirlpool = this._waves.whirlpoolNode;
+        const offset = this._gridXZ.sub(whirlpool.xy);
+        const distance = offset.length();
+        const turn = this._waves.timeNode.mul(this._whirlpoolSpin);
+        const streaks = sin(
+            atan(offset.y, offset.x)
+                .mul(WaterThreeMaterial._WHIRLPOOL_STREAKS)
+                .sub(log(distance.max(WaterThreeMaterial._WHIRLPOOL_MIN_DISTANCE)).mul(this._whirlpoolTwist))
+                .sub(turn)
+        )
+            .mul(0.5)
+            .add(0.5);
+        const rotation = turn.div(WaterThreeMaterial._WHIRLPOOL_STREAKS).negate();
+        const cosine = cos(rotation);
+        const sine = sin(rotation);
+        const source = whirlpool.xy.add(
+            vec2(offset.x.mul(cosine).sub(offset.y.mul(sine)), offset.x.mul(sine).add(offset.y.mul(cosine)))
+        );
+        const breakup = texture(foamMap, source.mul(WaterThreeMaterial._FOAM_TILES_PER_METER).add(drift)).r;
+        const collar = float(1)
+            .sub(
+                smoothstep(
+                    this._waves.whirlpoolEyeNode.mul(WaterThreeMaterial._WHIRLPOOL_COLLAR_START),
+                    this._waves.whirlpoolEyeNode.mul(WaterThreeMaterial._WHIRLPOOL_COLLAR_END),
+                    distance
+                )
+            )
+            .mul(this._whirlpoolCollar);
+        const swirl = smoothstep(
+            WaterThreeMaterial._WHIRLPOOL_STREAK_LOW,
+            WaterThreeMaterial._WHIRLPOOL_STREAK_HIGH,
+            streaks
+        )
+            .max(collar)
+            .mul(mix(float(WaterThreeMaterial._WHIRLPOOL_MIN_BREAKUP), float(1), breakup));
+        return swirl.mul(this._whirlpoolArea).mul(this._whirlpoolFoam);
     }
 
     private _getRippleSlopeNode(band: OceanBand): Node<'vec2'> {
@@ -345,7 +444,10 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
             lanternFalloff,
             ghostFalloff
         );
-        const foamLit = this._foamColor.mul(this._foam).mul(lantern.getLightNode(positionWorld, this._surfaceNormal));
+        const foamLight = lantern
+            .getLightNode(positionWorld, this._surfaceNormal)
+            .add(lampBeam.power.mul(beamLit).mul(this._whirlpoolArea).mul(this._whirlpoolGlint));
+        const foamLit = this._foamColor.mul(this._foam).mul(foamLight);
         return color(WaterThreeMaterial._LAMP_COLOR).mul(reflection).add(volume).mul(notFoam).add(foamLit);
     }
 
@@ -395,5 +497,25 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
 
     public get lanternLobe(): UniformNode<'float', number> {
         return this._lanternLobe;
+    }
+
+    public get whirlpoolSpin(): UniformNode<'float', number> {
+        return this._whirlpoolSpin;
+    }
+
+    public get whirlpoolTwist(): UniformNode<'float', number> {
+        return this._whirlpoolTwist;
+    }
+
+    public get whirlpoolFoam(): UniformNode<'float', number> {
+        return this._whirlpoolFoam;
+    }
+
+    public get whirlpoolCollar(): UniformNode<'float', number> {
+        return this._whirlpoolCollar;
+    }
+
+    public get whirlpoolGlint(): UniformNode<'float', number> {
+        return this._whirlpoolGlint;
     }
 }

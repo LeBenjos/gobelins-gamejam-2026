@@ -4,10 +4,12 @@ import ViewpointModel from '@/models/ViewpointModel';
 import LevelModel from '@/models/LevelModel';
 import LighthouseModel from '@/models/LighthouseModel';
 import StormModel from '@/models/StormModel';
+import TyphoonModel from '@/models/TyphoonModel';
 import type HornThreeShader from '@/shaders/threes/HornThreeShader';
 import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
 import type GhostLightsThreeShader from '@/shaders/threes/GhostLightsThreeShader';
 import type LanternThreeShader from '@/shaders/threes/LanternThreeShader';
+import type NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
 import RainRipplesThreeShader from '@/shaders/threes/RainRipplesThreeShader';
 import type Waves from '@/tools/Waves';
 import NoiseTextureUtils from '@/utils/NoiseTextureUtils';
@@ -31,6 +33,7 @@ export default class WaterThreeActor extends ThreeActorBase {
     private readonly _ghostLights: GhostLightsThreeShader;
     private readonly _lampBeam: LampBeamThreeShader;
     private readonly _horn: HornThreeShader;
+    private readonly _noisyFog: NoisyFogThreeShader;
     private readonly _geometry: PlaneGeometry;
     private readonly _texture: CanvasTexture;
     private readonly _bands: OceanBand[];
@@ -44,7 +47,8 @@ export default class WaterThreeActor extends ThreeActorBase {
         lantern: LanternThreeShader,
         ghostLights: GhostLightsThreeShader,
         lampBeam: LampBeamThreeShader,
-        horn: HornThreeShader
+        horn: HornThreeShader,
+        noisyFog: NoisyFogThreeShader
     ) {
         super();
         this._waves = waves;
@@ -52,6 +56,7 @@ export default class WaterThreeActor extends ThreeActorBase {
         this._ghostLights = ghostLights;
         this._lampBeam = lampBeam;
         this._horn = horn;
+        this._noisyFog = noisyFog;
         this._geometry = this._generateGeometry();
         this._texture = this._generateTexture();
         this._bands = this._generateBands();
@@ -96,6 +101,7 @@ export default class WaterThreeActor extends ThreeActorBase {
             this._ghostLights,
             this._lampBeam,
             this._horn,
+            this._noisyFog,
             this._rainRipples,
             WaterThreeActor._SIZE
         );
@@ -117,9 +123,34 @@ export default class WaterThreeActor extends ThreeActorBase {
         );
     }
 
+    private _updateWhirlpool(): void {
+        let nearestIndex = -1;
+        let nearestDistance = Number.POSITIVE_INFINITY;
+        for (let index = 0; index < TyphoonModel.whirlpoolCount; index++) {
+            const distance = Math.hypot(
+                TyphoonModel.getWhirlpoolX(index) - ViewpointModel.x,
+                TyphoonModel.getWhirlpoolZ(index) - ViewpointModel.z
+            );
+            if (distance >= nearestDistance) continue;
+            nearestDistance = distance;
+            nearestIndex = index;
+        }
+        if (nearestIndex < 0) {
+            this._waves.setWhirlpool(0, 0, TyphoonModel.whirlpoolRadius, 0);
+            return;
+        }
+        this._waves.setWhirlpool(
+            TyphoonModel.getWhirlpoolX(nearestIndex),
+            TyphoonModel.getWhirlpoolZ(nearestIndex),
+            TyphoonModel.whirlpoolRadius,
+            1
+        );
+    }
+
     public override update(dt: number): void {
         super.update(dt);
         this._updateWind();
+        this._updateWhirlpool();
         this._waves.update(TickerManager.elapsedTime, StormModel.swell);
         this._rainRipples.update();
         const cellSize = WaterThreeActor._CELL_SIZE;
@@ -189,6 +220,36 @@ export default class WaterThreeActor extends ThreeActorBase {
             label: 'lanternLobe',
             min: 0,
             max: 2,
+            step: 0.01,
+        });
+        waterFolder.addBinding(this._material.whirlpoolSpin, 'value', {
+            label: 'whirlpoolSpin',
+            min: -5,
+            max: 5,
+            step: 0.05,
+        });
+        waterFolder.addBinding(this._material.whirlpoolTwist, 'value', {
+            label: 'whirlpoolTwist',
+            min: 0,
+            max: 60,
+            step: 0.1,
+        });
+        waterFolder.addBinding(this._material.whirlpoolFoam, 'value', {
+            label: 'whirlpoolFoam',
+            min: 0,
+            max: 3,
+            step: 0.01,
+        });
+        waterFolder.addBinding(this._material.whirlpoolCollar, 'value', {
+            label: 'whirlpoolCollar',
+            min: 0,
+            max: 3,
+            step: 0.01,
+        });
+        waterFolder.addBinding(this._material.whirlpoolGlint, 'value', {
+            label: 'whirlpoolGlint',
+            min: 0,
+            max: 3,
             step: 0.01,
         });
         waterFolder.addBinding(this._material, 'wireframe');
