@@ -1,6 +1,7 @@
 import { ZoneId } from '@/constants/ZoneId';
 import LighthouseModel from '@/models/LighthouseModel';
 import ZoneModel from '@/models/ZoneModel';
+import ZoneRegistry from '@/registries/ZoneRegistry';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import { BufferAttribute, BufferGeometry, Color, LineBasicMaterial, LineSegments } from 'three';
 import type { FolderApi } from 'tweakpane';
@@ -10,14 +11,6 @@ export default class ZonesThreeActor extends ThreeActorBase {
     private static readonly _CIRCLE_SEGMENTS: number = 48;
     private static readonly _HEIGHT: number = 0.2;
     private static readonly _RENDER_ORDER: number = 1;
-    private static readonly _COLORS: Readonly<Record<ZoneId, number>> = {
-        [ZoneId.NEUTRAL]: 0x444444,
-        [ZoneId.FOG]: 0xcccccc,
-        [ZoneId.TYPHOON]: 0x3fa9f5,
-        [ZoneId.GHOSTS]: 0x9b59ff,
-        [ZoneId.ROCKS]: 0xc07a3a,
-        [ZoneId.KRAKEN]: 0xff3333,
-    };
 
     private readonly _positions: BufferAttribute;
     private readonly _colors: BufferAttribute;
@@ -98,7 +91,7 @@ export default class ZonesThreeActor extends ThreeActorBase {
 
     private _writeCircle(x: number, z: number, radius: number, zone: ZoneId): void {
         const segments = ZonesThreeActor._CIRCLE_SEGMENTS;
-        this._color.setHex(ZonesThreeActor._COLORS[zone]);
+        this._color.setHex(ZoneRegistry.getDebugColor(zone));
         for (let index = 0; index < segments; index++) {
             const start = (index / segments) * Math.PI * 2;
             const end = ((index + 1) / segments) * Math.PI * 2;
@@ -111,6 +104,7 @@ export default class ZonesThreeActor extends ThreeActorBase {
         this._vertexCount = 0;
         if (ZoneModel.forcedZone === null) {
             this._writeCircle(LighthouseModel.x, LighthouseModel.z, ZoneModel.krakenRadius, ZoneId.KRAKEN);
+            this._writeCircle(LighthouseModel.x, LighthouseModel.z, ZoneModel.fogRadius, ZoneId.FOG);
         }
         for (let index = 0; index < ZoneModel.patchCount; index++) {
             this._writeCircle(

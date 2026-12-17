@@ -1,0 +1,70 @@
+@use '../../../styles/abstracts/import.scss' as *;
+
+$zoneMapSize: 18rem;
+$zoneMapMargin: 1rem;
+$zoneMapSwatchSize: 0.6rem;
+
+body {
+    > #app,
+    > #root {
+        .zone-map {
+            color: $hudInk;
+            font-family: $hudMonoFontFamily;
+            user-select: none;
+
+            .zone-map-panel {
+                position: absolute;
+                right: $zoneMapMargin;
+                bottom: $zoneMapMargin;
+                display: flex;
+                flex-direction: column;
+                gap: 0.5rem;
+                padding: 0.5rem;
+                border-radius: 0.5rem;
+                background: rgba(0, 0, 0, 0.7);
+            }
+
+            .zone-map-canvases {
+                position: relative;
+                width: $zoneMapSize;
+                height: $zoneMapSize;
+
+                canvas {
+                    position: absolute;
+                    inset: 0;
+                    width: 100%;
+                    height: 100%;
+                }
+            }
+
+            .zone-map-legend {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 0.25rem 0.5rem;
+                margin: 0;
+                padding: 0;
+                font-size: 0.65rem;
+                list-style: none;
+            }
+
+            .zone-map-legend-item {
+                display: flex;
+                align-items: center;
+                gap: 0.3rem;
+                color: $hudDim;
+
+                &::before {
+                    width: $zoneMapSwatchSize;
+                    height: $zoneMapSwatchSize;
+                    background: var(--zone-color);
+                    content: '';
+                }
+
+                &.is-current {
+                    color: $hudInk;
+                    text-decoration: underline;
+                }
+            }
+        }
+    }
+}

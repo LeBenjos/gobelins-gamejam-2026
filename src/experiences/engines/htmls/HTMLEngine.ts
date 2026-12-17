@@ -1,6 +1,7 @@
 import { HTMLLayerId } from '@/constants/HTMLLayerId';
 import { ViewId, type HTMLViewId } from '@/constants/ViewId';
 import type HTMLViewBase from '@/views/htmls/bases/HTMLViewBase';
+import ZoneMapHTMLView from '@/views/htmls/debugs/ZoneMapHTMLView';
 import CalibrationHTMLView from '@/views/htmls/games/CalibrationHTMLView';
 import GameOverHTMLView from '@/views/htmls/games/GameOverHTMLView';
 import HudHTMLView from '@/views/htmls/games/HudHTMLView';
@@ -32,6 +33,7 @@ class HTMLEngine {
         this._viewBuilder.set(ViewId.HTML_HUD, HudHTMLView);
         this._viewBuilder.set(ViewId.HTML_REPAIR, RepairHTMLView);
         this._viewBuilder.set(ViewId.HTML_GAME_OVER, GameOverHTMLView);
+        this._viewBuilder.set(ViewId.HTML_ZONE_MAP, ZoneMapHTMLView);
     }
 
     private _generateView(viewId: HTMLViewId): HTMLViewBase {

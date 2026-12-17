@@ -378,6 +378,10 @@ class LampModel {
         return this.distance * (1 + this._params.reachMargin) + this.spotRadius;
     }
 
+    public get maxAngleFromHeading(): number {
+        return this._params.maxAngleFromHeading * MathUtils.DEG2RAD;
+    }
+
     public get coneAngle(): number {
         return Math.atan2(this.spotRadius, this.distance);
     }

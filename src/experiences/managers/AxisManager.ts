@@ -50,48 +50,52 @@ class AxisManager {
     private static readonly _GAMEPAD_LEFT_STICK_Y_INDEX: number = 1;
     private static readonly _EMULATED_SIGNAL_FORMAT: AxisJoystickSignalFormat = { isGamepad: true };
     private static readonly _KEYBOARD_BUTTON_MAPPINGS: readonly KeyboardButtonMapping[] = [
-        { code: KeyboardCode.KEY_J, buttonKey: AxisButtonKey.A, gamepadId: AxisGamepadId.GAMEPAD_1 },
-        { code: KeyboardCode.KEY_K, buttonKey: AxisButtonKey.X, gamepadId: AxisGamepadId.GAMEPAD_1 },
-        { code: KeyboardCode.KEY_L, buttonKey: AxisButtonKey.I, gamepadId: AxisGamepadId.GAMEPAD_1 },
-        { code: KeyboardCode.SEMICOLON, buttonKey: AxisButtonKey.S, gamepadId: AxisGamepadId.GAMEPAD_1 },
-        { code: KeyboardCode.SPACE, buttonKey: AxisButtonKey.W, gamepadId: AxisGamepadId.GAMEPAD_1 },
-        { code: KeyboardCode.KEY_Z, buttonKey: AxisButtonKey.A, gamepadId: AxisGamepadId.GAMEPAD_2 },
-        { code: KeyboardCode.KEY_X, buttonKey: AxisButtonKey.X, gamepadId: AxisGamepadId.GAMEPAD_2 },
-        { code: KeyboardCode.KEY_C, buttonKey: AxisButtonKey.I, gamepadId: AxisGamepadId.GAMEPAD_2 },
-        { code: KeyboardCode.KEY_V, buttonKey: AxisButtonKey.S, gamepadId: AxisGamepadId.GAMEPAD_2 },
-        { code: KeyboardCode.KEY_B, buttonKey: AxisButtonKey.W, gamepadId: AxisGamepadId.GAMEPAD_2 },
+        { code: KeyboardCode.KEY_Z, buttonKey: AxisButtonKey.A, gamepadId: AxisGamepadId.GAMEPAD_1 },
+        { code: KeyboardCode.KEY_X, buttonKey: AxisButtonKey.X, gamepadId: AxisGamepadId.GAMEPAD_1 },
+        { code: KeyboardCode.KEY_C, buttonKey: AxisButtonKey.I, gamepadId: AxisGamepadId.GAMEPAD_1 },
+        { code: KeyboardCode.KEY_V, buttonKey: AxisButtonKey.S, gamepadId: AxisGamepadId.GAMEPAD_1 },
+        { code: KeyboardCode.KEY_B, buttonKey: AxisButtonKey.W, gamepadId: AxisGamepadId.GAMEPAD_1 },
+        { code: KeyboardCode.KEY_J, buttonKey: AxisButtonKey.A, gamepadId: AxisGamepadId.GAMEPAD_2 },
+        { code: KeyboardCode.KEY_K, buttonKey: AxisButtonKey.X, gamepadId: AxisGamepadId.GAMEPAD_2 },
+        { code: KeyboardCode.KEY_L, buttonKey: AxisButtonKey.I, gamepadId: AxisGamepadId.GAMEPAD_2 },
+        { code: KeyboardCode.SEMICOLON, buttonKey: AxisButtonKey.S, gamepadId: AxisGamepadId.GAMEPAD_2 },
+        { code: KeyboardCode.SPACE, buttonKey: AxisButtonKey.W, gamepadId: AxisGamepadId.GAMEPAD_2 },
     ];
     private static readonly _KEYBOARD_JOYSTICK_MAPPINGS: readonly KeyboardJoystickMapping[] = [
         {
             gamepadId: AxisGamepadId.GAMEPAD_1,
-            leftCode: KeyboardCode.ARROW_LEFT,
-            rightCode: KeyboardCode.ARROW_RIGHT,
+            leftCode: KeyboardCode.KEY_A,
+            rightCode: KeyboardCode.KEY_D,
             upCode: KeyboardCode.KEY_W,
             downCode: KeyboardCode.KEY_S,
         },
         {
             gamepadId: AxisGamepadId.GAMEPAD_2,
-            leftCode: KeyboardCode.KEY_A,
-            rightCode: KeyboardCode.KEY_D,
+            leftCode: KeyboardCode.ARROW_LEFT,
+            rightCode: KeyboardCode.ARROW_RIGHT,
             upCode: KeyboardCode.ARROW_UP,
             downCode: KeyboardCode.ARROW_DOWN,
         },
     ];
     private static readonly _GAMEPAD_BUTTON_MAPPINGS: readonly GamepadButtonMapping[] = [
-        { gamepadButtonIndexes: [13], buttonKey: AxisButtonKey.A, gamepadId: AxisGamepadId.GAMEPAD_1 },
-        { gamepadButtonIndexes: [15], buttonKey: AxisButtonKey.X, gamepadId: AxisGamepadId.GAMEPAD_1 },
-        { gamepadButtonIndexes: [14], buttonKey: AxisButtonKey.I, gamepadId: AxisGamepadId.GAMEPAD_1 },
-        { gamepadButtonIndexes: [12], buttonKey: AxisButtonKey.S, gamepadId: AxisGamepadId.GAMEPAD_1 },
-        { gamepadButtonIndexes: [4], buttonKey: AxisButtonKey.W, gamepadId: AxisGamepadId.GAMEPAD_1 },
-        { gamepadButtonIndexes: [0], buttonKey: AxisButtonKey.A, gamepadId: AxisGamepadId.GAMEPAD_2 },
-        { gamepadButtonIndexes: [1], buttonKey: AxisButtonKey.X, gamepadId: AxisGamepadId.GAMEPAD_2 },
-        { gamepadButtonIndexes: [2], buttonKey: AxisButtonKey.I, gamepadId: AxisGamepadId.GAMEPAD_2 },
-        { gamepadButtonIndexes: [3], buttonKey: AxisButtonKey.S, gamepadId: AxisGamepadId.GAMEPAD_2 },
-        { gamepadButtonIndexes: [5], buttonKey: AxisButtonKey.W, gamepadId: AxisGamepadId.GAMEPAD_2 },
+        { gamepadButtonIndexes: [0], buttonKey: AxisButtonKey.A, gamepadId: AxisGamepadId.GAMEPAD_1 },
+        { gamepadButtonIndexes: [1], buttonKey: AxisButtonKey.X, gamepadId: AxisGamepadId.GAMEPAD_1 },
+        { gamepadButtonIndexes: [2], buttonKey: AxisButtonKey.I, gamepadId: AxisGamepadId.GAMEPAD_1 },
+        { gamepadButtonIndexes: [3], buttonKey: AxisButtonKey.S, gamepadId: AxisGamepadId.GAMEPAD_1 },
+        { gamepadButtonIndexes: [5], buttonKey: AxisButtonKey.W, gamepadId: AxisGamepadId.GAMEPAD_1 },
+        { gamepadButtonIndexes: [13], buttonKey: AxisButtonKey.A, gamepadId: AxisGamepadId.GAMEPAD_2 },
+        { gamepadButtonIndexes: [15], buttonKey: AxisButtonKey.X, gamepadId: AxisGamepadId.GAMEPAD_2 },
+        { gamepadButtonIndexes: [14], buttonKey: AxisButtonKey.I, gamepadId: AxisGamepadId.GAMEPAD_2 },
+        { gamepadButtonIndexes: [12], buttonKey: AxisButtonKey.S, gamepadId: AxisGamepadId.GAMEPAD_2 },
+        { gamepadButtonIndexes: [4], buttonKey: AxisButtonKey.W, gamepadId: AxisGamepadId.GAMEPAD_2 },
     ];
     private static readonly _GAMEPAD_STICK_MAPPINGS: readonly GamepadStickMapping[] = [
-        { gamepadId: AxisGamepadId.GAMEPAD_1, xIndex: null, yIndex: AxisManager._GAMEPAD_LEFT_STICK_Y_INDEX },
-        { gamepadId: AxisGamepadId.GAMEPAD_2, xIndex: AxisManager._GAMEPAD_LEFT_STICK_X_INDEX, yIndex: null },
+        {
+            gamepadId: AxisGamepadId.GAMEPAD_1,
+            xIndex: AxisManager._GAMEPAD_LEFT_STICK_X_INDEX,
+            yIndex: AxisManager._GAMEPAD_LEFT_STICK_Y_INDEX,
+        },
+        { gamepadId: AxisGamepadId.GAMEPAD_2, xIndex: null, yIndex: null },
     ];
 
     private readonly _downButtons = new Set<AxisButton>();

@@ -411,6 +411,61 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
         );
     }
 
+    private _setupLampLightDebug(folder: FolderApi): void {
+        const lightFolder = folder.addFolder({ title: 'Lamp light', expanded: false });
+        lightFolder.addBinding(this._lampLight, 'color', { color: { type: 'float' } });
+        lightFolder.addBinding(this._lampLight, 'penumbra', { min: 0, max: 1, step: 0.01 });
+        lightFolder.addBinding(this._lampLight, 'decay', { min: 0, max: 4, step: 0.05 });
+        lightFolder.addBinding(this._lampLight.shadow, 'bias', {
+            label: 'shadowBias',
+            min: -0.01,
+            max: 0.01,
+            step: 0.0001,
+        });
+        lightFolder.addBinding(this._lampLight.shadow, 'normalBias', {
+            label: 'shadowNormalBias',
+            min: 0,
+            max: 0.5,
+            step: 0.005,
+        });
+    }
+
+    private _setupLampGlassDebug(folder: FolderApi): void {
+        const glassFolder = folder.addFolder({ title: 'Lamp glass', expanded: false });
+        glassFolder.addBinding(this._lampGlassMaterial, 'color', { color: { type: 'float' } });
+        glassFolder.addBinding(this._lampGlassMaterial, 'emissive', { color: { type: 'float' } });
+        glassFolder.addBinding(this._lampGlassMaterial, 'roughness', { min: 0, max: 1, step: 0.01 });
+    }
+
+    private _setupLampBeamDebug(folder: FolderApi): void {
+        const beamFolder = folder.addFolder({ title: 'Lamp beam', expanded: false });
+        beamFolder.addBinding(this._lampBeamMaterial, 'beamColor', { label: 'color', color: { type: 'float' } });
+        beamFolder.addBinding(this._lampBeamMaterial.lengthFalloff, 'value', {
+            label: 'lengthFalloff',
+            min: 0,
+            max: 6,
+            step: 0.05,
+        });
+        beamFolder.addBinding(this._lampBeamMaterial.edgeFalloff, 'value', {
+            label: 'edgeFalloff',
+            min: 0,
+            max: 6,
+            step: 0.05,
+        });
+        beamFolder.addBinding(this._lampBeamMaterial.coreFalloff, 'value', {
+            label: 'coreFalloff',
+            min: 0,
+            max: 6,
+            step: 0.05,
+        });
+        beamFolder.addBinding(this._lampBeamMaterial.coreStrength, 'value', {
+            label: 'coreStrength',
+            min: 0,
+            max: 4,
+            step: 0.01,
+        });
+    }
+
     public override dispose(): void {
         this._material.dispose();
         this._waterMaskMaterial.dispose();
@@ -432,6 +487,9 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
         this._material.setupDebug(boatFolder, 'Material');
         this._lampMaterial.setupDebug(boatFolder, 'Lamp material');
         this._dustMaterial.setupDebug(boatFolder, 'Dust material');
+        this._setupLampLightDebug(boatFolder);
+        this._setupLampGlassDebug(boatFolder);
+        this._setupLampBeamDebug(boatFolder);
         boatFolder.addBinding(this._lampBeamMaterial.softDistance, 'value', {
             label: 'beamSoftDistance',
             min: 0.1,

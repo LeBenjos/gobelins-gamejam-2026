@@ -5,6 +5,7 @@ import BoatModel from '@/models/BoatModel';
 import GameModel from '@/models/GameModel';
 import HullModel from '@/models/HullModel';
 import LighthouseModel from '@/models/LighthouseModel';
+import TyphoonModel from '@/models/TyphoonModel';
 import ViewpointModel from '@/models/ViewpointModel';
 import AngleUtils from '@/utils/AngleUtils';
 import HarmonicUtils, { type Harmonic } from '@/utils/HarmonicUtils';
@@ -21,6 +22,8 @@ interface GameCameraParams {
     orbitDistance: number;
     orbitHeight: number;
     orbitLookHeight: number;
+    whirlpoolOrbitHeight: number;
+    whirlpoolLookHeight: number;
     lighthouseFramingAngle: number;
     driftAngle: number;
     driftSwing: number;
@@ -76,6 +79,8 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
         orbitDistance: 9,
         orbitHeight: 2.5,
         orbitLookHeight: 1,
+        whirlpoolOrbitHeight: 4,
+        whirlpoolLookHeight: -5,
         lighthouseFramingAngle: 9.5,
         driftAngle: 165,
         driftSwing: 12,
@@ -219,7 +224,7 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
 
     private _aimOrbitLook(): void {
         if (GameModel.state === GameState.GAME_OVER) {
-            this._lookAtPosition.set(this._followX, this._params.orbitLookHeight, this._followZ);
+            this._lookAtPosition.set(this._followX, this._getOrbitLookHeight(), this._followZ);
             return;
         }
         const { lookAhead, lighthouseFramingAngle } = this._params;
@@ -233,8 +238,16 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
         this._lookAtPosition.set(x + towardX * reach, y + Math.tan(elevation) * lookAhead, z + towardZ * reach);
     }
 
+    private _getOrbitHeight(): number {
+        return TyphoonModel.hasSwallowedBoat ? this._params.whirlpoolOrbitHeight : this._params.orbitHeight;
+    }
+
+    private _getOrbitLookHeight(): number {
+        return TyphoonModel.hasSwallowedBoat ? this._params.whirlpoolLookHeight : this._params.orbitLookHeight;
+    }
+
     private _place(followWeight: number): void {
-        const { distance, height, lookAhead, orbitDistance, orbitHeight } = this._params;
+        const { distance, height, lookAhead, orbitDistance } = this._params;
         const { driftDistanceSwing, driftBob, driftRoll, lookDelay } = this._params;
         const time = this._driftTime;
         const swell = GameModel.state === GameState.GAME_OVER ? 0 : 1;
@@ -250,7 +263,7 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
         const forwardZ = Math.cos(this._followHeading);
         this._container.position.set(
             this._followX + Math.sin(angle) * cameraDistance,
-            MathUtils.lerp(orbitHeight, height, followWeight) + bob,
+            MathUtils.lerp(this._getOrbitHeight(), height, followWeight) + bob,
             this._followZ + Math.cos(angle) * cameraDistance
         );
         this._aimOrbitLook();
@@ -297,6 +310,8 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
         cameraFolder.addBinding(this._params, 'orbitDistance', { min: 3, max: 40, step: 0.5 });
         cameraFolder.addBinding(this._params, 'orbitHeight', { min: 0.5, max: 20, step: 0.1 });
         cameraFolder.addBinding(this._params, 'orbitLookHeight', { min: 0, max: 5, step: 0.1 });
+        cameraFolder.addBinding(this._params, 'whirlpoolOrbitHeight', { min: 0.5, max: 20, step: 0.1 });
+        cameraFolder.addBinding(this._params, 'whirlpoolLookHeight', { min: -15, max: 5, step: 0.1 });
         cameraFolder.addBinding(this._params, 'lighthouseFramingAngle', { min: -15, max: 15, step: 0.5 });
         cameraFolder.addBinding(this._params, 'driftAngle', { min: -180, max: 180, step: 1 });
         cameraFolder.addBinding(this._params, 'driftSwing', { min: 0, max: 180, step: 1 });

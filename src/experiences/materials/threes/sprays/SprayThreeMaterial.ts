@@ -23,8 +23,8 @@ export interface SprayThreeMaterialParameters {
 
 export default class SprayThreeMaterial extends SpriteNodeMaterial {
     private static readonly _HIDDEN_BIRTH: number = -1e6;
-    private static readonly _DROP_INNER_RADIUS: number = 0;
-    private static readonly _DROP_OUTER_RADIUS: number = 0.5;
+    private static readonly _DEFAULT_DROP_INNER_RADIUS: number = 0;
+    private static readonly _DEFAULT_DROP_OUTER_RADIUS: number = 0.5;
 
     private readonly _count: number;
     private readonly _origins: InstancedBufferAttribute;
@@ -36,6 +36,12 @@ export default class SprayThreeMaterial extends SpriteNodeMaterial {
     private readonly _lifetime: UniformNode<'float', number>;
     private readonly _drag: UniformNode<'float', number>;
     private readonly _gravity: UniformNode<'float', number>;
+    private readonly _dropInnerRadius: UniformNode<'float', number> = uniform(
+        SprayThreeMaterial._DEFAULT_DROP_INNER_RADIUS
+    );
+    private readonly _dropOuterRadius: UniformNode<'float', number> = uniform(
+        SprayThreeMaterial._DEFAULT_DROP_OUTER_RADIUS
+    );
     private _next = 0;
     private _lastBirth = SprayThreeMaterial._HIDDEN_BIRTH;
 
@@ -71,9 +77,7 @@ export default class SprayThreeMaterial extends SpriteNodeMaterial {
     }
 
     private _generateOpacityNode(life: Node<'float'>): Node<'float'> {
-        const drop = float(1).sub(
-            smoothstep(SprayThreeMaterial._DROP_INNER_RADIUS, SprayThreeMaterial._DROP_OUTER_RADIUS, uv().distance(0.5))
-        );
+        const drop = float(1).sub(smoothstep(this._dropInnerRadius, this._dropOuterRadius, uv().distance(0.5)));
         const fadeOut = float(1).sub(life).clamp(0, 1);
         return drop.mul(fadeOut).mul(this._opacity);
     }
@@ -108,6 +112,18 @@ export default class SprayThreeMaterial extends SpriteNodeMaterial {
         materialFolder.addBinding(this._lifetime, 'value', { label: 'lifetime', min: 0.1, max: 3, step: 0.05 });
         materialFolder.addBinding(this._drag, 'value', { label: 'drag', min: 0.1, max: 10, step: 0.1 });
         materialFolder.addBinding(this._gravity, 'value', { label: 'gravity', min: 0, max: 30, step: 0.1 });
+        materialFolder.addBinding(this._dropInnerRadius, 'value', {
+            label: 'dropInnerRadius',
+            min: 0,
+            max: 0.5,
+            step: 0.01,
+        });
+        materialFolder.addBinding(this._dropOuterRadius, 'value', {
+            label: 'dropOuterRadius',
+            min: 0.05,
+            max: 1,
+            step: 0.01,
+        });
     }
 
     public get isActive(): boolean {

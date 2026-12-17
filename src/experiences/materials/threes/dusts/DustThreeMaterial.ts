@@ -34,8 +34,9 @@ export default class DustThreeMaterial extends SpriteNodeMaterial {
     private static readonly _TEXTURE_NOISE_SCALE: number = 5;
     private static readonly _TEXTURE_SEED: number = 23;
     private static readonly _HIDDEN_BIRTH: number = -1e6;
-    private static readonly _FADE_IN_END: number = 0.08;
-    private static readonly _FADE_OUT_POWER: number = 1.5;
+    private static readonly _DEFAULT_FADE_IN_END: number = 0.08;
+    private static readonly _DEFAULT_FADE_OUT_POWER: number = 1.5;
+    private static readonly _DEFAULT_GROWTH_EASE: number = 2;
 
     private readonly _count: number;
     private readonly _texture: CanvasTexture;
@@ -53,6 +54,9 @@ export default class DustThreeMaterial extends SpriteNodeMaterial {
     private readonly _rise: UniformNode<'float', number>;
     private readonly _spin: UniformNode<'float', number>;
     private readonly _softDistance: UniformNode<'float', number>;
+    private readonly _fadeInEnd: UniformNode<'float', number> = uniform(DustThreeMaterial._DEFAULT_FADE_IN_END);
+    private readonly _fadeOutPower: UniformNode<'float', number> = uniform(DustThreeMaterial._DEFAULT_FADE_OUT_POWER);
+    private readonly _growthEase: UniformNode<'float', number> = uniform(DustThreeMaterial._DEFAULT_GROWTH_EASE);
     private _next = 0;
     private _lastBirth = DustThreeMaterial._HIDDEN_BIRTH;
 
@@ -98,7 +102,7 @@ export default class DustThreeMaterial extends SpriteNodeMaterial {
         const center = instancedBufferAttribute<'vec3'>(this._origins, 'vec3')
             .add(instancedBufferAttribute<'vec3'>(this._velocities, 'vec3').mul(travel))
             .add(vec3(0, this._rise.mul(age), 0));
-        const easedLife = float(1).sub(float(1).sub(life).clamp(0, 1).pow(2));
+        const easedLife = float(1).sub(float(1).sub(life).clamp(0, 1).pow(this._growthEase));
         this.positionNode = modelWorldMatrixInverse.mul(vec4(center, 1)).xyz;
         this.scaleNode = instancedBufferAttribute<'float'>(this._sizes, 'float')
             .mul(mix(1, this._growth, easedLife))
@@ -109,8 +113,8 @@ export default class DustThreeMaterial extends SpriteNodeMaterial {
     }
 
     private _generateOpacityNode(life: Node<'float'>): Node<'float'> {
-        const fadeIn = smoothstep(0, DustThreeMaterial._FADE_IN_END, life);
-        const fadeOut = float(1).sub(life).clamp(0, 1).pow(DustThreeMaterial._FADE_OUT_POWER);
+        const fadeIn = smoothstep(0, this._fadeInEnd, life);
+        const fadeOut = float(1).sub(life).clamp(0, 1).pow(this._fadeOutPower);
         const softness = SceneDepthThreeShader.getGapNode().div(this._softDistance).clamp(0, 1);
         return texture(this._texture, uv()).a.mul(this._opacity).mul(fadeIn).mul(fadeOut).mul(softness);
     }
@@ -158,6 +162,9 @@ export default class DustThreeMaterial extends SpriteNodeMaterial {
             max: 3,
             step: 0.05,
         });
+        materialFolder.addBinding(this._fadeInEnd, 'value', { label: 'fadeInEnd', min: 0.01, max: 1, step: 0.01 });
+        materialFolder.addBinding(this._fadeOutPower, 'value', { label: 'fadeOutPower', min: 0.1, max: 6, step: 0.05 });
+        materialFolder.addBinding(this._growthEase, 'value', { label: 'growthEase', min: 0.2, max: 6, step: 0.05 });
     }
 
     public get isActive(): boolean {

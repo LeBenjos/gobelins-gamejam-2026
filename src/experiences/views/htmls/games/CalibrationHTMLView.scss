@@ -51,7 +51,7 @@ body {
                 display: block;
             }
 
-            @each $device in CONTROLLER, GAMEPAD, KEYBOARD {
+            @each $device in CONTROLLER, GAMEPAD, KEYBOARD, MACHINE {
                 &[data-device='#{$device}'] .calibration-device[data-device='#{$device}'] {
                     display: inline;
                 }
