@@ -182,6 +182,7 @@ class GyroDynamoManager {
         const w = this._parseField(data.w);
         if ([x, y, z, w].some((value) => Number.isNaN(value))) return;
         this._setFromSensorFrame(this._rawOrientation, x, y, z, w);
+        if (!this.isEmulated) this._endCalibration();
         if (this._isWaitingForReference) this._referenceInverse.copy(this._rawOrientation).invert();
         this._updateOrientation();
     }
@@ -199,10 +200,15 @@ class GyroDynamoManager {
             this._isCalibrating = true;
             this.onCalibrating.execute();
         } else if (event === GyroDynamoManager._CALIBRATED_EVENT) {
-            this._isCalibrating = false;
-            if (!this.isEmulated) this._waitForReference();
-            this.onCalibrated.execute();
+            this._endCalibration();
         }
+    }
+
+    private _endCalibration(): void {
+        if (!this._isCalibrating) return;
+        this._isCalibrating = false;
+        if (!this.isEmulated) this._waitForReference();
+        this.onCalibrated.execute();
     }
 
     private _setFromSensorFrame(target: Quaternion, x: number, y: number, z: number, w: number): void {
