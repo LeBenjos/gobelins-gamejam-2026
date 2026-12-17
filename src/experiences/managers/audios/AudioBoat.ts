@@ -87,7 +87,7 @@ export default class AudioBoat {
         SoundId.HULL_CREAK_8,
     ];
     private static readonly _DEFAULT_PARAMS: AudioBoatParams = {
-        engineVolume: 0.85,
+        engineVolume: 0.4,
         engineLevelResponse: 3,
         speedReference: 0.92,
         idleStart: 0.03,
@@ -113,9 +113,9 @@ export default class AudioBoat {
         creakThreshold: 0.5,
         creakMinDelay: 1.3,
         creakMaxDelay: 2.6,
-        creakBaseGain: 0.32,
-        creakStressGain: 0.5,
-        creakMaxGain: 0.85,
+        creakBaseGain: 0.16,
+        creakStressGain: 0.25,
+        creakMaxGain: 0.45,
     };
 
     private readonly _params: AudioBoatParams = { ...AudioBoat._DEFAULT_PARAMS };
