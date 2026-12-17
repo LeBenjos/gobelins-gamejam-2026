@@ -36,9 +36,9 @@ export default class AudioMixer {
     private static readonly _DUCKED_BUS_IDS: readonly AudioBusId[] = [AudioBusId.MUSIC, AudioBusId.AMBIENCE];
     private static readonly _DEFAULT_PARAMS: AudioMixerParams = {
         isMuted: false,
-        masterVolume: 1,
+        masterVolume: 0.7,
         musicVolume: 0.6,
-        ambienceVolume: 0.8,
+        ambienceVolume: 1,
         sfxVolume: 1,
         uiVolume: 1,
         duckAttack: 0.05,
@@ -62,12 +62,12 @@ export default class AudioMixer {
             fadeDuration: 0.3,
         },
         [AudioSnapshotId.GAME_OVER]: {
-            cutoff: 500,
+            cutoff: 1200,
             musicGain: 0.5,
-            ambienceGain: 0.6,
+            ambienceGain: 1,
             sfxGain: 1,
             uiGain: 1,
-            fadeDuration: 1.5,
+            fadeDuration: 3,
         },
     };
 

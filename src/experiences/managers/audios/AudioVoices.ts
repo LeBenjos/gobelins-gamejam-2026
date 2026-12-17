@@ -3,8 +3,17 @@ import type { FolderApi } from 'tweakpane';
 import type AudioSpatial from './AudioSpatial';
 import type { SpatialNodes } from './AudioSpatial';
 
+export interface VoiceOptions {
+    volume: number;
+    pan: number;
+    rate: number;
+    cutoff: number;
+    delay: number;
+}
+
 interface AudioVoice {
     readonly gain: GainNode;
+    readonly lowpass: BiquadFilterNode;
     readonly stereoPanner: StereoPannerNode;
     readonly spatialNodes: SpatialNodes;
     readonly onEnded: () => void;
@@ -36,9 +45,14 @@ export default class AudioVoices {
         const filter = this._context.createBiquadFilter();
         const panner = this._context.createPanner();
         filter.connect(panner);
+        const lowpass = this._context.createBiquadFilter();
+        const stereoPanner = this._context.createStereoPanner();
+        lowpass.type = 'lowpass';
+        lowpass.connect(stereoPanner);
         const voice: AudioVoice = {
             gain: this._context.createGain(),
-            stereoPanner: this._context.createStereoPanner(),
+            lowpass,
+            stereoPanner,
             spatialNodes: this._spatial.register(panner, filter),
             onEnded: () => this._release(voice),
             source: null,
@@ -52,14 +66,14 @@ export default class AudioVoices {
         buffer: AudioBuffer,
         output: AudioNode,
         sound: Readonly<SoundData>,
-        volumeScale: number,
-        pan: number
+        options: Readonly<VoiceOptions>
     ): void {
         const voice = this._takeVoice(sound.priority);
         if (!voice) return;
-        voice.stereoPanner.pan.value = pan;
-        this._route(voice, voice.stereoPanner, voice.stereoPanner, output);
-        this._start(voice, buffer, sound, volumeScale);
+        voice.stereoPanner.pan.value = options.pan;
+        voice.lowpass.frequency.value = options.cutoff;
+        this._route(voice, voice.lowpass, voice.stereoPanner, output);
+        this._start(voice, buffer, sound, options.volume, options.rate, options.delay);
     }
 
     public playAt(
@@ -76,7 +90,7 @@ export default class AudioVoices {
         panner.refDistance = sound.refDistance;
         this._spatial.setPosition(voice.spatialNodes, x, y, z);
         this._route(voice, filter, panner, output);
-        this._start(voice, buffer, sound, 1);
+        this._start(voice, buffer, sound, 1, 1, 0);
     }
 
     private _takeVoice(priority: number): AudioVoice | null {
@@ -93,17 +107,24 @@ export default class AudioVoices {
         last.connect(output);
     }
 
-    private _start(voice: AudioVoice, buffer: AudioBuffer, sound: Readonly<SoundData>, volumeScale: number): void {
+    private _start(
+        voice: AudioVoice,
+        buffer: AudioBuffer,
+        sound: Readonly<SoundData>,
+        volumeScale: number,
+        rate: number,
+        delay: number
+    ): void {
         const source = this._context.createBufferSource();
         source.buffer = buffer;
-        source.playbackRate.value = 1 + (Math.random() * 2 - 1) * sound.pitchVariation;
+        source.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * sound.pitchVariation);
         source.onended = voice.onEnded;
         source.connect(voice.gain);
         voice.gain.gain.value = sound.volume * volumeScale;
         voice.source = source;
         voice.priority = sound.priority;
-        voice.startTime = this._context.currentTime;
-        source.start();
+        voice.startTime = this._context.currentTime + delay;
+        source.start(voice.startTime);
     }
 
     public stopAll(): void {

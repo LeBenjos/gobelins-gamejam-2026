@@ -37,7 +37,9 @@ class RocksModel {
     private _loadedCellCount = 0;
     private _centerCellX = 0;
     private _centerCellZ = 0;
+    private _isTouchingBoat = false;
     public readonly onChange = new Action();
+    public readonly onBoatCollide = new Action();
 
     private static _Read(values: Float64Array | Int32Array, index: number, count: number): number {
         const value = values[index];
@@ -48,6 +50,7 @@ class RocksModel {
     public reset(): void {
         this._count = 0;
         this._loadedCellCount = 0;
+        this._isTouchingBoat = false;
         this._centerCellX = this._getBoatCellX();
         this._centerCellZ = this._getBoatCellZ();
         this._loadCellWindow();
@@ -159,6 +162,8 @@ class RocksModel {
         for (let index = 0; index < this._count; index++) {
             if (this._collideRock(index)) hasHitRock = true;
         }
+        if (hasHitRock && !this._isTouchingBoat) this.onBoatCollide.execute();
+        this._isTouchingBoat = hasHitRock;
         if (hasHitRock && HullModel.hit()) BoatModel.slowDown(this._params.speedKeptRatio);
     }
 
