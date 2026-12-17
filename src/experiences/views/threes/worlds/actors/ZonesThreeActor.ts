@@ -111,6 +111,7 @@ export default class ZonesThreeActor extends ThreeActorBase {
         this._vertexCount = 0;
         if (ZoneModel.forcedZone === null) {
             this._writeCircle(LighthouseModel.x, LighthouseModel.z, ZoneModel.krakenRadius, ZoneId.KRAKEN);
+            this._writeCircle(LighthouseModel.x, LighthouseModel.z, ZoneModel.fogRadius, ZoneId.FOG);
         }
         for (let index = 0; index < ZoneModel.patchCount; index++) {
             this._writeCircle(

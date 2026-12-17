@@ -26,21 +26,23 @@ interface ZoneParams {
     forcedZone: ZoneId | null;
     blendWidth: number;
     krakenRadius: number;
+    fogRadius: number;
     patches: ZonePatchParams;
     rockDensities: Record<ZoneId, number>;
 }
 
 class ZoneModel {
     private static readonly _MAX_PATCH_COUNT: number = 128;
-    private static readonly _PATCH_ZONES: readonly ZoneId[] = [ZoneId.FOG, ZoneId.TYPHOON, ZoneId.GHOSTS, ZoneId.ROCKS];
+    private static readonly _PATCH_ZONES: readonly ZoneId[] = [ZoneId.TYPHOON, ZoneId.GHOSTS, ZoneId.ROCKS];
     private static readonly _PATCH_SEED_INDEX: number = 4000;
     private static readonly _DEBUG_MAP_OPTION: string = 'MAP';
     private static readonly _DEFAULT_PARAMS: ZoneParams = {
         forcedZone: null,
         blendWidth: 40,
         krakenRadius: 300,
+        fogRadius: 600,
         patches: {
-            routeCount: 4,
+            routeCount: 3,
             routeMinRadius: 70,
             routeMaxRadius: 120,
             routeSpread: 0.5,
@@ -112,7 +114,7 @@ class ZoneModel {
 
     private _placeRoutePatches(samplePath: PathSampler): void {
         const { routeCount, routeMinRadius, routeMaxRadius, routeSpread, gap, startClearRadius } = this._params.patches;
-        const routeEnd = this._radius - this._params.krakenRadius - gap;
+        const routeEnd = this._radius - this._params.fogRadius - gap;
         const slot = (routeEnd - startClearRadius) / Math.max(1, routeCount);
         const maxRadius = Math.min(routeMaxRadius, (slot - gap) / 2);
         if (maxRadius < routeMinRadius) return;
@@ -129,7 +131,7 @@ class ZoneModel {
 
     private _placePatch(patchRadius: number, startX: number, startZ: number): void {
         const { gap, startClearRadius, attempts } = this._params.patches;
-        const inner = this._params.krakenRadius + gap + patchRadius;
+        const inner = this._params.fogRadius + gap + patchRadius;
         const outer = this._radius - patchRadius;
         if (outer <= inner) return;
         for (let attempt = 0; attempt < attempts; attempt++) {
@@ -171,7 +173,7 @@ class ZoneModel {
     }
 
     private _sample(x: number, z: number): void {
-        const { forcedZone, blendWidth, krakenRadius } = this._params;
+        const { forcedZone, blendWidth, krakenRadius, fogRadius } = this._params;
         if (forcedZone !== null) {
             this._sampledZone = forcedZone;
             this._sampledWeight = forcedZone === ZoneId.NEUTRAL ? 0 : 1;
@@ -181,6 +183,13 @@ class ZoneModel {
         this._sampledZone = ZoneId.KRAKEN;
         this._sampledWeight = 1 - MathUtils.smoothstep(lighthouseDistance, krakenRadius - blendWidth, krakenRadius);
         if (this._sampledWeight > 0) return;
+        if (lighthouseDistance < fogRadius) {
+            this._sampledZone = ZoneId.FOG;
+            this._sampledWeight =
+                MathUtils.smoothstep(lighthouseDistance, krakenRadius, krakenRadius + blendWidth) *
+                (1 - MathUtils.smoothstep(lighthouseDistance, fogRadius - blendWidth, fogRadius));
+            return;
+        }
         for (let index = 0; index < this._patchCount; index++) {
             const patchRadius = ZoneModel._Read(this._patchRadii, index);
             const distance = Math.hypot(
@@ -262,6 +271,7 @@ class ZoneModel {
             if (event.last) this.onGenerationChange.execute();
         });
         generationFolder.addBinding(this._params, 'krakenRadius', { min: 50, max: 800, step: 10 });
+        generationFolder.addBinding(this._params, 'fogRadius', { min: 50, max: 1400, step: 10 });
         const patchesFolder = generationFolder.addFolder({ title: 'Patches', expanded: false });
         const { patches } = this._params;
         patchesFolder.addBinding(patches, 'routeCount', { min: 0, max: 8, step: 1 });
@@ -293,6 +303,10 @@ class ZoneModel {
 
     public get krakenRadius(): number {
         return this._params.krakenRadius;
+    }
+
+    public get fogRadius(): number {
+        return this._params.fogRadius;
     }
 
     public get maxRockDensity(): number {
