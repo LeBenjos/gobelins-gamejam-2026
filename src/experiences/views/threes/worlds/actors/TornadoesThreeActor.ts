@@ -1,67 +1,139 @@
 import { TornadoPhase } from '@/constants/TornadoPhase';
 import StormModel from '@/models/StormModel';
-import TornadoesModel, { type Tornado } from '@/models/TornadoesModel';
+import TornadoesModel from '@/models/TornadoesModel';
 import type HornThreeShader from '@/shaders/threes/HornThreeShader';
 import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
 import type NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
-import { Color, CylinderGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4 } from 'three';
+import { Color, CylinderGeometry, InstancedMesh, Sprite, Vector4 } from 'three';
 import {
     cos,
     dot,
     float,
-    instancedBufferAttribute,
+    fract,
+    hash,
+    instanceIndex,
     interleavedGradientNoise,
     mix,
+    modelWorldMatrixInverse,
     normalView,
     output,
     positionGeometry,
-    positionLocal,
     positionViewDirection,
     positionWorld,
     screenCoordinate,
     sin,
+    step,
     smoothstep,
+    uint,
     uniform,
+    uniformArray,
+    uv,
+    varying,
     vec3,
     vec4,
 } from 'three/tsl';
-import { MeshBasicNodeMaterial, type Node, type UniformNode } from 'three/webgpu';
+import {
+    MeshBasicNodeMaterial,
+    SpriteNodeMaterial,
+    type Node,
+    type NodeMaterial,
+    type UniformArrayNode,
+    type UniformNode,
+} from 'three/webgpu';
 import type { FolderApi } from 'tweakpane';
 
+interface FunnelLayer {
+    width: UniformNode<'float', number>;
+    opacity: UniformNode<'float', number>;
+    spin: UniformNode<'float', number>;
+    erosion: UniformNode<'float', number>;
+    bump: UniformNode<'float', number>;
+}
+
+interface Look {
+    beam: Node<'float'>;
+    reveal: Node<'float'>;
+    body: Node<'float'>;
+    cloud: Node<'float'>;
+}
+
+interface FunnelLayerParams {
+    width: number;
+    opacity: number;
+    spin: number;
+    erosion: number;
+    bump: number;
+}
+
 export default class TornadoesThreeActor extends ThreeActorBase {
-    private static readonly _RADIAL_SEGMENTS: number = 32;
-    private static readonly _HEIGHT_SEGMENTS: number = 32;
+    private static readonly _RADIAL_SEGMENTS: number = 48;
+    private static readonly _HEIGHT_SEGMENTS: number = 64;
+    private static readonly _SPRAY_PER_TORNADO: number = 48;
+    private static readonly _MIN_SEEN: number = 0.01;
+    private static readonly _TURN: number = Math.PI * 2;
     private static readonly _SEED_SPREAD: number = 53;
+    private static readonly _RANDOMS_PER_PARTICLE: number = 4;
     private static readonly _SWAY_SECOND_RATE: number = 1.3;
     private static readonly _SWAY_SECOND_PHASE: number = 0.7;
-    private static readonly _DETAIL_SCALE: number = 2.3;
+    private static readonly _DETAIL_RATE: number = 2.3;
     private static readonly _DETAIL_WEIGHT: number = 0.35;
-    private static readonly _DEFAULT_HEIGHT: number = 60;
-    private static readonly _DEFAULT_BASE_RADIUS: number = 1.2;
-    private static readonly _DEFAULT_TOP_RADIUS: number = 14;
-    private static readonly _DEFAULT_WIDEN_POWER: number = 1.2;
-    private static readonly _DEFAULT_FLARE: number = 2.5;
-    private static readonly _DEFAULT_FLARE_HEIGHT: number = 3;
-    private static readonly _DEFAULT_SWAY_AMOUNT: number = 4;
-    private static readonly _DEFAULT_SWAY_FREQUENCY: number = 0.08;
+    private static readonly _DETAIL_OFFSET: number = 17;
+    private static readonly _EROSION_SOFTNESS: number = 0.25;
+    private static readonly _TEXTURE_LOW: number = 0.3;
+    private static readonly _TEXTURE_HIGH: number = 0.7;
+    private static readonly _THIN: number = 0.4;
+    private static readonly _SPRAY_FADE_IN: number = 0.15;
+    private static readonly _SPRAY_RADIUS_SPREAD: number = 0.5;
+    private static readonly _SPRAY_HEIGHT_SPREAD: number = 0.8;
+    private static readonly _PUFF_INNER: number = 0;
+    private static readonly _PUFF_OUTER: number = 0.5;
+    private static readonly _PUFF_NOISE_SCALE: number = 4;
+    private static readonly _PUFF_RAGGEDNESS: number = 1;
+    private static readonly _PUFF_CHURN: number = 1.5;
+    private static readonly _DEFAULT_CORE: FunnelLayerParams = {
+        width: 1,
+        opacity: 0.85,
+        spin: 1.8,
+        erosion: 0.35,
+        bump: 0.25,
+    };
+    private static readonly _DEFAULT_SHEATH: FunnelLayerParams = {
+        width: 1.7,
+        opacity: 0.5,
+        spin: 0.9,
+        erosion: 0.5,
+        bump: 0.4,
+    };
+    private static readonly _DEFAULT_HEIGHT: number = 50;
+    private static readonly _DEFAULT_BASE_RADIUS: number = 0.8;
+    private static readonly _DEFAULT_TOP_RADIUS: number = 42;
+    private static readonly _DEFAULT_FLARE_POWER: number = 2;
+    private static readonly _DEFAULT_LEAN: number = 8;
+    private static readonly _DEFAULT_SWAY_AMOUNT: number = 6;
+    private static readonly _DEFAULT_SWAY_FREQUENCY: number = 0.06;
     private static readonly _DEFAULT_SWAY_SPEED: number = 0.4;
-    private static readonly _DEFAULT_SPIN: number = 2.5;
     private static readonly _DEFAULT_TWIST: number = 0.08;
-    private static readonly _DEFAULT_RISE_SPEED: number = 3;
-    private static readonly _DEFAULT_STREAK_SCALE: number = 6;
-    private static readonly _DEFAULT_STREAK_LENGTH: number = 0.05;
-    private static readonly _DEFAULT_DENSITY: number = 0.3;
-    private static readonly _DEFAULT_SOFTNESS: number = 0.2;
-    private static readonly _DEFAULT_EDGE_EROSION: number = 0.5;
-    private static readonly _DEFAULT_TOP_FADE: number = 0.35;
-    private static readonly _DEFAULT_BASE_FADE: number = 1.5;
-    private static readonly _DEFAULT_SPRAY_COLOR: number = 0x9aa2ab;
-    private static readonly _DEFAULT_LIT_STRENGTH: number = 1.2;
+    private static readonly _DEFAULT_RISE: number = 4;
+    private static readonly _DEFAULT_NOISE_SCALE: number = 0.45;
+    private static readonly _DEFAULT_BUMP_SCALE: number = 0.18;
+    private static readonly _DEFAULT_EDGE_SOFTNESS: number = 0.9;
+    private static readonly _DEFAULT_BASE_FADE: number = 0.6;
+    private static readonly _DEFAULT_TOP_FADE: number = 0.5;
+    private static readonly _DEFAULT_SPRAY_LIFETIME: number = 3;
+    private static readonly _DEFAULT_SPRAY_START_RADIUS: number = 1.5;
+    private static readonly _DEFAULT_SPRAY_END_RADIUS: number = 6;
+    private static readonly _DEFAULT_SPRAY_HEIGHT: number = 6;
+    private static readonly _DEFAULT_SPRAY_SWIRL: number = 3;
+    private static readonly _DEFAULT_SPRAY_START_SIZE: number = 2;
+    private static readonly _DEFAULT_SPRAY_END_SIZE: number = 6;
+    private static readonly _DEFAULT_SPRAY_OPACITY: number = 0.8;
     private static readonly _DEFAULT_VISIBLE_LIGHT: number = 0.15;
     private static readonly _DEFAULT_GLOW_COLOR: number = 0xbfc8d4;
-    private static readonly _DEFAULT_REVEAL_STRENGTH: number = 1;
-    private static readonly _DEFAULT_FLASH_DARKNESS: number = 0.85;
+    private static readonly _DEFAULT_REVEAL_STRENGTH: number = 0.9;
+    private static readonly _DEFAULT_AMBIENT_SEEN: number = 0.85;
+    private static readonly _DEFAULT_AMBIENT_LIGHT: number = 0.6;
+    private static readonly _DEFAULT_LIT_LIGHT: number = 0.6;
 
     private readonly _noisyFog: NoisyFogThreeShader;
     private readonly _lampBeam: LampBeamThreeShader;
@@ -71,56 +143,79 @@ export default class TornadoesThreeActor extends ThreeActorBase {
     private readonly _height = uniform(TornadoesThreeActor._DEFAULT_HEIGHT);
     private readonly _baseRadius = uniform(TornadoesThreeActor._DEFAULT_BASE_RADIUS);
     private readonly _topRadius = uniform(TornadoesThreeActor._DEFAULT_TOP_RADIUS);
-    private readonly _widenPower = uniform(TornadoesThreeActor._DEFAULT_WIDEN_POWER);
-    private readonly _flare = uniform(TornadoesThreeActor._DEFAULT_FLARE);
-    private readonly _flareHeight = uniform(TornadoesThreeActor._DEFAULT_FLARE_HEIGHT);
+    private readonly _flarePower = uniform(TornadoesThreeActor._DEFAULT_FLARE_POWER);
+    private readonly _lean = uniform(TornadoesThreeActor._DEFAULT_LEAN);
     private readonly _swayAmount = uniform(TornadoesThreeActor._DEFAULT_SWAY_AMOUNT);
     private readonly _swayFrequency = uniform(TornadoesThreeActor._DEFAULT_SWAY_FREQUENCY);
     private readonly _swaySpeed = uniform(TornadoesThreeActor._DEFAULT_SWAY_SPEED);
-    private readonly _spin = uniform(TornadoesThreeActor._DEFAULT_SPIN);
     private readonly _twist = uniform(TornadoesThreeActor._DEFAULT_TWIST);
-    private readonly _riseSpeed = uniform(TornadoesThreeActor._DEFAULT_RISE_SPEED);
-    private readonly _streakScale = uniform(TornadoesThreeActor._DEFAULT_STREAK_SCALE);
-    private readonly _streakLength = uniform(TornadoesThreeActor._DEFAULT_STREAK_LENGTH);
-    private readonly _density = uniform(TornadoesThreeActor._DEFAULT_DENSITY);
-    private readonly _softness = uniform(TornadoesThreeActor._DEFAULT_SOFTNESS);
-    private readonly _edgeErosion = uniform(TornadoesThreeActor._DEFAULT_EDGE_EROSION);
-    private readonly _topFade = uniform(TornadoesThreeActor._DEFAULT_TOP_FADE);
+    private readonly _rise = uniform(TornadoesThreeActor._DEFAULT_RISE);
+    private readonly _noiseScale = uniform(TornadoesThreeActor._DEFAULT_NOISE_SCALE);
+    private readonly _bumpScale = uniform(TornadoesThreeActor._DEFAULT_BUMP_SCALE);
+    private readonly _edgeSoftness = uniform(TornadoesThreeActor._DEFAULT_EDGE_SOFTNESS);
     private readonly _baseFade = uniform(TornadoesThreeActor._DEFAULT_BASE_FADE);
-    private readonly _sprayColor: UniformNode<'color', Color> = uniform(
-        new Color(TornadoesThreeActor._DEFAULT_SPRAY_COLOR)
-    );
-    private readonly _litStrength = uniform(TornadoesThreeActor._DEFAULT_LIT_STRENGTH);
+    private readonly _topFade = uniform(TornadoesThreeActor._DEFAULT_TOP_FADE);
+    private readonly _sprayLifetime = uniform(TornadoesThreeActor._DEFAULT_SPRAY_LIFETIME);
+    private readonly _sprayStartRadius = uniform(TornadoesThreeActor._DEFAULT_SPRAY_START_RADIUS);
+    private readonly _sprayEndRadius = uniform(TornadoesThreeActor._DEFAULT_SPRAY_END_RADIUS);
+    private readonly _sprayHeight = uniform(TornadoesThreeActor._DEFAULT_SPRAY_HEIGHT);
+    private readonly _spraySwirl = uniform(TornadoesThreeActor._DEFAULT_SPRAY_SWIRL);
+    private readonly _sprayStartSize = uniform(TornadoesThreeActor._DEFAULT_SPRAY_START_SIZE);
+    private readonly _sprayEndSize = uniform(TornadoesThreeActor._DEFAULT_SPRAY_END_SIZE);
+    private readonly _sprayOpacity = uniform(TornadoesThreeActor._DEFAULT_SPRAY_OPACITY);
     private readonly _visibleLight = uniform(TornadoesThreeActor._DEFAULT_VISIBLE_LIGHT);
     private readonly _glowColor: UniformNode<'color', Color> = uniform(
         new Color(TornadoesThreeActor._DEFAULT_GLOW_COLOR)
     );
     private readonly _revealStrength = uniform(TornadoesThreeActor._DEFAULT_REVEAL_STRENGTH);
-    private readonly _flashDarkness = uniform(TornadoesThreeActor._DEFAULT_FLASH_DARKNESS);
-    private readonly _presences: InstancedBufferAttribute;
-    private readonly _seeds: InstancedBufferAttribute;
-    private readonly _geometry: CylinderGeometry;
-    private readonly _material: MeshBasicNodeMaterial;
-    private readonly _mesh: InstancedMesh;
-    private readonly _matrix = new Matrix4();
+    private readonly _ambientSeen = uniform(TornadoesThreeActor._DEFAULT_AMBIENT_SEEN);
+    private readonly _ambientLight = uniform(TornadoesThreeActor._DEFAULT_AMBIENT_LIGHT);
+    private readonly _litLight = uniform(TornadoesThreeActor._DEFAULT_LIT_LIGHT);
+    private readonly _coreLayer: FunnelLayer;
+    private readonly _sheathLayer: FunnelLayer;
+    private readonly _slots: Vector4[];
+    private readonly _slotsNode: UniformArrayNode<'vec4'>;
+    private readonly _funnelGeometry: CylinderGeometry;
+    private readonly _coreMaterial: MeshBasicNodeMaterial;
+    private readonly _sheathMaterial: MeshBasicNodeMaterial;
+    private readonly _sprayMaterial: SpriteNodeMaterial;
+    private readonly _core: InstancedMesh;
+    private readonly _sheath: InstancedMesh;
+    private readonly _spray: Sprite;
 
     constructor(noisyFog: NoisyFogThreeShader, lampBeam: LampBeamThreeShader, horn: HornThreeShader) {
         super();
         this._noisyFog = noisyFog;
         this._lampBeam = lampBeam;
         this._horn = horn;
-        this._presences = this._generateAttribute();
-        this._seeds = this._generateAttribute();
-        this._geometry = this._generateGeometry();
-        this._material = this._generateMaterial();
-        this._mesh = this._generateMesh();
+        this._coreLayer = this._generateLayer(TornadoesThreeActor._DEFAULT_CORE);
+        this._sheathLayer = this._generateLayer(TornadoesThreeActor._DEFAULT_SHEATH);
+        this._slots = this._generateSlots();
+        this._slotsNode = uniformArray<'vec4'>(this._slots, 'vec4');
+        this._funnelGeometry = this._generateFunnelGeometry();
+        this._coreMaterial = this._generateFunnelMaterial(this._coreLayer);
+        this._sheathMaterial = this._generateFunnelMaterial(this._sheathLayer);
+        this._sprayMaterial = this._generateSprayMaterial();
+        this._core = this._generateFunnel(this._coreMaterial);
+        this._sheath = this._generateFunnel(this._sheathMaterial);
+        this._spray = this._generateSpray();
     }
 
-    private _generateAttribute(): InstancedBufferAttribute {
-        return new InstancedBufferAttribute(new Float32Array(TornadoesModel.tornadoes.length), 1);
+    private _generateLayer(params: FunnelLayerParams): FunnelLayer {
+        return {
+            width: uniform(params.width),
+            opacity: uniform(params.opacity),
+            spin: uniform(params.spin),
+            erosion: uniform(params.erosion),
+            bump: uniform(params.bump),
+        };
     }
 
-    private _generateGeometry(): CylinderGeometry {
+    private _generateSlots(): Vector4[] {
+        return TornadoesModel.tornadoes.map(() => new Vector4());
+    }
+
+    private _generateFunnelGeometry(): CylinderGeometry {
         const geometry = new CylinderGeometry(
             1,
             1,
@@ -133,76 +228,163 @@ export default class TornadoesThreeActor extends ThreeActorBase {
         return geometry;
     }
 
-    private _generateMaterial(): MeshBasicNodeMaterial {
+    private _generateFunnelMaterial(layer: FunnelLayer): MeshBasicNodeMaterial {
         const material = new MeshBasicNodeMaterial();
-        const presence = instancedBufferAttribute<'float'>(this._presences, 'float');
-        const seedOffset = instancedBufferAttribute<'float'>(this._seeds, 'float').mul(
-            TornadoesThreeActor._SEED_SPREAD
+        const slot = this._slotsNode.element(instanceIndex);
+        const seed = slot.w;
+        const progress = positionGeometry.y;
+        const height = progress.mul(this._height);
+        const radius = this._getRadiusNode(progress).mul(layer.width);
+        const angle = this._time.mul(layer.spin).add(height.mul(this._twist));
+        const cosine = cos(angle);
+        const sine = sin(angle);
+        const turned = vec3(
+            positionGeometry.x.mul(cosine).sub(positionGeometry.z.mul(sine)),
+            0,
+            positionGeometry.x.mul(sine).add(positionGeometry.z.mul(cosine))
         );
-        const grazing = float(1).sub(dot(normalView, positionViewDirection).abs());
-        const beam = this._lampBeam.getLightNode(positionWorld);
-        const reveal = this._horn.getRevealNode(positionWorld).min(1);
-        const seen = smoothstep(0, this._visibleLight, beam).max(reveal).max(this._flash);
-        const glow = this._glowColor.mul(reveal.mul(grazing.add(1)).mul(this._revealStrength));
-        material.positionNode = this._generatePositionNode(seedOffset);
-        material.colorNode = this._sprayColor.mul(beam.mul(this._litStrength));
-        material.opacityNode = this._generateStreaksNode(seedOffset, grazing).mul(presence).mul(seen);
-        material.alphaTestNode = interleavedGradientNoise(screenCoordinate.xy);
-        material.outputNode = vec4(
-            output.rgb.mul(float(1).sub(this._flash.mul(this._flashDarkness))).add(glow),
-            output.a
+        const flow = turned
+            .mul(radius)
+            .add(vec3(seed.mul(TornadoesThreeActor._SEED_SPREAD), height.sub(this._time.mul(this._rise)), 0));
+        const bump = this._noisyFog.getNoiseNode(flow.mul(this._bumpScale)).sub(0.5).mul(layer.bump.mul(2)).add(1);
+        const surface = vec3(
+            positionGeometry.x.mul(radius).mul(bump),
+            height,
+            positionGeometry.z.mul(radius).mul(bump)
         );
+        material.positionNode = surface.add(this._getAxisNode(progress, height, seed)).add(vec3(slot.x, 0, slot.y));
+        const cloud = this._getCloudNode(varying(flow));
+        const density = smoothstep(layer.erosion, layer.erosion.add(TornadoesThreeActor._EROSION_SOFTNESS), cloud);
+        const facing = dot(normalView, positionViewDirection).abs();
+        const edge = smoothstep(0, this._edgeSoftness, facing);
+        const fades = smoothstep(0, this._baseFade, height).mul(
+            float(1).sub(smoothstep(float(1).sub(this._topFade), 1, progress))
+        );
+        const presence = varying(slot.z);
+        const body = density.mul(edge).mul(fades).mul(layer.opacity).mul(presence);
+        this._applyLook(material, {
+            beam: this._lampBeam.getLightNode(positionWorld),
+            reveal: this._getRevealNode(positionWorld),
+            body,
+            cloud,
+        });
         return material;
     }
 
-    private _generatePositionNode(seedOffset: Node<'float'>): Node<'vec3'> {
-        const progress = positionGeometry.y;
-        const height = progress.mul(this._height);
-        const flare = float(1)
-            .sub(smoothstep(0, this._flareHeight, height))
-            .mul(this._flare);
-        const radius = mix(this._baseRadius, this._topRadius, progress.pow(this._widenPower)).add(flare);
-        const wave = this._time.mul(this._swaySpeed).add(seedOffset);
+    private _getRadiusNode(progress: Node<'float'>): Node<'float'> {
+        return this._baseRadius.add(this._topRadius.sub(this._baseRadius).mul(progress.pow(this._flarePower)));
+    }
+
+    private _getAxisNode(progress: Node<'float'>, height: Node<'float'>, seed: Node<'float'>): Node<'vec3'> {
+        const leanAngle = seed.mul(TornadoesThreeActor._TURN);
+        const lean = vec3(cos(leanAngle), 0, sin(leanAngle)).mul(this._lean.mul(progress.mul(progress)));
+        const wave = this._time.mul(this._swaySpeed).add(seed.mul(TornadoesThreeActor._SEED_SPREAD));
         const bend = height.mul(this._swayFrequency);
         const sway = vec3(
             sin(bend.add(wave)),
             0,
             cos(bend.mul(TornadoesThreeActor._SWAY_SECOND_RATE).add(wave.mul(TornadoesThreeActor._SWAY_SECOND_PHASE)))
-        ).mul(this._swayAmount.mul(progress.mul(progress)));
-        const shaped = vec3(positionGeometry.x.mul(radius), height, positionGeometry.z.mul(radius)).add(sway);
-        return positionLocal.sub(positionGeometry).add(shaped);
+        ).mul(this._swayAmount.mul(progress));
+        return lean.add(sway);
     }
 
-    private _generateStreaksNode(seedOffset: Node<'float'>, grazing: Node<'float'>): Node<'float'> {
-        const progress = positionGeometry.y;
-        const height = progress.mul(this._height);
-        const angle = this._time.mul(this._spin).add(height.mul(this._twist));
-        const cosine = cos(angle);
-        const sine = sin(angle);
-        const around = vec3(
-            positionGeometry.x.mul(cosine).sub(positionGeometry.z.mul(sine)),
-            0,
-            positionGeometry.x.mul(sine).add(positionGeometry.z.mul(cosine))
-        ).mul(this._streakScale);
-        const along = height.sub(this._time.mul(this._riseSpeed)).mul(this._streakLength);
-        const coarse = this._noisyFog.getNoiseNode(around.add(vec3(seedOffset, along, 0)));
+    private _getCloudNode(flow: Node<'vec3'>): Node<'float'> {
+        const position = flow.mul(this._noiseScale);
+        const coarse = this._noisyFog.getNoiseNode(position);
         const detail = this._noisyFog.getNoiseNode(
-            around.add(vec3(0, along, seedOffset)).mul(TornadoesThreeActor._DETAIL_SCALE)
+            position.mul(TornadoesThreeActor._DETAIL_RATE).add(TornadoesThreeActor._DETAIL_OFFSET)
         );
-        const noise = mix(coarse, detail, TornadoesThreeActor._DETAIL_WEIGHT);
-        const erosion = grazing.mul(this._edgeErosion).add(this._density);
-        const streaks = smoothstep(erosion, erosion.add(this._softness), noise);
-        const top = float(1).sub(smoothstep(float(1).sub(this._topFade), 1, progress));
-        const base = smoothstep(0, this._baseFade, height);
-        return streaks.mul(top).mul(base);
+        return mix(coarse, detail, TornadoesThreeActor._DETAIL_WEIGHT);
     }
 
-    private _generateMesh(): InstancedMesh {
-        const mesh = new InstancedMesh(this._geometry, this._material, TornadoesModel.tornadoes.length);
+    private _generateSprayMaterial(): SpriteNodeMaterial {
+        const material = new SpriteNodeMaterial();
+        const perTornado = uint(TornadoesThreeActor._SPRAY_PER_TORNADO);
+        const slot = this._slotsNode.element(instanceIndex.div(perTornado));
+        const particle = instanceIndex.mod(perTornado);
+        const seed = slot.w;
+        const startPhase = this._getRandomNode(particle, seed, 0);
+        const life = fract(this._time.div(this._sprayLifetime).add(startPhase));
+        const angle = this._getRandomNode(particle, seed, 1)
+            .mul(TornadoesThreeActor._TURN)
+            .add(life.mul(this._spraySwirl));
+        const radius = mix(this._sprayStartRadius, this._sprayEndRadius, life.sqrt()).mul(
+            this._getRandomNode(particle, seed, 2).sub(0.5).mul(TornadoesThreeActor._SPRAY_RADIUS_SPREAD).add(1)
+        );
+        const climb = float(1).sub(float(1).sub(life).pow(2));
+        const height = this._sprayHeight
+            .mul(climb)
+            .mul(this._getRandomNode(particle, seed, 3).sub(0.5).mul(TornadoesThreeActor._SPRAY_HEIGHT_SPREAD).add(1));
+        const center = vec3(slot.x.add(cos(angle).mul(radius)), height, slot.y.add(sin(angle).mul(radius)));
+        const presence = slot.z;
+        const beam = this._lampBeam.getLightNode(center);
+        const reveal = this._getRevealNode(center);
+        material.positionNode = modelWorldMatrixInverse.mul(vec4(center, 1)).xyz;
+        material.scaleNode = mix(this._sprayStartSize, this._sprayEndSize, life)
+            .mul(presence)
+            .mul(step(TornadoesThreeActor._MIN_SEEN, this._getSeenNode(beam, reveal)));
+        const churn = this._noisyFog.getNoiseNode(
+            vec3(
+                uv().mul(TornadoesThreeActor._PUFF_NOISE_SCALE),
+                startPhase.mul(TornadoesThreeActor._SEED_SPREAD).add(life.mul(TornadoesThreeActor._PUFF_CHURN))
+            )
+        );
+        const ragged = churn.sub(0.5).mul(TornadoesThreeActor._PUFF_RAGGEDNESS);
+        const puff = float(1).sub(
+            smoothstep(TornadoesThreeActor._PUFF_INNER, TornadoesThreeActor._PUFF_OUTER, uv().distance(0.5).add(ragged))
+        );
+        const fade = smoothstep(0, TornadoesThreeActor._SPRAY_FADE_IN, life).mul(float(1).sub(life));
+        const body = puff.mul(varying(fade.mul(presence))).mul(this._sprayOpacity);
+        this._applyLook(material, {
+            beam: varying(beam),
+            reveal: varying(reveal),
+            body,
+            cloud: churn,
+        });
+        return material;
+    }
+
+    private _getRandomNode(particle: Node<'uint'>, seed: Node<'float'>, index: number): Node<'float'> {
+        const key = particle.mul(uint(TornadoesThreeActor._RANDOMS_PER_PARTICLE)).add(uint(index));
+        return fract(hash(key).add(seed.mul(TornadoesThreeActor._SEED_SPREAD * (index + 1))));
+    }
+
+    private _getRevealNode(position: Node<'vec3'>): Node<'float'> {
+        return this._horn.getRevealNode(position).min(1);
+    }
+
+    private _getSeenNode(beam: Node<'float'>, reveal: Node<'float'>): Node<'float'> {
+        return smoothstep(0, this._visibleLight, beam).max(reveal).max(this._flash).max(this._ambientSeen);
+    }
+
+    private _applyLook(material: NodeMaterial, look: Look): void {
+        const { beam, reveal, body, cloud } = look;
+        const seen = this._getSeenNode(beam, reveal);
+        const texture = smoothstep(TornadoesThreeActor._TEXTURE_LOW, TornadoesThreeActor._TEXTURE_HIGH, cloud);
+        const thickness = mix(TornadoesThreeActor._THIN, 1, texture);
+        const backlight = beam.max(this._flash).min(1);
+        const brightness = this._ambientLight.add(backlight.mul(this._litLight)).add(reveal.mul(this._revealStrength));
+        const glow = this._glowColor.mul(brightness.mul(thickness));
+        material.colorNode = vec3(0);
+        material.opacityNode = body.mul(seen);
+        material.alphaTestNode = interleavedGradientNoise(screenCoordinate.xy);
+        material.outputNode = vec4(output.rgb.add(glow), output.a);
+    }
+
+    private _generateFunnel(material: MeshBasicNodeMaterial): InstancedMesh {
+        const mesh = new InstancedMesh(this._funnelGeometry, material, this._slots.length);
         mesh.count = 0;
         mesh.frustumCulled = false;
         this.add(mesh);
         return mesh;
+    }
+
+    private _generateSpray(): Sprite {
+        const spray = new Sprite(this._sprayMaterial);
+        spray.count = 0;
+        spray.frustumCulled = false;
+        this.add(spray);
+        return spray;
     }
 
     public override init(): void {
@@ -212,14 +394,22 @@ export default class TornadoesThreeActor extends ThreeActorBase {
 
     public override reset(): void {
         super.reset();
-        this._mesh.count = 0;
+        this._setCount(0);
     }
 
-    private _writeInstance(index: number, tornado: Readonly<Tornado>): void {
-        this._matrix.makeTranslation(tornado.x, 0, tornado.z);
-        this._mesh.setMatrixAt(index, this._matrix);
-        this._presences.setX(index, tornado.presence);
-        this._seeds.setX(index, tornado.seed);
+    private _setCount(count: number): void {
+        this._core.count = count;
+        this._sheath.count = count;
+        this._spray.count = count * TornadoesThreeActor._SPRAY_PER_TORNADO;
+    }
+
+    private _bindLayer(folder: FolderApi, layer: FunnelLayer, title: string): void {
+        const layerFolder = folder.addFolder({ title, expanded: false });
+        this._bindUniform(layerFolder, layer.width, 'width', 4);
+        this._bindUniform(layerFolder, layer.opacity, 'opacity', 1);
+        this._bindUniform(layerFolder, layer.spin, 'spin', 6);
+        this._bindUniform(layerFolder, layer.erosion, 'erosion', 1);
+        this._bindUniform(layerFolder, layer.bump, 'bump', 1);
     }
 
     private _bindUniform(folder: FolderApi, node: UniformNode<'float', number>, label: string, max: number): void {
@@ -232,19 +422,20 @@ export default class TornadoesThreeActor extends ThreeActorBase {
         this._flash.value = StormModel.flash;
         let count = 0;
         for (const tornado of TornadoesModel.tornadoes) {
-            if (tornado.phase !== TornadoPhase.IDLE) this._writeInstance(count++, tornado);
+            if (tornado.phase === TornadoPhase.IDLE) continue;
+            this._slots[count]?.set(tornado.x, tornado.z, tornado.presence, tornado.seed);
+            count++;
         }
-        this._mesh.count = count;
-        if (count === 0) return;
-        this._mesh.instanceMatrix.needsUpdate = true;
-        this._presences.needsUpdate = true;
-        this._seeds.needsUpdate = true;
+        this._setCount(count);
     }
 
     public override dispose(): void {
-        this._geometry.dispose();
-        this._material.dispose();
-        this._mesh.dispose();
+        this._funnelGeometry.dispose();
+        this._coreMaterial.dispose();
+        this._sheathMaterial.dispose();
+        this._sprayMaterial.dispose();
+        this._core.dispose();
+        this._sheath.dispose();
         super.dispose();
     }
 
@@ -252,29 +443,35 @@ export default class TornadoesThreeActor extends ThreeActorBase {
         const tornadoesFolder = folder.addFolder({ title: 'Tornadoes', expanded: false });
         super.setupDebug(tornadoesFolder);
         this._bindUniform(tornadoesFolder, this._height, 'height', 120);
-        this._bindUniform(tornadoesFolder, this._baseRadius, 'baseRadius', 10);
-        this._bindUniform(tornadoesFolder, this._topRadius, 'topRadius', 40);
-        this._bindUniform(tornadoesFolder, this._widenPower, 'widenPower', 5);
-        this._bindUniform(tornadoesFolder, this._flare, 'flare', 10);
-        this._bindUniform(tornadoesFolder, this._flareHeight, 'flareHeight', 15);
-        this._bindUniform(tornadoesFolder, this._swayAmount, 'swayAmount', 20);
-        this._bindUniform(tornadoesFolder, this._swayFrequency, 'swayFrequency', 0.5);
+        this._bindUniform(tornadoesFolder, this._baseRadius, 'baseRadius', 5);
+        this._bindUniform(tornadoesFolder, this._topRadius, 'topRadius', 80);
+        this._bindUniform(tornadoesFolder, this._flarePower, 'flarePower', 10);
+        this._bindUniform(tornadoesFolder, this._lean, 'lean', 30);
+        this._bindUniform(tornadoesFolder, this._swayAmount, 'swayAmount', 15);
+        this._bindUniform(tornadoesFolder, this._swayFrequency, 'swayFrequency', 0.3);
         this._bindUniform(tornadoesFolder, this._swaySpeed, 'swaySpeed', 3);
-        this._bindUniform(tornadoesFolder, this._spin, 'spin', 10);
-        this._bindUniform(tornadoesFolder, this._twist, 'twist', 1);
-        this._bindUniform(tornadoesFolder, this._riseSpeed, 'riseSpeed', 20);
-        this._bindUniform(tornadoesFolder, this._streakScale, 'streakScale', 10);
-        this._bindUniform(tornadoesFolder, this._streakLength, 'streakLength', 1);
-        this._bindUniform(tornadoesFolder, this._density, 'density', 1);
-        this._bindUniform(tornadoesFolder, this._softness, 'softness', 1);
-        this._bindUniform(tornadoesFolder, this._edgeErosion, 'edgeErosion', 2);
-        this._bindUniform(tornadoesFolder, this._topFade, 'topFade', 1);
+        this._bindUniform(tornadoesFolder, this._twist, 'twist', 0.5);
+        this._bindUniform(tornadoesFolder, this._rise, 'rise', 15);
+        this._bindUniform(tornadoesFolder, this._noiseScale, 'noiseScale', 2);
+        this._bindUniform(tornadoesFolder, this._bumpScale, 'bumpScale', 1);
+        this._bindUniform(tornadoesFolder, this._edgeSoftness, 'edgeSoftness', 1);
         this._bindUniform(tornadoesFolder, this._baseFade, 'baseFade', 10);
-        tornadoesFolder.addBinding(this._sprayColor, 'value', { label: 'sprayColor', color: { type: 'float' } });
-        this._bindUniform(tornadoesFolder, this._litStrength, 'litStrength', 5);
+        this._bindUniform(tornadoesFolder, this._topFade, 'topFade', 1);
+        this._bindLayer(tornadoesFolder, this._coreLayer, 'Core');
+        this._bindLayer(tornadoesFolder, this._sheathLayer, 'Sheath');
+        this._bindUniform(tornadoesFolder, this._sprayLifetime, 'sprayLifetime', 8);
+        this._bindUniform(tornadoesFolder, this._sprayStartRadius, 'sprayStartRadius', 10);
+        this._bindUniform(tornadoesFolder, this._sprayEndRadius, 'sprayEndRadius', 20);
+        this._bindUniform(tornadoesFolder, this._sprayHeight, 'sprayHeight', 20);
+        this._bindUniform(tornadoesFolder, this._spraySwirl, 'spraySwirl', 10);
+        this._bindUniform(tornadoesFolder, this._sprayStartSize, 'sprayStartSize', 10);
+        this._bindUniform(tornadoesFolder, this._sprayEndSize, 'sprayEndSize', 20);
+        this._bindUniform(tornadoesFolder, this._sprayOpacity, 'sprayOpacity', 1);
         this._bindUniform(tornadoesFolder, this._visibleLight, 'visibleLight', 1);
         tornadoesFolder.addBinding(this._glowColor, 'value', { label: 'glowColor', color: { type: 'float' } });
         this._bindUniform(tornadoesFolder, this._revealStrength, 'revealStrength', 5);
-        this._bindUniform(tornadoesFolder, this._flashDarkness, 'flashDarkness', 1);
+        this._bindUniform(tornadoesFolder, this._ambientSeen, 'ambientSeen', 1);
+        this._bindUniform(tornadoesFolder, this._ambientLight, 'ambientLight', 2);
+        this._bindUniform(tornadoesFolder, this._litLight, 'litLight', 2);
     }
 }
