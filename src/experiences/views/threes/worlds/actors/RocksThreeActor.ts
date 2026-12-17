@@ -1,5 +1,7 @@
 import { AssetId } from '@/constants/AssetId';
 import ToonThreeMaterial, { type ToonThreeMaterialParameters } from '@/materials/threes/toons/ToonThreeMaterial';
+import { DebugSectionId } from '@/constants/DebugSectionId';
+import DebugManager from '@/managers/DebugManager';
 import ThreeAssetManager from '@/managers/threes/ThreeAssetManager';
 import RocksModel from '@/models/RocksModel';
 import type HornThreeShader from '@/shaders/threes/HornThreeShader';
@@ -302,15 +304,9 @@ export default class RocksThreeActor extends ThreeActorBase {
     }
 
     public override setupDebug(folder: FolderApi): void {
-        const rocksFolder = folder.addFolder({ title: 'Rocks', expanded: false });
-        super.setupDebug(rocksFolder);
+        super.setupDebug(folder);
+        const rocksFolder = DebugManager.getSectionFolder(DebugSectionId.ROCKS, 'Rocks');
         rocksFolder.addBinding(this._brightness, 'value', { label: 'brightness', min: 0, max: 1, step: 0.01 });
-        rocksFolder.addBinding(this._waterlineBlend, 'value', {
-            label: 'waterlineBlend',
-            min: 0.01,
-            max: 5,
-            step: 0.01,
-        });
         rocksFolder.addBinding(this._revealColor, 'value', { label: 'revealColor', color: { type: 'float' } });
         rocksFolder.addBinding(this._revealIntensity, 'value', {
             label: 'revealIntensity',
@@ -318,12 +314,19 @@ export default class RocksThreeActor extends ThreeActorBase {
             max: 3,
             step: 0.01,
         });
-        rocksFolder.addBinding(this._revealRimStart, 'value', {
+        this._material.setupDebug(rocksFolder, 'Material');
+        const detailsFolder = rocksFolder.addFolder({ title: 'Details', expanded: false });
+        detailsFolder.addBinding(this._waterlineBlend, 'value', {
+            label: 'waterlineBlend',
+            min: 0.01,
+            max: 5,
+            step: 0.01,
+        });
+        detailsFolder.addBinding(this._revealRimStart, 'value', {
             label: 'revealRimStart',
             min: 0,
             max: 1,
             step: 0.01,
         });
-        this._material.setupDebug(rocksFolder, 'Material');
     }
 }

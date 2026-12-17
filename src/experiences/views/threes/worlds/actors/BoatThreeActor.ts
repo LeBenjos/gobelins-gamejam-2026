@@ -40,6 +40,8 @@ import {
 } from 'three';
 import { diffuseColor, normalWorld, positionWorld, shadow } from 'three/tsl';
 import { type Node, type ShadowNode } from 'three/webgpu';
+import { DebugSectionId } from '@/constants/DebugSectionId';
+import DebugManager from '@/managers/DebugManager';
 import type { FolderApi } from 'tweakpane';
 
 export default class BoatThreeActor extends ThreeGltfActorBase {
@@ -412,17 +414,22 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
     }
 
     private _setupLampLightDebug(folder: FolderApi): void {
-        const lightFolder = folder.addFolder({ title: 'Lamp light', expanded: false });
+        const lightFolder = folder.addFolder({ title: 'Light', expanded: false });
         lightFolder.addBinding(this._lampLight, 'color', { color: { type: 'float' } });
         lightFolder.addBinding(this._lampLight, 'penumbra', { min: 0, max: 1, step: 0.01 });
-        lightFolder.addBinding(this._lampLight, 'decay', { min: 0, max: 4, step: 0.05 });
-        lightFolder.addBinding(this._lampLight.shadow, 'bias', {
+        const detailsFolder = lightFolder.addFolder({ title: 'Details', expanded: false });
+        detailsFolder.addBinding(this._lampLight, 'decay', { min: 0, max: 4, step: 0.05 });
+    }
+
+    private _setupLampShadowDebug(folder: FolderApi): void {
+        const shadowFolder = folder.addFolder({ title: 'Lamp light', expanded: false });
+        shadowFolder.addBinding(this._lampLight.shadow, 'bias', {
             label: 'shadowBias',
             min: -0.01,
             max: 0.01,
             step: 0.0001,
         });
-        lightFolder.addBinding(this._lampLight.shadow, 'normalBias', {
+        shadowFolder.addBinding(this._lampLight.shadow, 'normalBias', {
             label: 'shadowNormalBias',
             min: 0,
             max: 0.5,
@@ -431,38 +438,46 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
     }
 
     private _setupLampGlassDebug(folder: FolderApi): void {
-        const glassFolder = folder.addFolder({ title: 'Lamp glass', expanded: false });
+        const glassFolder = folder.addFolder({ title: 'Glass', expanded: false });
         glassFolder.addBinding(this._lampGlassMaterial, 'color', { color: { type: 'float' } });
         glassFolder.addBinding(this._lampGlassMaterial, 'emissive', { color: { type: 'float' } });
-        glassFolder.addBinding(this._lampGlassMaterial, 'roughness', { min: 0, max: 1, step: 0.01 });
+        const detailsFolder = glassFolder.addFolder({ title: 'Details', expanded: false });
+        detailsFolder.addBinding(this._lampGlassMaterial, 'roughness', { min: 0, max: 1, step: 0.01 });
     }
 
     private _setupLampBeamDebug(folder: FolderApi): void {
-        const beamFolder = folder.addFolder({ title: 'Lamp beam', expanded: false });
+        const beamFolder = folder.addFolder({ title: 'Beam on the water', expanded: false });
         beamFolder.addBinding(this._lampBeamMaterial, 'beamColor', { label: 'color', color: { type: 'float' } });
-        beamFolder.addBinding(this._lampBeamMaterial.lengthFalloff, 'value', {
-            label: 'lengthFalloff',
-            min: 0,
-            max: 6,
-            step: 0.05,
-        });
-        beamFolder.addBinding(this._lampBeamMaterial.edgeFalloff, 'value', {
-            label: 'edgeFalloff',
-            min: 0,
-            max: 6,
-            step: 0.05,
-        });
-        beamFolder.addBinding(this._lampBeamMaterial.coreFalloff, 'value', {
-            label: 'coreFalloff',
-            min: 0,
-            max: 6,
-            step: 0.05,
-        });
         beamFolder.addBinding(this._lampBeamMaterial.coreStrength, 'value', {
             label: 'coreStrength',
             min: 0,
             max: 4,
             step: 0.01,
+        });
+        const detailsFolder = beamFolder.addFolder({ title: 'Details', expanded: false });
+        detailsFolder.addBinding(this._lampBeamMaterial.lengthFalloff, 'value', {
+            label: 'lengthFalloff',
+            min: 0,
+            max: 6,
+            step: 0.05,
+        });
+        detailsFolder.addBinding(this._lampBeamMaterial.edgeFalloff, 'value', {
+            label: 'edgeFalloff',
+            min: 0,
+            max: 6,
+            step: 0.05,
+        });
+        detailsFolder.addBinding(this._lampBeamMaterial.coreFalloff, 'value', {
+            label: 'coreFalloff',
+            min: 0,
+            max: 6,
+            step: 0.05,
+        });
+        detailsFolder.addBinding(this._lampBeamMaterial.softDistance, 'value', {
+            label: 'beamSoftDistance',
+            min: 0.1,
+            max: 20,
+            step: 0.1,
         });
     }
 
@@ -484,18 +499,18 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
     public override setupDebug(folder: FolderApi): void {
         const boatFolder = folder.addFolder({ title: 'Boat', expanded: false });
         super.setupDebug(boatFolder);
-        this._material.setupDebug(boatFolder, 'Material');
-        this._lampMaterial.setupDebug(boatFolder, 'Lamp material');
-        this._dustMaterial.setupDebug(boatFolder, 'Dust material');
-        this._setupLampLightDebug(boatFolder);
-        this._setupLampGlassDebug(boatFolder);
-        this._setupLampBeamDebug(boatFolder);
-        boatFolder.addBinding(this._lampBeamMaterial.softDistance, 'value', {
-            label: 'beamSoftDistance',
-            min: 0.1,
-            max: 20,
-            step: 0.1,
-        });
+        this._setupLampShadowDebug(boatFolder);
+        const boatSectionFolder = DebugManager.getSectionFolder(DebugSectionId.SEA, 'Boat');
+        this._material.setupDebug(boatSectionFolder, 'Hull material');
+        this._lampMaterial.setupDebug(boatSectionFolder, 'Lamp housing material');
+        const lampSectionFolder = DebugManager.getSectionFolder(DebugSectionId.SEA, 'Lamp');
+        this._setupLampLightDebug(lampSectionFolder);
+        this._setupLampGlassDebug(lampSectionFolder);
+        this._setupLampBeamDebug(lampSectionFolder);
+        this._dustMaterial.setupDebug(
+            DebugManager.getSectionFolder(DebugSectionId.SHIPWRECK, 'Debris and dust'),
+            'Dust material'
+        );
     }
 
     public get lampShadow(): Node<'vec3'> {

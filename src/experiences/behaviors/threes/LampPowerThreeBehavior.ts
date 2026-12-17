@@ -4,6 +4,8 @@ import { ZoneId } from '@/constants/ZoneId';
 import LampModel from '@/models/LampModel';
 import ZoneModel from '@/models/ZoneModel';
 import type { MeshStandardMaterial, SpotLight } from 'three';
+import { DebugSectionId } from '@/constants/DebugSectionId';
+import DebugManager from '@/managers/DebugManager';
 import type { FolderApi } from 'tweakpane';
 
 interface LampPowerParams {
@@ -59,7 +61,17 @@ export default class LampPowerThreeBehavior extends ThreeBehaviorBase<SpotLight>
     public override setupDebug(folder: FolderApi): void {
         const lampPowerFolder = folder.addFolder({ title: 'Lamp Power Behavior', expanded: false });
         lampPowerFolder.addBinding(this, 'isEnabled');
-        lampPowerFolder.addBinding(this._params, 'maxIntensity', { min: 0, max: 1000, step: 1 });
-        lampPowerFolder.addBinding(this._params, 'fogBeamBoost', { min: 0, max: 5, step: 0.05 });
+        this._setupPowerDebug(DebugManager.getSectionFolder(DebugSectionId.SEA, 'Lamp'));
+        this._setupFogBoostDebug(DebugManager.getSectionFolder(DebugSectionId.FOG, 'Lamp'));
+    }
+
+    private _setupPowerDebug(folder: FolderApi): void {
+        const powerFolder = folder.addFolder({ title: 'Power', expanded: false });
+        powerFolder.addBinding(this._params, 'maxIntensity', { min: 0, max: 1000, step: 1 });
+    }
+
+    private _setupFogBoostDebug(folder: FolderApi): void {
+        const boostFolder = folder.addFolder({ title: 'Beam boost in the fog', expanded: false });
+        boostFolder.addBinding(this._params, 'fogBeamBoost', { min: 0, max: 5, step: 0.05 });
     }
 }

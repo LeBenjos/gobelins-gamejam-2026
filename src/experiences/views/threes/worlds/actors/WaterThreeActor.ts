@@ -1,3 +1,5 @@
+import { DebugSectionId } from '@/constants/DebugSectionId';
+import DebugManager from '@/managers/DebugManager';
 import WaterThreeMaterial from '@/materials/threes/waters/WaterThreeMaterial';
 import TickerManager from '@/managers/TickerManager';
 import ViewpointModel from '@/models/ViewpointModel';
@@ -174,87 +176,84 @@ export default class WaterThreeActor extends ThreeActorBase {
     public override setupDebug(folder: FolderApi): void {
         const waterFolder = folder.addFolder({ title: 'Water', expanded: false });
         super.setupDebug(waterFolder);
-        waterFolder.addBinding(this._material, 'deepColor', { color: { type: 'float' } });
-        waterFolder.addBinding(this._material, 'scatterColor', { color: { type: 'float' } });
-        waterFolder.addBinding(this._material, 'foamColor', { color: { type: 'float' } });
-        waterFolder.addBinding(this._material.foamThreshold, 'value', {
+        waterFolder.addBinding(this._material, 'wireframe');
+        this._setupSeaDebug();
+        this._setupWhirlpoolsDebug();
+        this._waves.setupDebug();
+        this._material.setupDebug();
+        this._rainRipples.setupDebug(waterFolder);
+    }
+
+    private _setupSeaDebug(): void {
+        const seaFolder = DebugManager.getSectionFolder(DebugSectionId.SEA, 'Sea');
+        seaFolder.addBinding(this._material, 'deepColor', { color: { type: 'float' } });
+        seaFolder.addBinding(this._material, 'scatterColor', { color: { type: 'float' } });
+        seaFolder.addBinding(this._material, 'foamColor', { color: { type: 'float' } });
+        seaFolder.addBinding(this._material.foamThreshold, 'value', {
             label: 'foamThreshold',
             min: 0,
             max: 1,
             step: 0.01,
         });
-        waterFolder.addBinding(this._material.rippleStrength, 'value', {
+        seaFolder.addBinding(this._material.rippleStrength, 'value', {
             label: 'rippleStrength',
             min: 0,
             max: 3,
             step: 0.01,
         });
-        waterFolder.addBinding(this._material.rippleSpeed, 'value', {
+        seaFolder.addBinding(this._material.rippleSpeed, 'value', {
             label: 'rippleSpeed',
             min: 0,
             max: 2,
             step: 0.01,
         });
-        waterFolder.addBinding(this._material, 'roughness', { min: 0, max: 1, step: 0.01 });
-        waterFolder.addBinding(this._material.farRoughness, 'value', {
+        seaFolder.addBinding(this._material, 'roughness', { min: 0, max: 1, step: 0.01 });
+        seaFolder.addBinding(this._material.farRoughness, 'value', {
             label: 'farRoughness',
             min: 0,
             max: 1,
             step: 0.01,
         });
-        waterFolder.addBinding(this._material.scatter, 'value', { label: 'scatter', min: 0, max: 1, step: 0.01 });
-        waterFolder.addBinding(this._material.lanternScatter, 'value', {
+        seaFolder.addBinding(this._material.scatter, 'value', { label: 'scatter', min: 0, max: 1, step: 0.01 });
+        seaFolder.addBinding(this._material.lanternScatter, 'value', {
             label: 'lanternScatter',
             min: 0,
             max: 0.5,
             step: 0.005,
         });
-        waterFolder.addBinding(this._material.mistLobe, 'value', { label: 'mistLobe', min: 0, max: 10, step: 0.05 });
-        waterFolder.addBinding(this._material.streakLobe, 'value', {
-            label: 'streakLobe',
-            min: 0,
-            max: 10,
-            step: 0.05,
-        });
-        waterFolder.addBinding(this._material.lanternLobe, 'value', {
-            label: 'lanternLobe',
-            min: 0,
-            max: 2,
-            step: 0.01,
-        });
-        waterFolder.addBinding(this._material.whirlpoolSpin, 'value', {
+    }
+
+    private _setupWhirlpoolsDebug(): void {
+        const whirlpoolsFolder = DebugManager.getSectionFolder(DebugSectionId.TYPHOON, 'Whirlpools');
+        whirlpoolsFolder.addBinding(this._material.whirlpoolSpin, 'value', {
             label: 'whirlpoolSpin',
             min: -5,
             max: 5,
             step: 0.05,
         });
-        waterFolder.addBinding(this._material.whirlpoolTwist, 'value', {
+        whirlpoolsFolder.addBinding(this._material.whirlpoolTwist, 'value', {
             label: 'whirlpoolTwist',
             min: 0,
             max: 60,
             step: 0.1,
         });
-        waterFolder.addBinding(this._material.whirlpoolFoam, 'value', {
+        whirlpoolsFolder.addBinding(this._material.whirlpoolFoam, 'value', {
             label: 'whirlpoolFoam',
             min: 0,
             max: 3,
             step: 0.01,
         });
-        waterFolder.addBinding(this._material.whirlpoolCollar, 'value', {
+        whirlpoolsFolder.addBinding(this._material.whirlpoolCollar, 'value', {
             label: 'whirlpoolCollar',
             min: 0,
             max: 3,
             step: 0.01,
         });
-        waterFolder.addBinding(this._material.whirlpoolGlint, 'value', {
+        whirlpoolsFolder.addBinding(this._material.whirlpoolGlint, 'value', {
             label: 'whirlpoolGlint',
             min: 0,
             max: 3,
             step: 0.01,
         });
-        waterFolder.addBinding(this._material, 'wireframe');
-        this._material.setupDebug(waterFolder);
-        this._rainRipples.setupDebug(waterFolder);
-        this._waves.setupDebug(waterFolder);
     }
 }

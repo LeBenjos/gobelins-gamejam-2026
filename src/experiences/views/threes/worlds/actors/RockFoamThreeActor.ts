@@ -1,3 +1,5 @@
+import { DebugSectionId } from '@/constants/DebugSectionId';
+import DebugManager from '@/managers/DebugManager';
 import RocksModel from '@/models/RocksModel';
 import type FoamThreeShader from '@/shaders/threes/FoamThreeShader';
 import type RocksThreeActor from '@/views/threes/worlds/actors/RocksThreeActor';
@@ -126,13 +128,12 @@ export default class RockFoamThreeActor extends ThreeActorBase {
     }
 
     public override setupDebug(folder: FolderApi): void {
-        const foamFolder = folder.addFolder({ title: 'Rock Foam', expanded: false });
-        super.setupDebug(foamFolder);
-        foamFolder
+        super.setupDebug(folder);
+        DebugManager.getSectionFolder(DebugSectionId.ROCKS, 'Foam around rocks')
             .addBinding(this._margin, 'value', { label: 'margin', min: 0, max: 2, step: 0.01 })
             .on('change', () => {
                 this._isDirty = true;
             });
-        this._foam.setupDebug(foamFolder);
+        this._foam.setupDebug(DebugManager.getSectionFolder(DebugSectionId.SEA, 'Sea'));
     }
 }

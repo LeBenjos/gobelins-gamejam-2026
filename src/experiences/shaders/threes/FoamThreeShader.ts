@@ -96,19 +96,20 @@ export default class FoamThreeShader {
     }
 
     public setupDebug(folder: FolderApi): void {
-        const foamFolder = folder.addFolder({ title: 'Foam', expanded: false });
+        const foamFolder = folder.addFolder({ title: 'Floating foam (rocks, wake, wreck)', expanded: false });
         foamFolder.addBinding(this._color, 'value', { label: 'color', color: { type: 'float' } });
         foamFolder.addBinding(this._opacity, 'value', { label: 'opacity', min: 0, max: 1, step: 0.01 });
         foamFolder.addBinding(this._lift, 'value', { label: 'lift', min: 0, max: 0.5, step: 0.005 });
         foamFolder.addBinding(this._ambientLight, 'value', { label: 'ambientLight', min: 0, max: 0.5, step: 0.005 });
-        foamFolder.addBinding(this._breakupTilesPerMeter, 'value', {
+        const detailsFolder = foamFolder.addFolder({ title: 'Details', expanded: false });
+        detailsFolder.addBinding(this._breakupTilesPerMeter, 'value', {
             label: 'breakupTilesPerMeter',
             min: 0.05,
             max: 3,
             step: 0.01,
         });
-        foamFolder.addBinding(this._breakupDrift, 'value', { label: 'breakupDrift', min: 0, max: 1, step: 0.01 });
-        foamFolder.addBinding(this._breakupStart, 'value', { label: 'breakupStart', min: 0, max: 1, step: 0.01 });
-        foamFolder.addBinding(this._breakupEnd, 'value', { label: 'breakupEnd', min: 0, max: 1, step: 0.01 });
+        detailsFolder.addBinding(this._breakupDrift, 'value', { label: 'breakupDrift', min: 0, max: 1, step: 0.01 });
+        detailsFolder.addBinding(this._breakupStart, 'value', { label: 'breakupStart', min: 0, max: 1, step: 0.01 });
+        detailsFolder.addBinding(this._breakupEnd, 'value', { label: 'breakupEnd', min: 0, max: 1, step: 0.01 });
     }
 }

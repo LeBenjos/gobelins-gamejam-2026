@@ -1,3 +1,5 @@
+import { DebugSectionId } from '@/constants/DebugSectionId';
+import DebugManager from '@/managers/DebugManager';
 import ViewpointModel from '@/models/ViewpointModel';
 import type NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
@@ -75,8 +77,15 @@ export default class SkyThreeActor extends ThreeActorBase {
     public override setupDebug(folder: FolderApi): void {
         const skyFolder = folder.addFolder({ title: 'Sky', expanded: false });
         super.setupDebug(skyFolder);
-        skyFolder.addBinding(this._topColor, 'value', { label: 'topColor', color: { type: 'float' } });
-        skyFolder.addBinding(this._horizonColor, 'value', { label: 'horizonColor', color: { type: 'float' } });
-        skyFolder.addBinding(this._horizonHeight, 'value', { label: 'horizonHeight', min: 0.01, max: 1, step: 0.01 });
+        const sectionFolder = DebugManager.getSectionFolder(DebugSectionId.SEA, 'Sky');
+        sectionFolder.addBinding(this._topColor, 'value', { label: 'topColor', color: { type: 'float' } });
+        sectionFolder.addBinding(this._horizonColor, 'value', { label: 'horizonColor', color: { type: 'float' } });
+        const detailsFolder = sectionFolder.addFolder({ title: 'Sky details', expanded: false });
+        detailsFolder.addBinding(this._horizonHeight, 'value', {
+            label: 'horizonHeight',
+            min: 0.01,
+            max: 1,
+            step: 0.01,
+        });
     }
 }

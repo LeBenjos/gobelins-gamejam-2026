@@ -1,4 +1,6 @@
+import { DebugSectionId } from '@/constants/DebugSectionId';
 import { ZoneId } from '@/constants/ZoneId';
+import DebugManager from '@/managers/DebugManager';
 import GameModel from '@/models/GameModel';
 import StormModel from '@/models/StormModel';
 import ViewpointModel from '@/models/ViewpointModel';
@@ -30,7 +32,7 @@ import {
     vec4,
 } from 'three/tsl';
 import type { Node, UniformNode } from 'three/webgpu';
-import type { FolderApi } from 'tweakpane';
+import type { BindingParams, FolderApi } from 'tweakpane';
 
 interface GlowColors {
     storm: Color;
@@ -619,90 +621,149 @@ export default class NoisyFogThreeShader {
         this._cloudTexture.dispose();
     }
 
-    public setupDebug(folder: FolderApi): void {
-        const fogFolder = folder.addFolder({ title: 'Noisy Fog', expanded: false });
-        fogFolder.addBinding(this._colors, 'base', { label: 'color', color: { type: 'float' } });
-        fogFolder.addBinding(this._colors, 'fogZone', { label: 'fogZoneColor', color: { type: 'float' } });
-        fogFolder.addBinding(this._params, 'density', { min: 0, max: 0.2, step: 0.001 });
-        fogFolder.addBinding(this._params, 'noiseScale', { min: 0.01, max: 1, step: 0.01 });
-        fogFolder.addBinding(this._params, 'verticalScale', { min: 0.1, max: 10, step: 0.1 });
-        fogFolder.addBinding(this._params, 'noiseStrength', { min: 0, max: 2, step: 0.01 });
-        fogFolder.addBinding(this._params, 'colorVariation', { min: 0, max: 2, step: 0.01 });
-        fogFolder.addBinding(this._params, 'haze', { min: 0, max: 1, step: 0.01 });
-        fogFolder.addBinding(this._params, 'hazeFalloff', { min: 0, max: 2, step: 0.01 });
-        fogFolder.addBinding(this._params, 'beamClear', { min: 0, max: 1, step: 0.01 });
-        fogFolder.addBinding(this._params, 'fogZoneDensity', { min: 1, max: 5, step: 0.05 });
-        fogFolder.addBinding(this._params, 'fogZoneBeamClear', { min: 0, max: 1, step: 0.01 });
-        fogFolder.addBinding(this._params, 'scatter', { min: 0, max: 0.5, step: 0.005 });
-        fogFolder.addBinding(this._params, 'fogZoneScatter', { min: 0, max: 0.5, step: 0.005 });
-        fogFolder.addBinding(this._glowColors, 'storm', { label: 'glowColor', color: { type: 'float' } });
-        fogFolder.addBinding(this._glowColors, 'lit', { label: 'litGlowColor', color: { type: 'float' } });
-        fogFolder.addBinding(this._flashColor, 'value', { label: 'flashColor', color: { type: 'float' } });
-        fogFolder.addBinding(this._params, 'glowStrength', { min: 0, max: 2, step: 0.01 });
-        fogFolder.addBinding(this._params, 'glowSharpness', { min: 1, max: 200, step: 1 });
-        fogFolder.addBinding(this._glowColors, 'stormCore', { label: 'glowCoreColor', color: { type: 'float' } });
-        fogFolder.addBinding(this._glowColors, 'litCore', { label: 'litGlowCoreColor', color: { type: 'float' } });
-        fogFolder.addBinding(this._params, 'glowCoreStrength', { min: 0, max: 4, step: 0.01 });
-        fogFolder.addBinding(this._params, 'glowCoreSharpness', { min: 10, max: 5000, step: 10 });
-        fogFolder.addBinding(this._params, 'glowRise', { min: 0, max: 0.5, step: 0.005 });
-        fogFolder.addBinding(this._params, 'glowSky', { min: 0, max: 1, step: 0.005 });
-        fogFolder.addBinding(this._params, 'glowHorizonFade', { min: 0.01, max: 0.5, step: 0.005 });
-        fogFolder.addBinding(this._params, 'fogZoneGlowStrength', { min: 0, max: 2, step: 0.005 });
-        fogFolder.addBinding(this._params, 'fogZoneGlowSharpness', { min: 1, max: 100000, step: 100 });
-        fogFolder.addBinding(this._params, 'cloudErosion', { min: 0, max: 0.9, step: 0.01 });
-        fogFolder.addBinding(this._params, 'cloudThickness', { min: 0, max: 10, step: 0.1 });
-        fogFolder.addBinding(this._params, 'cloudRelief', { min: 0, max: 10, step: 0.1 });
-        fogFolder.addBinding(this._params, 'cloudAmbient', { min: 0, max: 3, step: 0.01 });
-        fogFolder.addBinding(this._params, 'cloudGlow', { min: 0, max: 10, step: 0.05 });
-        fogFolder.addBinding(this._params, 'cloudSilver', { min: 0, max: 5, step: 0.05 });
-        fogFolder.addBinding(this._params, 'cloudFlash', { min: 0, max: 10, step: 0.1 });
-        fogFolder.addBinding(this._cloudColor, 'value', { label: 'cloudColor', color: { type: 'float' } });
-        fogFolder.addBinding(this._params, 'cloudLitSharpness', { min: 1, max: 200, step: 1 });
-        fogFolder.addBinding(this._params, 'bankTop', { min: 0.01, max: 2, step: 0.005 });
-        fogFolder.addBinding(this._params, 'bankCover', { min: 0.05, max: 1, step: 0.01 });
-        fogFolder.addBinding(this._params, 'bankDrift', { min: 0, max: 0.02, step: 0.0005 });
-        fogFolder.addBinding(this._params, 'puffHeight', { min: 0.01, max: 0.3, step: 0.005 });
-        fogFolder.addBinding(this._params, 'puffCover', { min: 0.05, max: 1, step: 0.01 });
-        fogFolder.addBinding(this._params, 'puffDrift', { min: 0, max: 0.05, step: 0.0005 });
-        fogFolder.addBinding(this._params, 'lighthouseViewClouds', { min: 0, max: 1, step: 0.01 });
-        fogFolder.addBinding(this._params, 'glowNear', { min: 0, max: 200, step: 1 });
-        fogFolder.addBinding(this._params, 'glowFar', { min: 1, max: 400, step: 1 });
-        fogFolder.addBinding(this._params, 'fogZoneGlowNear', { min: 0, max: 200, step: 1 });
-        fogFolder.addBinding(this._params, 'fogZoneGlowFar', { min: 1, max: 400, step: 1 });
-        fogFolder.addBinding(this._params, 'lanternClear', { min: 0, max: 1, step: 0.01 });
-        fogFolder.addBinding(this._params, 'lanternGlow', { min: 0, max: 1, step: 0.01 });
-        fogFolder.on('change', () => this._applyParams());
-        const driftFolder = fogFolder.addFolder({ title: 'Fog Drift', expanded: false });
-        driftFolder.addBinding(this._params, 'driftX', { min: -0.5, max: 0.5, step: 0.005 });
-        driftFolder.addBinding(this._params, 'driftY', { min: -0.5, max: 0.5, step: 0.005 });
-        driftFolder.addBinding(this._params, 'driftZ', { min: -0.5, max: 0.5, step: 0.005 });
-        driftFolder.on('change', () => this._applyParams());
-        const horizonFolder = fogFolder.addFolder({ title: 'Horizon And Waterline', expanded: false });
-        const cloudsFolder = fogFolder.addFolder({ title: 'Cloud Details', expanded: false });
-        horizonFolder.addBinding(this._params, 'lostFadeStart', { min: 0, max: 1, step: 0.01 });
-        horizonFolder.addBinding(this._params, 'waterlineLanternGlow', { min: 0, max: 1, step: 0.01 });
-        horizonFolder.addBinding(this._params, 'waterlineGlowBottom', { min: -2, max: 10, step: 0.05 });
-        horizonFolder.addBinding(this._params, 'waterlineGlowTop', { min: 0, max: 20, step: 0.05 });
-        horizonFolder.addBinding(this._params, 'horizonEdgeBelow', { min: -0.5, max: 0.5, step: 0.005 });
-        horizonFolder.addBinding(this._params, 'horizonEdgeAbove', { min: -0.5, max: 0.5, step: 0.005 });
-        horizonFolder.on('change', () => this._applyParams());
-        cloudsFolder.addBinding(this._params, 'cloudReliefMin', { min: 0, max: 2, step: 0.01 });
-        cloudsFolder.addBinding(this._params, 'cloudReliefMax', { min: 0.5, max: 10, step: 0.05 });
-        cloudsFolder.addBinding(this._params, 'cloudBellyShade', { min: 0, max: 2, step: 0.01 });
-        cloudsFolder.addBinding(this._params, 'cloudBillowShade', { min: 0, max: 1, step: 0.01 });
-        cloudsFolder.addBinding(this._params, 'cloudDensity', { min: 0, max: 10, step: 0.05 });
-        cloudsFolder.addBinding(this._params, 'cloudBacklightScatter', { min: 0, max: 5, step: 0.05 });
-        cloudsFolder.addBinding(this._params, 'cloudGapSky', { min: 0, max: 2, step: 0.01 });
-        cloudsFolder.addBinding(this._params, 'cloudDetailScale', { min: 0.5, max: 16, step: 0.1 });
-        cloudsFolder.addBinding(this._params, 'cloudBase', { min: 0.001, max: 0.3, step: 0.001 });
-        cloudsFolder.addBinding(this._params, 'cloudOpacity', { min: 0, max: 1, step: 0.01 });
-        cloudsFolder.addBinding(this._params, 'cloudReliefStep', { min: 0.005, max: 0.3, step: 0.005 });
-        cloudsFolder.addBinding(this._params, 'cloudBaseLight', { min: 0, max: 5, step: 0.05 });
-        cloudsFolder.addBinding(this._params, 'cloudTopLight', { min: 0, max: 5, step: 0.05 });
-        cloudsFolder.addBinding(this._params, 'cloudLightElevation', { min: 0.05, max: 2, step: 0.01 });
-        cloudsFolder.addBinding(this._params, 'bankTiles', { min: 1, max: 12, step: 1 });
-        cloudsFolder.addBinding(this._params, 'puffTiles', { min: 1, max: 24, step: 1 });
-        cloudsFolder.on('change', () => this._applyParams());
+    private readonly _onParamChange = (): void => {
+        this._applyParams();
+    };
+
+    private _addParam(folder: FolderApi, key: keyof NoisyFogParams, options: BindingParams): void {
+        folder.addBinding(this._params, key, options).on('change', this._onParamChange);
+    }
+
+    private _setupMenuDebug(): void {
+        const glowFolder = DebugManager.getSectionFolder(DebugSectionId.MENU, 'Lighthouse glow');
+        glowFolder
+            .addBinding(this._glowColors, 'lit', { label: 'litGlowColor', color: { type: 'float' } })
+            .on('change', this._onParamChange);
+        glowFolder
+            .addBinding(this._glowColors, 'litCore', { label: 'litGlowCoreColor', color: { type: 'float' } })
+            .on('change', this._onParamChange);
+        const cloudsFolder = DebugManager.getSectionFolder(DebugSectionId.MENU, 'Clouds');
+        this._addParam(cloudsFolder, 'lighthouseViewClouds', { min: 0, max: 1, step: 0.01 });
+    }
+
+    private _setupBaseFogDebug(): void {
+        const fogFolder = DebugManager.getSectionFolder(DebugSectionId.SEA, 'Fog');
+        fogFolder
+            .addBinding(this._colors, 'base', { label: 'color', color: { type: 'float' } })
+            .on('change', this._onParamChange);
+        this._addParam(fogFolder, 'density', { min: 0, max: 0.2, step: 0.001 });
+        this._addParam(fogFolder, 'beamClear', { min: 0, max: 1, step: 0.01 });
+        this._addParam(fogFolder, 'scatter', { min: 0, max: 0.5, step: 0.005 });
+        this._addParam(fogFolder, 'haze', { min: 0, max: 1, step: 0.01 });
+        this._addParam(fogFolder, 'lanternClear', { min: 0, max: 1, step: 0.01 });
+        this._addParam(fogFolder, 'lanternGlow', { min: 0, max: 1, step: 0.01 });
+        const driftFolder = fogFolder.addFolder({ title: 'Fog drift', expanded: false });
+        this._addParam(driftFolder, 'driftX', { min: -0.5, max: 0.5, step: 0.005 });
+        this._addParam(driftFolder, 'driftY', { min: -0.5, max: 0.5, step: 0.005 });
+        this._addParam(driftFolder, 'driftZ', { min: -0.5, max: 0.5, step: 0.005 });
+        const detailsFolder = fogFolder.addFolder({ title: 'Details', expanded: false });
+        this._addParam(detailsFolder, 'hazeFalloff', { min: 0, max: 2, step: 0.01 });
+        this._addParam(detailsFolder, 'noiseScale', { min: 0.01, max: 1, step: 0.01 });
+        this._addParam(detailsFolder, 'verticalScale', { min: 0.1, max: 10, step: 0.1 });
+        this._addParam(detailsFolder, 'noiseStrength', { min: 0, max: 2, step: 0.01 });
+        this._addParam(detailsFolder, 'colorVariation', { min: 0, max: 2, step: 0.01 });
+    }
+
+    private _setupFogZoneDebug(): void {
+        const zoneFolder = DebugManager.getSectionFolder(DebugSectionId.FOG, 'Fog');
+        zoneFolder.addBinding(this._fogZoneWeight, 'value', { label: 'boatInFogZone', readonly: true });
+        zoneFolder
+            .addBinding(this._colors, 'fogZone', { label: 'fogZoneColor', color: { type: 'float' } })
+            .on('change', this._onParamChange);
+        this._addParam(zoneFolder, 'fogZoneDensity', { label: 'fogZoneDensityFactor', min: 1, max: 5, step: 0.05 });
+        this._addParam(zoneFolder, 'fogZoneBeamClear', { min: 0, max: 1, step: 0.01 });
+        this._addParam(zoneFolder, 'fogZoneScatter', { min: 0, max: 0.5, step: 0.005 });
+        this._addParam(zoneFolder, 'fogZoneGlowStrength', { min: 0, max: 2, step: 0.005 });
+        const detailsFolder = zoneFolder.addFolder({ title: 'Details', expanded: false });
+        this._addParam(detailsFolder, 'fogZoneGlowNear', { min: 0, max: 200, step: 1 });
+        this._addParam(detailsFolder, 'fogZoneGlowFar', { min: 1, max: 400, step: 1 });
+        this._addParam(detailsFolder, 'fogZoneGlowSharpness', { min: 1, max: 100000, step: 100 });
+    }
+
+    private _setupLighthouseGlowDebug(): void {
+        const glowFolder = DebugManager.getSectionFolder(DebugSectionId.SEA, 'Lighthouse glow');
+        glowFolder
+            .addBinding(this._glowColors, 'storm', { label: 'glowColor', color: { type: 'float' } })
+            .on('change', this._onParamChange);
+        this._addParam(glowFolder, 'glowStrength', { min: 0, max: 2, step: 0.01 });
+        glowFolder
+            .addBinding(this._glowColors, 'stormCore', { label: 'glowCoreColor', color: { type: 'float' } })
+            .on('change', this._onParamChange);
+        this._addParam(glowFolder, 'glowCoreStrength', { min: 0, max: 4, step: 0.01 });
+        this._addParam(glowFolder, 'glowRise', { min: 0, max: 0.5, step: 0.005 });
+        this._addParam(glowFolder, 'glowSky', { min: 0, max: 1, step: 0.005 });
+        const detailsFolder = glowFolder.addFolder({ title: 'Glow details', expanded: false });
+        this._addParam(detailsFolder, 'glowSharpness', { min: 1, max: 200, step: 1 });
+        this._addParam(detailsFolder, 'glowCoreSharpness', { min: 10, max: 5000, step: 10 });
+        this._addParam(detailsFolder, 'glowHorizonFade', { min: 0.01, max: 0.5, step: 0.005 });
+        this._addParam(detailsFolder, 'glowNear', { min: 0, max: 200, step: 1 });
+        this._addParam(detailsFolder, 'glowFar', { min: 1, max: 400, step: 1 });
+    }
+
+    private _setupCloudsDebug(): void {
+        const cloudsFolder = DebugManager.getSectionFolder(DebugSectionId.SEA, 'Clouds');
+        cloudsFolder
+            .addBinding(this._cloudColor, 'value', { label: 'cloudColor', color: { type: 'float' } })
+            .on('change', this._onParamChange);
+        this._addParam(cloudsFolder, 'cloudErosion', { min: 0, max: 0.9, step: 0.01 });
+        this._addParam(cloudsFolder, 'cloudThickness', { min: 0, max: 10, step: 0.1 });
+        this._addParam(cloudsFolder, 'cloudRelief', { min: 0, max: 10, step: 0.1 });
+        this._addParam(cloudsFolder, 'cloudAmbient', { min: 0, max: 3, step: 0.01 });
+        this._addParam(cloudsFolder, 'cloudGlow', { min: 0, max: 10, step: 0.05 });
+        this._addParam(cloudsFolder, 'cloudSilver', { min: 0, max: 5, step: 0.05 });
+        this._addParam(cloudsFolder, 'bankTop', { min: 0.01, max: 2, step: 0.005 });
+        this._addParam(cloudsFolder, 'bankCover', { min: 0.05, max: 1, step: 0.01 });
+        this._addParam(cloudsFolder, 'bankDrift', { min: 0, max: 0.02, step: 0.0005 });
+        this._addParam(cloudsFolder, 'puffHeight', { min: 0.01, max: 0.3, step: 0.005 });
+        this._addParam(cloudsFolder, 'puffCover', { min: 0.05, max: 1, step: 0.01 });
+        this._addParam(cloudsFolder, 'puffDrift', { min: 0, max: 0.05, step: 0.0005 });
+        const detailsFolder = cloudsFolder.addFolder({ title: 'Details', expanded: false });
+        this._addParam(detailsFolder, 'cloudLitSharpness', { min: 1, max: 200, step: 1 });
+        this._addParam(detailsFolder, 'cloudReliefMin', { min: 0, max: 2, step: 0.01 });
+        this._addParam(detailsFolder, 'cloudReliefMax', { min: 0.5, max: 10, step: 0.05 });
+        this._addParam(detailsFolder, 'cloudBellyShade', { min: 0, max: 2, step: 0.01 });
+        this._addParam(detailsFolder, 'cloudBillowShade', { min: 0, max: 1, step: 0.01 });
+        this._addParam(detailsFolder, 'cloudDensity', { min: 0, max: 10, step: 0.05 });
+        this._addParam(detailsFolder, 'cloudBacklightScatter', { min: 0, max: 5, step: 0.05 });
+        this._addParam(detailsFolder, 'cloudGapSky', { min: 0, max: 2, step: 0.01 });
+        this._addParam(detailsFolder, 'cloudDetailScale', { min: 0.5, max: 16, step: 0.1 });
+        this._addParam(detailsFolder, 'cloudBase', { min: 0.001, max: 0.3, step: 0.001 });
+        this._addParam(detailsFolder, 'cloudOpacity', { min: 0, max: 1, step: 0.01 });
+        this._addParam(detailsFolder, 'cloudReliefStep', { min: 0.005, max: 0.3, step: 0.005 });
+        this._addParam(detailsFolder, 'cloudBaseLight', { min: 0, max: 5, step: 0.05 });
+        this._addParam(detailsFolder, 'cloudTopLight', { min: 0, max: 5, step: 0.05 });
+        this._addParam(detailsFolder, 'cloudLightElevation', { min: 0.05, max: 2, step: 0.01 });
+        this._addParam(detailsFolder, 'bankTiles', { min: 1, max: 12, step: 1 });
+        this._addParam(detailsFolder, 'puffTiles', { min: 1, max: 24, step: 1 });
+    }
+
+    private _setupLightningDebug(): void {
+        const lightningFolder = DebugManager.getSectionFolder(DebugSectionId.TYPHOON, 'Lightning');
+        lightningFolder
+            .addBinding(this._flashColor, 'value', { label: 'flashColor', color: { type: 'float' } })
+            .on('change', this._onParamChange);
+        this._addParam(lightningFolder, 'cloudFlash', { min: 0, max: 10, step: 0.1 });
+    }
+
+    private _setupHorizonDebug(): void {
+        const skyFolder = DebugManager.getSectionFolder(DebugSectionId.SEA, 'Sky');
+        const horizonFolder = skyFolder.addFolder({ title: 'Horizon and waterline', expanded: false });
+        this._addParam(horizonFolder, 'waterlineLanternGlow', { min: 0, max: 1, step: 0.01 });
+        this._addParam(horizonFolder, 'lostFadeStart', { min: 0, max: 1, step: 0.01 });
+        this._addParam(horizonFolder, 'waterlineGlowBottom', { min: -2, max: 10, step: 0.05 });
+        this._addParam(horizonFolder, 'waterlineGlowTop', { min: 0, max: 20, step: 0.05 });
+        this._addParam(horizonFolder, 'horizonEdgeBelow', { min: -0.5, max: 0.5, step: 0.005 });
+        this._addParam(horizonFolder, 'horizonEdgeAbove', { min: -0.5, max: 0.5, step: 0.005 });
+    }
+
+    public setupDebug(): void {
+        this._setupMenuDebug();
+        this._setupBaseFogDebug();
+        this._setupFogZoneDebug();
+        this._setupLighthouseGlowDebug();
+        this._setupCloudsDebug();
+        this._setupLightningDebug();
+        this._setupHorizonDebug();
     }
 
     public get node(): Node {

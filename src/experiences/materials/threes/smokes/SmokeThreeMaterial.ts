@@ -141,31 +141,31 @@ export default class SmokeThreeMaterial extends SpriteNodeMaterial {
         this._time.value += dt;
     }
 
-    public setupDebug(folder: FolderApi, title: string): void {
-        const materialFolder = folder.addFolder({ title, expanded: false });
-        materialFolder.addBinding(this._opacity, 'value', { label: 'opacity', min: 0, max: 1, step: 0.01 });
-        materialFolder.addBinding(this._lifetime, 'value', { label: 'lifetime', min: 0.1, max: 8, step: 0.05 });
-        materialFolder.addBinding(this._drag, 'value', { label: 'drag', min: 0.1, max: 10, step: 0.1 });
-        materialFolder.addBinding(this._rise, 'value', { label: 'rise', min: 0, max: 5, step: 0.05 });
-        materialFolder.addBinding(this._growth, 'value', { label: 'growth', min: 0, max: 5, step: 0.05 });
-        materialFolder.addBinding(this._darkness, 'value', { label: 'darkness', min: 0, max: 1, step: 0.01 });
-        materialFolder.addBinding(this._noiseScale, 'value', { label: 'noiseScale', min: 0.1, max: 10, step: 0.05 });
-        materialFolder.addBinding(this._noiseSpeed, 'value', { label: 'noiseSpeed', min: 0, max: 5, step: 0.05 });
-        materialFolder.addBinding(this._raggedness, 'value', { label: 'raggedness', min: 0, max: 2, step: 0.01 });
-        materialFolder.addBinding(this._color, 'value', { label: 'color', color: { type: 'float' } });
-        materialFolder.addBinding(this._puffInnerRadius, 'value', {
+    public setupDebug(folder: FolderApi): void {
+        folder.addBinding(this._color, 'value', { label: 'color', color: { type: 'float' } });
+        folder.addBinding(this._opacity, 'value', { label: 'opacity', min: 0, max: 1, step: 0.01 });
+        folder.addBinding(this._darkness, 'value', { label: 'darkness', min: 0, max: 1, step: 0.01 });
+        folder.addBinding(this._lifetime, 'value', { label: 'lifetime', min: 0.1, max: 8, step: 0.05 });
+        folder.addBinding(this._rise, 'value', { label: 'rise', min: 0, max: 5, step: 0.05 });
+        folder.addBinding(this._growth, 'value', { label: 'growth', min: 0, max: 5, step: 0.05 });
+        const puffFolder = folder.addFolder({ title: 'Puff details', expanded: false });
+        puffFolder.addBinding(this._drag, 'value', { label: 'drag', min: 0.1, max: 10, step: 0.1 });
+        puffFolder.addBinding(this._noiseScale, 'value', { label: 'noiseScale', min: 0.1, max: 10, step: 0.05 });
+        puffFolder.addBinding(this._noiseSpeed, 'value', { label: 'noiseSpeed', min: 0, max: 5, step: 0.05 });
+        puffFolder.addBinding(this._raggedness, 'value', { label: 'raggedness', min: 0, max: 2, step: 0.01 });
+        puffFolder.addBinding(this._puffInnerRadius, 'value', {
             label: 'puffInnerRadius',
             min: 0,
             max: 0.5,
             step: 0.01,
         });
-        materialFolder.addBinding(this._puffOuterRadius, 'value', {
+        puffFolder.addBinding(this._puffOuterRadius, 'value', {
             label: 'puffOuterRadius',
             min: 0.05,
             max: 1,
             step: 0.01,
         });
-        materialFolder.addBinding(this._fadeIn, 'value', { label: 'fadeIn', min: 0.01, max: 1, step: 0.01 });
+        puffFolder.addBinding(this._fadeIn, 'value', { label: 'fadeIn', min: 0.01, max: 1, step: 0.01 });
     }
 
     public get isActive(): boolean {

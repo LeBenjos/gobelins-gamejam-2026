@@ -1,3 +1,5 @@
+import { DebugSectionId } from '@/constants/DebugSectionId';
+import DebugManager from '@/managers/DebugManager';
 import TickerManager from '@/managers/TickerManager';
 import StormModel from '@/models/StormModel';
 import HornThreeShader from '@/shaders/threes/HornThreeShader';
@@ -141,18 +143,28 @@ export default class AtmosphereThreeActor extends ThreeActorBase {
         const atmosphereFolder = folder.addFolder({ title: 'Atmosphere', expanded: false });
         super.setupDebug(atmosphereFolder);
         this._debugLights = this._generateDebugLights();
-        atmosphereFolder.addBinding(this._params, 'lightIntensity', { min: 0, max: 2, step: 0.01 });
-        atmosphereFolder.addBinding(this._params, 'flashIntensity', { min: 0, max: 10, step: 0.1 });
-        atmosphereFolder.addBinding(this._light, 'color', { label: 'skyColor', color: { type: 'float' } });
-        atmosphereFolder.addBinding(this._light, 'groundColor', { label: 'groundColor', color: { type: 'float' } });
         atmosphereFolder
             .addBinding(this._debugLights, 'visible', { label: 'debugLight' })
             .on('change', () => this._applyDebugLights());
-        this._noisyFog.setupDebug(atmosphereFolder);
-        this._lampBeam.setupDebug(atmosphereFolder);
-        this._lantern.setupDebug(atmosphereFolder);
-        this._ghostLights.setupDebug(atmosphereFolder);
-        this._horn.setupDebug(atmosphereFolder);
+        this._setupSkyLightDebug();
+        this._setupLightningDebug();
+        this._noisyFog.setupDebug();
+        this._lampBeam.setupDebug();
+        this._lantern.setupDebug();
+        this._ghostLights.setupDebug();
+        this._horn.setupDebug();
+    }
+
+    private _setupSkyLightDebug(): void {
+        const skyFolder = DebugManager.getSectionFolder(DebugSectionId.SEA, 'Sky');
+        skyFolder.addBinding(this._light, 'color', { label: 'skyColor', color: { type: 'float' } });
+        skyFolder.addBinding(this._light, 'groundColor', { label: 'groundColor', color: { type: 'float' } });
+        skyFolder.addBinding(this._params, 'lightIntensity', { min: 0, max: 2, step: 0.01 });
+    }
+
+    private _setupLightningDebug(): void {
+        const lightningFolder = DebugManager.getSectionFolder(DebugSectionId.TYPHOON, 'Lightning');
+        lightningFolder.addBinding(this._params, 'flashIntensity', { min: 0, max: 10, step: 0.1 });
     }
 
     public get lampBeam(): LampBeamThreeShader {

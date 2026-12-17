@@ -83,11 +83,12 @@ export default class LighthouseLightThreeShader {
         lightFolder.addBinding(this._params, 'intensity', { min: 0, max: 200, step: 1 });
         lightFolder.addBinding(this._params, 'radius', { min: 1, max: 30, step: 0.5 });
         lightFolder.addBinding(this._params, 'rimIntensity', { min: 0, max: 2, step: 0.01 });
-        lightFolder.addBinding(this._params, 'rimThreshold', { min: 0, max: 1, step: 0.01 });
-        lightFolder.addBinding(this._params, 'rimHeight', { min: 0, max: 30, step: 0.5 });
         lightFolder.addBinding(this._params, 'revealNear', { min: 0, max: 300, step: 5 });
         lightFolder.addBinding(this._params, 'revealFar', { min: 0, max: 600, step: 5 });
-        lightFolder.addBinding(this._params, 'falloffPower', { min: 0.5, max: 6, step: 0.1 });
+        const detailsFolder = lightFolder.addFolder({ title: 'Details', expanded: false });
+        detailsFolder.addBinding(this._params, 'rimThreshold', { min: 0, max: 1, step: 0.01 });
+        detailsFolder.addBinding(this._params, 'rimHeight', { min: 0, max: 30, step: 0.5 });
+        detailsFolder.addBinding(this._params, 'falloffPower', { min: 0.5, max: 6, step: 0.1 });
         lightFolder.on('change', () => this._applyParams());
     }
 

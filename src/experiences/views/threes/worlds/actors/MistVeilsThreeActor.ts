@@ -1,3 +1,5 @@
+import { DebugSectionId } from '@/constants/DebugSectionId';
+import DebugManager from '@/managers/DebugManager';
 import { ThreeLayerId } from '@/constants/ThreeLayerId';
 import { ZoneId } from '@/constants/ZoneId';
 import ViewpointModel from '@/models/ViewpointModel';
@@ -231,31 +233,42 @@ export default class MistVeilsThreeActor extends ThreeActorBase {
         const veilsFolder = folder.addFolder({ title: 'Mist Veils', expanded: false });
         super.setupDebug(veilsFolder);
         veilsFolder.addBinding(this._sprite, 'visible');
-        veilsFolder.addBinding(this._sprite, 'count', { min: 0, max: MistVeilsThreeActor._COUNT, step: 1 });
-        veilsFolder.addBinding(this._color, 'value', { label: 'color', color: { type: 'float' } });
-        veilsFolder.addBinding(this._opacity, 'value', { label: 'opacity', min: 0, max: 1, step: 0.01 });
-        veilsFolder.addBinding(this._ambientVisibility, 'value', {
+        this._setupSeaDebug();
+        this._setupFogZoneDebug();
+    }
+
+    private _setupSeaDebug(): void {
+        const seaFolder = DebugManager.getSectionFolder(DebugSectionId.SEA, 'Mist veils');
+        seaFolder.addBinding(this._color, 'value', { label: 'color', color: { type: 'float' } });
+        seaFolder.addBinding(this._opacity, 'value', { label: 'opacity', min: 0, max: 1, step: 0.01 });
+        seaFolder.addBinding(this._sprite, 'count', { min: 0, max: MistVeilsThreeActor._COUNT, step: 1 });
+        seaFolder.addBinding(this._params, 'minSize', { min: 1, max: 80, step: 1 });
+        seaFolder.addBinding(this._params, 'maxSize', { min: 1, max: 80, step: 1 });
+        seaFolder.addBinding(this._ambientVisibility, 'value', {
             label: 'ambientVisibility',
             min: 0,
             max: 1,
             step: 0.01,
         });
-        veilsFolder.addBinding(this._nearFadeStart, 'value', { label: 'nearFadeStart', min: 0, max: 30, step: 0.5 });
-        veilsFolder.addBinding(this._nearFadeEnd, 'value', { label: 'nearFadeEnd', min: 0, max: 60, step: 0.5 });
-        veilsFolder.addBinding(this._nearCullRatio, 'value', { label: 'nearCullRatio', min: 0, max: 1, step: 0.01 });
-        veilsFolder.addBinding(this._softDistance, 'value', { label: 'softDistance', min: 0.1, max: 10, step: 0.1 });
-        veilsFolder.addBinding(this._glareStrength, 'value', { label: 'glareStrength', min: 0, max: 10, step: 0.1 });
-        veilsFolder.addBinding(this._glareDistance, 'value', { label: 'glareDistance', min: 1, max: 40, step: 0.5 });
-        veilsFolder.addBinding(this._params, 'minSize', { min: 1, max: 80, step: 1 });
-        veilsFolder.addBinding(this._params, 'maxSize', { min: 1, max: 80, step: 1 });
-        veilsFolder.addBinding(this._params, 'ahead', { min: 0, max: 80, step: 1 });
-        veilsFolder.addBinding(this._params, 'minRadius', { min: 0, max: 120, step: 1 });
-        veilsFolder.addBinding(this._params, 'maxRadius', { min: 1, max: 120, step: 1 });
-        veilsFolder.addBinding(this._params, 'minHeight', { min: -2, max: 20, step: 0.1 });
-        veilsFolder.addBinding(this._params, 'maxHeight', { min: -2, max: 20, step: 0.1 });
-        veilsFolder.addBinding(this._params, 'recycleDistance', { min: 10, max: 200, step: 1 });
-        veilsFolder.addBinding(this._params, 'behind', { min: 0, max: 100, step: 1 });
-        veilsFolder.addBinding(this._params, 'drift', { min: 0, max: 5, step: 0.05 });
-        veilsFolder.addBinding(this._params, 'fogZoneOpacity', { min: 1, max: 10, step: 0.1 });
+        seaFolder.addBinding(this._glareStrength, 'value', { label: 'glareStrength', min: 0, max: 10, step: 0.1 });
+        seaFolder.addBinding(this._params, 'drift', { min: 0, max: 5, step: 0.05 });
+        const detailsFolder = seaFolder.addFolder({ title: 'Details', expanded: false });
+        detailsFolder.addBinding(this._nearFadeStart, 'value', { label: 'nearFadeStart', min: 0, max: 30, step: 0.5 });
+        detailsFolder.addBinding(this._nearFadeEnd, 'value', { label: 'nearFadeEnd', min: 0, max: 60, step: 0.5 });
+        detailsFolder.addBinding(this._nearCullRatio, 'value', { label: 'nearCullRatio', min: 0, max: 1, step: 0.01 });
+        detailsFolder.addBinding(this._softDistance, 'value', { label: 'softDistance', min: 0.1, max: 10, step: 0.1 });
+        detailsFolder.addBinding(this._glareDistance, 'value', { label: 'glareDistance', min: 1, max: 40, step: 0.5 });
+        detailsFolder.addBinding(this._params, 'ahead', { min: 0, max: 80, step: 1 });
+        detailsFolder.addBinding(this._params, 'minRadius', { min: 0, max: 120, step: 1 });
+        detailsFolder.addBinding(this._params, 'maxRadius', { min: 1, max: 120, step: 1 });
+        detailsFolder.addBinding(this._params, 'minHeight', { min: -2, max: 20, step: 0.1 });
+        detailsFolder.addBinding(this._params, 'maxHeight', { min: -2, max: 20, step: 0.1 });
+        detailsFolder.addBinding(this._params, 'recycleDistance', { min: 10, max: 200, step: 1 });
+        detailsFolder.addBinding(this._params, 'behind', { min: 0, max: 100, step: 1 });
+    }
+
+    private _setupFogZoneDebug(): void {
+        const fogFolder = DebugManager.getSectionFolder(DebugSectionId.FOG, 'Mist veils');
+        fogFolder.addBinding(this._params, 'fogZoneOpacity', { min: 1, max: 10, step: 0.1 });
     }
 }

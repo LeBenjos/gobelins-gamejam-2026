@@ -1,6 +1,8 @@
 import { AssetId } from '@/constants/AssetId';
+import { DebugSectionId } from '@/constants/DebugSectionId';
 import { GhostPhase } from '@/constants/GhostPhase';
 import { Object3DId } from '@/constants/Object3DId';
+import DebugManager from '@/managers/DebugManager';
 import ThreeAssetManager from '@/managers/threes/ThreeAssetManager';
 import SmokeThreeMaterial, { type SmokeThreeMaterialParameters } from '@/materials/threes/smokes/SmokeThreeMaterial';
 import GhostsModel, { type Ghost } from '@/models/GhostsModel';
@@ -363,43 +365,54 @@ export default class GhostsThreeActor extends ThreeActorBase {
     }
 
     public override setupDebug(folder: FolderApi): void {
-        const ghostsFolder = folder.addFolder({ title: 'Ghosts', expanded: false });
-        super.setupDebug(ghostsFolder);
-        ghostsFolder.addBinding(this._params, 'scale', { min: 0.5, max: 6, step: 0.1 });
-        ghostsFolder.addBinding(this._params, 'hoverHeight', { min: -2, max: 3, step: 0.05 });
-        ghostsFolder.addBinding(this._params, 'bobHeight', { min: 0, max: 2, step: 0.05 });
-        ghostsFolder.addBinding(this._params, 'bobSpeed', { min: 0, max: 5, step: 0.05 });
-        ghostsFolder.addBinding(this._params, 'rollAngle', { min: 0, max: 30, step: 0.5 });
-        ghostsFolder.addBinding(this._params, 'smokeRate', { min: 0, max: 120, step: 1 });
-        ghostsFolder.addBinding(this._params, 'smokeBurnRate', { min: 0, max: 10, step: 0.1 });
-        ghostsFolder.addBinding(this._params, 'smokeHalfLength', { min: 0, max: 6, step: 0.1 });
-        ghostsFolder.addBinding(this._params, 'smokeHalfWidth', { min: 0, max: 3, step: 0.05 });
-        ghostsFolder.addBinding(this._params, 'smokeMinHeight', { min: -1, max: 5, step: 0.05 });
-        ghostsFolder.addBinding(this._params, 'smokeMaxHeight', { min: -1, max: 6, step: 0.05 });
-        ghostsFolder.addBinding(this._params, 'smokeVelocityShare', { min: 0, max: 1, step: 0.01 });
-        ghostsFolder.addBinding(this._params, 'smokeSpread', { min: 0, max: 3, step: 0.05 });
-        ghostsFolder.addBinding(this._params, 'smokeMinSize', { min: 0.1, max: 6, step: 0.05 });
-        ghostsFolder.addBinding(this._params, 'smokeMaxSize', { min: 0.1, max: 8, step: 0.05 });
-        this._smokeMaterial.setupDebug(ghostsFolder, 'Smoke');
-        ghostsFolder.addBinding(this._glowColor, 'value', { label: 'glowColor', color: { type: 'float' } });
-        ghostsFolder.addBinding(this._bodyColor, 'value', { label: 'bodyColor', color: { type: 'float' } });
-        this._bindUniform(ghostsFolder, this._litStrength, 'litStrength', 5);
-        this._bindUniform(ghostsFolder, this._rimWeight, 'rimWeight', 1);
-        this._bindUniform(ghostsFolder, this._visibleLight, 'visibleLight', 1);
-        this._bindUniform(ghostsFolder, this._tatterScale, 'tatterScale', 20);
-        this._bindUniform(ghostsFolder, this._riseSpeed, 'riseSpeed', 5);
-        this._bindUniform(ghostsFolder, this._edgeTatter, 'edgeTatter', 2);
-        this._bindUniform(ghostsFolder, this._topTatter, 'topTatter', 2);
-        this._bindUniform(ghostsFolder, this._tatterSoftness, 'tatterSoftness', 1);
-        this._bindUniform(ghostsFolder, this._swayAmount, 'swayAmount', 0.5);
-        this._bindUniform(ghostsFolder, this._swayFrequency, 'swayFrequency', 20);
-        this._bindUniform(ghostsFolder, this._swaySpeed, 'swaySpeed', 10);
-        this._bindUniform(ghostsFolder, this._exposedSway, 'exposedSway', 10);
-        this._bindUniform(ghostsFolder, this._trail, 'trail', 1);
-        this._bindUniform(ghostsFolder, this._dissolveScale, 'dissolveScale', 30);
-        this._bindUniform(ghostsFolder, this._burnWidth, 'burnWidth', 0.5);
-        this._bindUniform(ghostsFolder, this._burnStrength, 'burnStrength', 10);
-        this._bindUniform(ghostsFolder, this._revealStrength, 'revealStrength', 5);
-        this._bindUniform(ghostsFolder, this._waterlineHeight, 'waterlineHeight', 5);
+        super.setupDebug(folder);
+        this._setupBodyDebug(DebugManager.getSectionFolder(DebugSectionId.GHOSTS, 'Ghost ships'));
+        this._setupSmokeDebug(DebugManager.getSectionFolder(DebugSectionId.GHOSTS, 'Smoke'));
+    }
+
+    private _setupBodyDebug(folder: FolderApi): void {
+        folder.addBinding(this._bodyColor, 'value', { label: 'bodyColor', color: { type: 'float' } });
+        folder.addBinding(this._glowColor, 'value', { label: 'glowColor', color: { type: 'float' } });
+        folder.addBinding(this._params, 'scale', { min: 0.5, max: 6, step: 0.1 });
+        this._bindUniform(folder, this._litStrength, 'litStrength', 5);
+        this._bindUniform(folder, this._rimWeight, 'rimWeight', 1);
+        this._bindUniform(folder, this._visibleLight, 'visibleLight', 1);
+        folder.addBinding(this._params, 'hoverHeight', { min: -2, max: 3, step: 0.05 });
+        folder.addBinding(this._params, 'bobHeight', { min: 0, max: 2, step: 0.05 });
+        folder.addBinding(this._params, 'bobSpeed', { min: 0, max: 5, step: 0.05 });
+        folder.addBinding(this._params, 'rollAngle', { min: 0, max: 30, step: 0.5 });
+        const tatterFolder = folder.addFolder({ title: 'Tatters', expanded: false });
+        this._bindUniform(tatterFolder, this._tatterScale, 'tatterScale', 20);
+        this._bindUniform(tatterFolder, this._riseSpeed, 'riseSpeed', 5);
+        this._bindUniform(tatterFolder, this._edgeTatter, 'edgeTatter', 2);
+        this._bindUniform(tatterFolder, this._topTatter, 'topTatter', 2);
+        this._bindUniform(tatterFolder, this._tatterSoftness, 'tatterSoftness', 1);
+        this._bindUniform(tatterFolder, this._trail, 'trail', 1);
+        const swayFolder = folder.addFolder({ title: 'Sway', expanded: false });
+        this._bindUniform(swayFolder, this._swayAmount, 'swayAmount', 0.5);
+        this._bindUniform(swayFolder, this._swayFrequency, 'swayFrequency', 20);
+        this._bindUniform(swayFolder, this._swaySpeed, 'swaySpeed', 10);
+        this._bindUniform(swayFolder, this._exposedSway, 'exposedSway', 10);
+        const burnFolder = folder.addFolder({ title: 'Burn', expanded: false });
+        this._bindUniform(burnFolder, this._burnStrength, 'burnStrength', 10);
+        this._bindUniform(burnFolder, this._burnWidth, 'burnWidth', 0.5);
+        this._bindUniform(burnFolder, this._revealStrength, 'revealStrength', 5);
+        this._bindUniform(burnFolder, this._dissolveScale, 'dissolveScale', 30);
+        this._bindUniform(burnFolder, this._waterlineHeight, 'waterlineHeight', 5);
+    }
+
+    private _setupSmokeDebug(folder: FolderApi): void {
+        this._smokeMaterial.setupDebug(folder);
+        folder.addBinding(this._params, 'smokeRate', { min: 0, max: 120, step: 1 });
+        folder.addBinding(this._params, 'smokeBurnRate', { min: 0, max: 10, step: 0.1 });
+        folder.addBinding(this._params, 'smokeMinSize', { min: 0.1, max: 6, step: 0.05 });
+        folder.addBinding(this._params, 'smokeMaxSize', { min: 0.1, max: 8, step: 0.05 });
+        const emitterFolder = folder.addFolder({ title: 'Emitter details', expanded: false });
+        emitterFolder.addBinding(this._params, 'smokeHalfLength', { min: 0, max: 6, step: 0.1 });
+        emitterFolder.addBinding(this._params, 'smokeHalfWidth', { min: 0, max: 3, step: 0.05 });
+        emitterFolder.addBinding(this._params, 'smokeMinHeight', { min: -1, max: 5, step: 0.05 });
+        emitterFolder.addBinding(this._params, 'smokeMaxHeight', { min: -1, max: 6, step: 0.05 });
+        emitterFolder.addBinding(this._params, 'smokeVelocityShare', { min: 0, max: 1, step: 0.01 });
+        emitterFolder.addBinding(this._params, 'smokeSpread', { min: 0, max: 3, step: 0.05 });
     }
 }

@@ -2,6 +2,8 @@ import ThreeBehaviorBase from '@/behaviors/threes/bases/ThreeBehaviorBase';
 import BoatModel from '@/models/BoatModel';
 import TyphoonModel from '@/models/TyphoonModel';
 import { MathUtils } from 'three';
+import { DebugSectionId } from '@/constants/DebugSectionId';
+import DebugManager from '@/managers/DebugManager';
 import type { FolderApi } from 'tweakpane';
 
 interface BoatSinkParams {
@@ -47,10 +49,16 @@ export default class BoatSinkThreeBehavior extends ThreeBehaviorBase {
     public override setupDebug(folder: FolderApi): void {
         const sinkFolder = folder.addFolder({ title: 'Boat Sink Behavior', expanded: false });
         sinkFolder.addBinding(this, 'isEnabled');
-        sinkFolder.addBinding(this._params, 'settleDepth', { min: 0, max: 2, step: 0.05 });
+        this._setupSinkDebug(DebugManager.getSectionFolder(DebugSectionId.SHIPWRECK, 'Boat breaking'));
+    }
+
+    private _setupSinkDebug(folder: FolderApi): void {
+        const sinkFolder = folder.addFolder({ title: 'Sinking', expanded: false });
         sinkFolder.addBinding(this._params, 'depth', { min: 0, max: 15, step: 0.1 });
         sinkFolder.addBinding(this._params, 'roll', { min: -90, max: 90, step: 1 });
-        sinkFolder.addBinding(this._params, 'rollEnd', { min: 0.05, max: 1, step: 0.05 });
         sinkFolder.addBinding(this._params, 'whirlpoolTurns', { min: -10, max: 10, step: 0.5 });
+        const detailsFolder = sinkFolder.addFolder({ title: 'Details', expanded: false });
+        detailsFolder.addBinding(this._params, 'settleDepth', { min: 0, max: 2, step: 0.05 });
+        detailsFolder.addBinding(this._params, 'rollEnd', { min: 0.05, max: 1, step: 0.05 });
     }
 }
