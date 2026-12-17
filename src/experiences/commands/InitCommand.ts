@@ -15,6 +15,7 @@ import GameModel from '@/models/GameModel';
 import AmbienceRegistry from '@/registries/AmbienceRegistry';
 import MusicRegistry from '@/registries/MusicRegistry';
 import SoundRegistry from '@/registries/SoundRegistry';
+import ZoneRegistry from '@/registries/ZoneRegistry';
 import ThreeRaycasterManager from '@/managers/threes/ThreeRaycasterManager';
 import TickerManager from '@/managers/TickerManager';
 import { AssetUtils } from '@benjos/cookware';
@@ -44,6 +45,7 @@ class InitCommand {
         SoundRegistry.init();
         MusicRegistry.init();
         AmbienceRegistry.init();
+        ZoneRegistry.init();
     }
 
     private _initModels(): void {
