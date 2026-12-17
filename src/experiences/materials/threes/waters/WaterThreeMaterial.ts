@@ -12,6 +12,8 @@ import {
     atan,
     cameraPosition,
     cos,
+    dFdx,
+    dFdy,
     float,
     Fn,
     If,
@@ -80,6 +82,8 @@ interface WaterLook {
     collarStart: number;
     collarEnd: number;
     minBreakup: number;
+    flowTiles: number;
+    flowSpeed: number;
 }
 
 type WaterLookUniforms = Record<keyof WaterLook, UniformNode<'float', number>>;
@@ -102,7 +106,8 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
     private static readonly _MIN_LIT: number = 0.001;
     private static readonly _MIN_VIEW_HALF_SQUARED: number = 0.05;
     private static readonly _VISIBILITY_FACTOR: number = 0.25;
-    private static readonly _WHIRLPOOL_MIN_DISTANCE: number = 0.01;
+    private static readonly _WHIRLPOOL_MIN_DISTANCE_SQUARED: number = 0.0001;
+    private static readonly _TURN: number = Math.PI * 2;
     private static readonly _DEFAULT_LOOK: WaterLook = {
         mistSourceRatio: 0.8,
         streakHeight: 3,
@@ -136,6 +141,8 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
         collarStart: 1.2,
         collarEnd: 2.8,
         minBreakup: 0.4,
+        flowTiles: 9,
+        flowSpeed: 0.3,
     };
     private static readonly _DEFAULT_WHIRLPOOL_SPIN: number = 1.5;
     private static readonly _DEFAULT_WHIRLPOOL_TWIST: number = 25;
@@ -259,10 +266,12 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
 
     private _generateFoamNode(foamMap: Texture): Node<'float'> {
         const drift = vec2(0, this._waves.timeNode.mul(this._look.foamDriftSpeed));
-        const breakup = texture(foamMap, this._gridXZ.mul(this._look.foamTilesPerMeter).add(drift)).r;
+        const seaBreakup = texture(foamMap, this._gridXZ.mul(this._look.foamTilesPerMeter).add(drift)).r;
+        const band = this._generateWhirlpoolBandNode();
+        const breakup = mix(seaBreakup, this._generateWhirlpoolBreakupNode(foamMap, band), this._whirlpoolArea);
         const fold = vertexStage(this._waveSurface.fold)
             .add(breakup.sub(0.5).mul(this._look.foamBreakup))
-            .add(this._generateWhirlpoolFoamNode(foamMap, drift));
+            .add(this._generateWhirlpoolFoamNode(band, breakup));
         return smoothstep(this._foamThreshold, this._foamThreshold.add(this._look.foamSoftness), fold);
     }
 
@@ -277,26 +286,48 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
         return inner.mul(outer).mul(whirlpool.w);
     }
 
-    private _generateWhirlpoolFoamNode(foamMap: Texture, drift: Node<'vec2'>): Node<'float'> {
-        const whirlpool = this._waves.whirlpoolNode;
-        const offset = this._gridXZ.sub(whirlpool.xy);
-        const distance = offset.length();
-        const turn = this._waves.timeNode.mul(this._whirlpoolSpin);
-        const streaks = sin(
-            atan(offset.y, offset.x)
-                .mul(this._look.streakCount)
-                .sub(log(distance.max(WaterThreeMaterial._WHIRLPOOL_MIN_DISTANCE)).mul(this._whirlpoolTwist))
-                .sub(turn)
-        )
+    private _getWhirlpoolOffsetNode(): Node<'vec2'> {
+        return this._gridXZ.sub(this._waves.whirlpoolNode.xy);
+    }
+
+    private _getWhirlpoolDistanceSquaredNode(offset: Node<'vec2'>): Node<'float'> {
+        return offset.dot(offset).max(WaterThreeMaterial._WHIRLPOOL_MIN_DISTANCE_SQUARED);
+    }
+
+    private _generateWhirlpoolBandNode(): Node<'float'> {
+        const offset = this._getWhirlpoolOffsetNode();
+        const logDistance = log(this._getWhirlpoolDistanceSquaredNode(offset)).mul(0.5);
+        return atan(offset.y, offset.x)
+            .mul(this._look.streakCount)
+            .sub(logDistance.mul(this._whirlpoolTwist))
+            .sub(this._waves.timeNode.mul(this._whirlpoolSpin))
+            .div(WaterThreeMaterial._TURN);
+    }
+
+    private _generateWhirlpoolBreakupNode(foamMap: Texture, band: Node<'float'>): Node<'float'> {
+        const offset = this._getWhirlpoolOffsetNode();
+        const distanceSquared = this._getWhirlpoolDistanceSquaredNode(offset);
+        const along = log(distanceSquared)
             .mul(0.5)
-            .add(0.5);
-        const rotation = turn.div(this._look.streakCount).negate();
-        const cosine = cos(rotation);
-        const sine = sin(rotation);
-        const source = whirlpool.xy.add(
-            vec2(offset.x.mul(cosine).sub(offset.y.mul(sine)), offset.x.mul(sine).add(offset.y.mul(cosine)))
-        );
-        const breakup = texture(foamMap, source.mul(this._look.foamTilesPerMeter).add(drift)).r;
+            .mul(this._look.flowTiles)
+            .add(this._waves.timeNode.mul(this._look.flowSpeed));
+        const radial = offset.div(distanceSquared);
+        const alongSlope = radial.mul(this._look.flowTiles);
+        const bandSlope = vec2(radial.y.negate(), radial.x)
+            .mul(this._look.streakCount)
+            .sub(radial.mul(this._whirlpoolTwist))
+            .div(WaterThreeMaterial._TURN);
+        const stepX = dFdx(this._gridXZ);
+        const stepY = dFdy(this._gridXZ);
+        return texture(foamMap, vec2(along, band)).grad(
+            vec2(alongSlope.dot(stepX), bandSlope.dot(stepX)),
+            vec2(alongSlope.dot(stepY), bandSlope.dot(stepY))
+        ).r;
+    }
+
+    private _generateWhirlpoolFoamNode(band: Node<'float'>, breakup: Node<'float'>): Node<'float'> {
+        const distance = this._getWhirlpoolOffsetNode().length();
+        const streaks = sin(band.mul(WaterThreeMaterial._TURN)).mul(0.5).add(0.5);
         const collar = float(1)
             .sub(
                 smoothstep(
@@ -538,6 +569,8 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
         this._addLookBinding(whirlpoolFolder, 'outerEnd', 0, 1.5, 0.01);
         this._addLookBinding(whirlpoolFolder, 'collarStart', 0, 6, 0.05);
         this._addLookBinding(whirlpoolFolder, 'collarEnd', 0, 8, 0.05);
+        this._addLookBinding(whirlpoolFolder, 'flowTiles', 0, 30, 0.1);
+        this._addLookBinding(whirlpoolFolder, 'flowSpeed', -2, 2, 0.01);
     }
 
     public get deepColor(): Color {
