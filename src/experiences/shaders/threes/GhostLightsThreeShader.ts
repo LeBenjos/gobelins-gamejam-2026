@@ -1,9 +1,10 @@
+import { DebugSectionId } from '@/constants/DebugSectionId';
+import DebugManager from '@/managers/DebugManager';
 import { GhostPhase } from '@/constants/GhostPhase';
 import GhostsModel, { type Ghost } from '@/models/GhostsModel';
 import { Vector3 } from 'three';
 import { float, renderGroup, smoothstep, uniform } from 'three/tsl';
 import type { Node, UniformNode } from 'three/webgpu';
-import type { FolderApi } from 'tweakpane';
 
 interface GhostLightsParams {
     radius: number;
@@ -59,11 +60,20 @@ export default class GhostLightsThreeShader {
         light.set(ghost.x, ghost.z, strength);
     }
 
-    public setupDebug(folder: FolderApi): void {
-        const lightsFolder = folder.addFolder({ title: 'Ghost Lights', expanded: false });
-        lightsFolder.addBinding(this._params, 'radius', { min: 0.5, max: 20, step: 0.5 });
-        lightsFolder.addBinding(this._params, 'intensity', { min: 0, max: 3, step: 0.01 });
-        lightsFolder.addBinding(this._params, 'falloffPower', { min: 0.5, max: 6, step: 0.05 });
-        lightsFolder.on('change', () => this._applyParams());
+    private readonly _onParamChange = (): void => {
+        this._applyParams();
+    };
+
+    public setupDebug(): void {
+        const glowFolder = DebugManager.getSectionFolder(DebugSectionId.GHOSTS, 'Glow on the water');
+        glowFolder
+            .addBinding(this._params, 'intensity', { min: 0, max: 3, step: 0.01 })
+            .on('change', this._onParamChange);
+        glowFolder
+            .addBinding(this._params, 'radius', { min: 0.5, max: 20, step: 0.5 })
+            .on('change', this._onParamChange);
+        const detailsFolder = glowFolder.addFolder({ title: 'Details', expanded: false });
+        detailsFolder.addBinding(this._params, 'falloffPower', { min: 0.5, max: 6, step: 0.05 });
+        detailsFolder.on('change', this._onParamChange);
     }
 }

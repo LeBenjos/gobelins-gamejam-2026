@@ -1,8 +1,9 @@
+import { DebugSectionId } from '@/constants/DebugSectionId';
+import DebugManager from '@/managers/DebugManager';
 import HornModel from '@/models/HornModel';
 import { Color, MathUtils, Vector2 } from 'three';
 import { float, renderGroup, smoothstep, step, uniform } from 'three/tsl';
 import type { Node, UniformNode } from 'three/webgpu';
-import type { FolderApi } from 'tweakpane';
 
 interface HornRevealParams {
     frontWidth: number;
@@ -89,16 +90,31 @@ export default class HornThreeShader {
         this._waveFade.value = this._getWaveFade();
     }
 
-    public setupDebug(folder: FolderApi): void {
-        const revealFolder = folder.addFolder({ title: 'Horn Reveal', expanded: false });
-        revealFolder.addBinding(this._params, 'frontWidth', { min: 0.5, max: 40, step: 0.5 });
-        revealFolder.addBinding(this._params, 'frontStrength', { min: 0, max: 5, step: 0.05 });
-        revealFolder.addBinding(this._params, 'edgeFade', { min: 0, max: 1, step: 0.01 });
-        revealFolder.addBinding(this._params, 'waveWidth', { min: 0.05, max: 10, step: 0.05 });
-        revealFolder.addBinding(this._params, 'waveTrail', { min: 0.1, max: 30, step: 0.1 });
-        revealFolder.addBinding(this._params, 'waveTrailStrength', { min: 0, max: 2, step: 0.01 });
-        revealFolder.addBinding(this._params, 'waveIntensity', { min: 0, max: 10, step: 0.05 });
-        revealFolder.addBinding(this._waveColor, 'value', { label: 'waveColor', color: { type: 'float' } });
-        revealFolder.on('change', () => this._applyParams());
+    private readonly _onParamChange = (): void => {
+        this._applyParams();
+    };
+
+    public setupDebug(): void {
+        const waveFolder = DebugManager.getSectionFolder(DebugSectionId.SEA, 'Horn wave');
+        waveFolder
+            .addBinding(this._waveColor, 'value', { label: 'waveColor', color: { type: 'float' } })
+            .on('change', this._onParamChange);
+        waveFolder
+            .addBinding(this._params, 'waveIntensity', { min: 0, max: 10, step: 0.05 })
+            .on('change', this._onParamChange);
+        waveFolder
+            .addBinding(this._params, 'frontStrength', { min: 0, max: 5, step: 0.05 })
+            .on('change', this._onParamChange);
+        waveFolder
+            .addBinding(this._params, 'waveWidth', { min: 0.05, max: 10, step: 0.05 })
+            .on('change', this._onParamChange);
+        waveFolder
+            .addBinding(this._params, 'waveTrail', { min: 0.1, max: 30, step: 0.1 })
+            .on('change', this._onParamChange);
+        const detailsFolder = waveFolder.addFolder({ title: 'Wave details', expanded: false });
+        detailsFolder.addBinding(this._params, 'frontWidth', { min: 0.5, max: 40, step: 0.5 });
+        detailsFolder.addBinding(this._params, 'edgeFade', { min: 0, max: 1, step: 0.01 });
+        detailsFolder.addBinding(this._params, 'waveTrailStrength', { min: 0, max: 2, step: 0.01 });
+        detailsFolder.on('change', this._onParamChange);
     }
 }

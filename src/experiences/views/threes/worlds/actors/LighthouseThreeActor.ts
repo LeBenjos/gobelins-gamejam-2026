@@ -1,9 +1,11 @@
 import SpatialSoundThreeBehavior from '@/behaviors/threes/SpatialSoundThreeBehavior';
 import SpinThreeBehavior from '@/behaviors/threes/SpinThreeBehavior';
 import { AssetId } from '@/constants/AssetId';
+import { DebugSectionId } from '@/constants/DebugSectionId';
 import { Object3DId } from '@/constants/Object3DId';
 import { SoundId } from '@/constants/SoundId';
 import { ZoneId } from '@/constants/ZoneId';
+import DebugManager from '@/managers/DebugManager';
 import BeamThreeMaterial, { type BeamThreeMaterialParameters } from '@/materials/threes/beams/BeamThreeMaterial';
 import ToonThreeMaterial, { type ToonThreeMaterialParameters } from '@/materials/threes/toons/ToonThreeMaterial';
 import GameModel from '@/models/GameModel';
@@ -335,71 +337,98 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
     public override setupDebug(folder: FolderApi): void {
         const lighthouseFolder = folder.addFolder({ title: 'Lighthouse', expanded: false });
         super.setupDebug(lighthouseFolder);
-        this._towerMaterial.setupDebug(lighthouseFolder, 'Tower material');
-        this._rockMaterial.setupDebug(lighthouseFolder, 'Rock material');
-        this._light.setupDebug(lighthouseFolder);
-        lighthouseFolder.addBinding(this._haloSize, 'value', { label: 'haloSize', min: 0.01, max: 0.3, step: 0.005 });
-        lighthouseFolder.addBinding(this._haloOffset, 'value', { label: 'haloOffset', min: 0, max: 100, step: 1 });
-        lighthouseFolder.addBinding(this._haloMaxCameraShare, 'value', {
-            label: 'haloMaxCameraShare',
-            min: 0,
-            max: 1,
-            step: 0.01,
-        });
-        lighthouseFolder
+        this._setupWhiteLightDebug(DebugManager.getSectionFolder(DebugSectionId.MENU, 'Lighthouse'));
+        const seaFolder = DebugManager.getSectionFolder(DebugSectionId.SEA, 'Lighthouse');
+        this._towerMaterial.setupDebug(seaFolder, 'Tower');
+        this._rockMaterial.setupDebug(seaFolder, 'Rock');
+        this._setupRedLightDebug(seaFolder);
+        this._setupBeamsDebug(seaFolder);
+        this._setupFogZoneDebug(DebugManager.getSectionFolder(DebugSectionId.FOG, 'Lighthouse'));
+    }
+
+    private _setupWhiteLightDebug(folder: FolderApi): void {
+        const whiteLightFolder = folder.addFolder({ title: 'White light (menu)', expanded: false });
+        whiteLightFolder
+            .addBinding({ color: this._litLightColor }, 'color', { label: 'litLightColor', color: { type: 'float' } })
+            .on('change', () => this._applyLightColor());
+    }
+
+    private _setupRedLightDebug(folder: FolderApi): void {
+        const redLightFolder = folder.addFolder({ title: 'Red light', expanded: false });
+        redLightFolder
             .addBinding({ color: this._stormLightColor }, 'color', {
                 label: 'stormLightColor',
                 color: { type: 'float' },
             })
             .on('change', () => this._applyLightColor());
-        lighthouseFolder
-            .addBinding({ color: this._litLightColor }, 'color', { label: 'litLightColor', color: { type: 'float' } })
-            .on('change', () => this._applyLightColor());
-        lighthouseFolder.addBinding(this._fogZoneParams, 'beamVisibility', {
-            label: 'fogZoneBeamVisibility',
+        redLightFolder.addBinding(this._haloSize, 'value', { label: 'haloSize', min: 0.01, max: 0.3, step: 0.005 });
+        this._light.setupDebug(redLightFolder);
+        const detailsFolder = redLightFolder.addFolder({ title: 'Halo details', expanded: false });
+        detailsFolder.addBinding(this._haloOffset, 'value', { label: 'haloOffset', min: 0, max: 100, step: 1 });
+        detailsFolder.addBinding(this._haloMaxCameraShare, 'value', {
+            label: 'haloMaxCameraShare',
             min: 0,
             max: 1,
             step: 0.01,
         });
-        lighthouseFolder.addBinding(this._fogZoneParams, 'beamCoreVisibility', {
-            label: 'fogZoneBeamCoreVisibility',
-            min: 0,
-            max: 1,
-            step: 0.01,
-        });
-        lighthouseFolder.addBinding(this._fogZoneParams, 'haloVisibility', {
-            label: 'fogZoneHaloVisibility',
-            min: 0,
-            max: 1,
-            step: 0.01,
-        });
-        const beamFolder = lighthouseFolder.addFolder({ title: 'Beams', expanded: false });
+    }
+
+    private _setupBeamsDebug(folder: FolderApi): void {
+        const beamFolder = folder.addFolder({ title: 'Beams', expanded: false });
+        beamFolder.addBinding(this._beamParams, 'intensity', { min: 0, max: 2, step: 0.01 });
+        beamFolder.addBinding(this._beamParams, 'coreStrength', { min: 0, max: 10, step: 0.1 });
+        beamFolder.addBinding(this._beamMaterial.mist, 'value', { label: 'mist', min: 0, max: 1, step: 0.01 });
         beamFolder.addBinding(this._beamParams, 'length', { min: 100, max: 3000, step: 10 });
         beamFolder.addBinding(this._beamParams, 'halfAngle', { min: 0.2, max: 10, step: 0.1 });
         beamFolder.addBinding(this._beamParams, 'tilt', { min: -10, max: 10, step: 0.1 });
-        beamFolder.on('change', () => this._applyBeamParams(this._beams));
-        beamFolder.addBinding(this._beamParams, 'intensity', { min: 0, max: 2, step: 0.01 });
-        beamFolder.addBinding(this._beamMaterial.lengthFalloff, 'value', {
+        this._beamSpinBehavior.setupTurnDebug(beamFolder);
+        const detailsFolder = beamFolder.addFolder({ title: 'Details', expanded: false });
+        detailsFolder.addBinding(this._beamMaterial.lengthFalloff, 'value', {
             label: 'lengthFalloff',
             min: 0.05,
             max: 4,
             step: 0.05,
         });
-        beamFolder.addBinding(this._beamMaterial.edgeFalloff, 'value', {
+        detailsFolder.addBinding(this._beamMaterial.edgeFalloff, 'value', {
             label: 'edgeFalloff',
             min: 0.1,
             max: 8,
             step: 0.1,
         });
-        beamFolder.addBinding(this._beamMaterial.coreFalloff, 'value', {
+        detailsFolder.addBinding(this._beamMaterial.coreFalloff, 'value', {
             label: 'coreFalloff',
             min: 1,
             max: 40,
             step: 0.5,
         });
-        beamFolder.addBinding(this._beamParams, 'coreStrength', { min: 0, max: 10, step: 0.1 });
-        beamFolder.addBinding(this._beamMaterial.mist, 'value', { label: 'mist', min: 0, max: 1, step: 0.01 });
-        beamFolder.addBinding(this._beamMistScale, 'value', { label: 'mistScale', min: 0.001, max: 0.2, step: 0.001 });
-        this._beamMaterial.setupDebug(beamFolder);
+        detailsFolder.addBinding(this._beamMistScale, 'value', {
+            label: 'mistScale',
+            min: 0.001,
+            max: 0.2,
+            step: 0.001,
+        });
+        this._beamMaterial.setupDebug(detailsFolder);
+        beamFolder.on('change', () => this._applyBeamParams(this._beams));
+    }
+
+    private _setupFogZoneDebug(folder: FolderApi): void {
+        folder.addBinding(this._fogZoneParams, 'beamVisibility', {
+            label: 'fogZoneBeamVisibility',
+            min: 0,
+            max: 1,
+            step: 0.01,
+        });
+        folder.addBinding(this._fogZoneParams, 'beamCoreVisibility', {
+            label: 'fogZoneBeamCoreVisibility',
+            min: 0,
+            max: 1,
+            step: 0.01,
+        });
+        folder.addBinding(this._fogZoneParams, 'haloVisibility', {
+            label: 'fogZoneHaloVisibility',
+            min: 0,
+            max: 1,
+            step: 0.01,
+        });
     }
 }

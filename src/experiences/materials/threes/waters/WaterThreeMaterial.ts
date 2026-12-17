@@ -1,3 +1,5 @@
+import { DebugSectionId } from '@/constants/DebugSectionId';
+import DebugManager from '@/managers/DebugManager';
 import type HornThreeShader from '@/shaders/threes/HornThreeShader';
 import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
 import type GhostLightsThreeShader from '@/shaders/threes/GhostLightsThreeShader';
@@ -506,71 +508,87 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
         return this._lampColor.mul(reflection).add(volume).mul(notFoam).add(foamLit);
     }
 
-    public setupDebug(folder: FolderApi): void {
-        this._setupFoamShapeDebug(folder);
-        this._setupStormDebug(folder);
-        this._setupDistanceDebug(folder);
-        this._setupSpecularDebug(folder);
-        this._setupWhirlpoolShapeDebug(folder);
+    public setupDebug(): void {
+        this._setupFoamShapeDebug();
+        this._setupStormDebug();
+        this._setupDistanceDebug();
+        this._setupSpecularDebug();
+        this._setupWhirlpoolShapeDebug();
+        this._setupHornEdgeDebug();
     }
 
     private _addLookBinding(folder: FolderApi, key: keyof WaterLook, min: number, max: number, step: number): void {
         folder.addBinding(this._look[key], 'value', { label: key, min, max, step });
     }
 
-    private _setupFoamShapeDebug(folder: FolderApi): void {
-        const foamFolder = folder.addFolder({ title: 'Foam Shape', expanded: false });
+    private _setupFoamShapeDebug(): void {
+        const seaFolder = DebugManager.getSectionFolder(DebugSectionId.SEA, 'Sea');
+        const foamFolder = seaFolder.addFolder({ title: 'Foam shape', expanded: false });
         this._addLookBinding(foamFolder, 'foamSoftness', 0.01, 1, 0.01);
-        this._addLookBinding(foamFolder, 'foamTilesPerMeter', 0.02, 2, 0.01);
-        this._addLookBinding(foamFolder, 'foamDriftSpeed', 0, 1, 0.01);
         this._addLookBinding(foamFolder, 'foamBreakup', 0, 2, 0.01);
-        this._addLookBinding(foamFolder, 'crestStart', -1, 1, 0.01);
-        this._addLookBinding(foamFolder, 'crestEnd', -1, 2, 0.01);
+        const detailsFolder = foamFolder.addFolder({ title: 'Details', expanded: false });
+        this._addLookBinding(detailsFolder, 'foamTilesPerMeter', 0.02, 2, 0.01);
+        this._addLookBinding(detailsFolder, 'foamDriftSpeed', 0, 1, 0.01);
+        this._addLookBinding(detailsFolder, 'crestStart', -1, 1, 0.01);
+        this._addLookBinding(detailsFolder, 'crestEnd', -1, 2, 0.01);
     }
 
-    private _setupStormDebug(folder: FolderApi): void {
-        const stormFolder = folder.addFolder({ title: 'Storm Response', expanded: false });
-        this._addLookBinding(stormFolder, 'stormSwellStart', 0, 4, 0.05);
-        this._addLookBinding(stormFolder, 'stormSwellEnd', 0, 5, 0.05);
+    private _setupStormDebug(): void {
+        const stormFolder = DebugManager.getSectionFolder(DebugSectionId.SEA, 'Storm');
         this._addLookBinding(stormFolder, 'stormRippleBoost', 0, 3, 0.05);
+        const swellFolder = stormFolder.addFolder({ title: 'Swell response', expanded: false });
+        this._addLookBinding(swellFolder, 'stormSwellStart', 0, 4, 0.05);
+        this._addLookBinding(swellFolder, 'stormSwellEnd', 0, 5, 0.05);
     }
 
-    private _setupDistanceDebug(folder: FolderApi): void {
-        const distanceFolder = folder.addFolder({ title: 'Distance Fade', expanded: false });
+    private _setupDistanceDebug(): void {
+        const seaFolder = DebugManager.getSectionFolder(DebugSectionId.SEA, 'Sea');
+        const distanceFolder = seaFolder.addFolder({ title: 'Distance fade', expanded: false });
         this._addLookBinding(distanceFolder, 'rippleFadeStart', 0, 150, 1);
         this._addLookBinding(distanceFolder, 'rippleFadeEnd', 0, 200, 1);
         this._addLookBinding(distanceFolder, 'roughnessFadeStart', 0, 150, 1);
         this._addLookBinding(distanceFolder, 'roughnessFadeEnd', 0, 200, 1);
-        this._addLookBinding(distanceFolder, 'hornEdgeFade', 0.1, 30, 0.1);
     }
 
-    private _setupSpecularDebug(folder: FolderApi): void {
-        const specularFolder = folder.addFolder({ title: 'Specular', expanded: false });
+    private _setupHornEdgeDebug(): void {
+        const waveFolder = DebugManager.getSectionFolder(DebugSectionId.SEA, 'Horn wave');
+        const edgeFolder = waveFolder.addFolder({ title: 'Water edge fade', expanded: false });
+        this._addLookBinding(edgeFolder, 'hornEdgeFade', 0.1, 30, 0.1);
+    }
+
+    private _setupSpecularDebug(): void {
+        const seaFolder = DebugManager.getSectionFolder(DebugSectionId.SEA, 'Sea');
+        const specularFolder = seaFolder.addFolder({ title: 'Specular', expanded: false });
         specularFolder.addBinding(this._lampColor, 'value', { label: 'lampColor', color: { type: 'float' } });
-        this._addLookBinding(specularFolder, 'mistSourceRatio', 0, 3, 0.01);
         this._addLookBinding(specularFolder, 'streakHeight', 0, 15, 0.1);
-        this._addLookBinding(specularFolder, 'streakSourceRadius', 0, 5, 0.05);
-        this._addLookBinding(specularFolder, 'lanternSourceRadius', 0, 5, 0.05);
-        this._addLookBinding(specularFolder, 'lanternRingRatio', 0, 2, 0.01);
-        this._addLookBinding(specularFolder, 'fresnelBase', 0, 1, 0.005);
-        this._addLookBinding(specularFolder, 'fresnelPower', 0.5, 10, 0.1);
-        this._addLookBinding(specularFolder, 'thicknessBase', 0, 1, 0.01);
+        specularFolder.addBinding(this._mistLobe, 'value', { label: 'mistLobe', min: 0, max: 10, step: 0.05 });
+        specularFolder.addBinding(this._streakLobe, 'value', { label: 'streakLobe', min: 0, max: 10, step: 0.05 });
+        specularFolder.addBinding(this._lanternLobe, 'value', { label: 'lanternLobe', min: 0, max: 2, step: 0.01 });
+        const detailsFolder = specularFolder.addFolder({ title: 'Details', expanded: false });
+        this._addLookBinding(detailsFolder, 'mistSourceRatio', 0, 3, 0.01);
+        this._addLookBinding(detailsFolder, 'streakSourceRadius', 0, 5, 0.05);
+        this._addLookBinding(detailsFolder, 'lanternSourceRadius', 0, 5, 0.05);
+        this._addLookBinding(detailsFolder, 'lanternRingRatio', 0, 2, 0.01);
+        this._addLookBinding(detailsFolder, 'fresnelBase', 0, 1, 0.005);
+        this._addLookBinding(detailsFolder, 'fresnelPower', 0.5, 10, 0.1);
+        this._addLookBinding(detailsFolder, 'thicknessBase', 0, 1, 0.01);
     }
 
-    private _setupWhirlpoolShapeDebug(folder: FolderApi): void {
-        const whirlpoolFolder = folder.addFolder({ title: 'Whirlpool Shape', expanded: false });
-        this._addLookBinding(whirlpoolFolder, 'streakCount', 1, 20, 1);
-        this._addLookBinding(whirlpoolFolder, 'streakLow', 0, 1, 0.01);
-        this._addLookBinding(whirlpoolFolder, 'streakHigh', 0, 1, 0.01);
-        this._addLookBinding(whirlpoolFolder, 'minBreakup', 0, 1, 0.01);
-        this._addLookBinding(whirlpoolFolder, 'eyeStart', 0, 3, 0.01);
-        this._addLookBinding(whirlpoolFolder, 'eyeEnd', 0, 3, 0.01);
-        this._addLookBinding(whirlpoolFolder, 'outerStart', 0, 1.5, 0.01);
-        this._addLookBinding(whirlpoolFolder, 'outerEnd', 0, 1.5, 0.01);
-        this._addLookBinding(whirlpoolFolder, 'collarStart', 0, 6, 0.05);
-        this._addLookBinding(whirlpoolFolder, 'collarEnd', 0, 8, 0.05);
-        this._addLookBinding(whirlpoolFolder, 'flowTiles', 0, 30, 0.1);
-        this._addLookBinding(whirlpoolFolder, 'flowSpeed', -2, 2, 0.01);
+    private _setupWhirlpoolShapeDebug(): void {
+        const whirlpoolsFolder = DebugManager.getSectionFolder(DebugSectionId.TYPHOON, 'Whirlpools');
+        const shapeFolder = whirlpoolsFolder.addFolder({ title: 'Whirlpool shape', expanded: false });
+        this._addLookBinding(shapeFolder, 'streakCount', 1, 20, 1);
+        this._addLookBinding(shapeFolder, 'streakLow', 0, 1, 0.01);
+        this._addLookBinding(shapeFolder, 'streakHigh', 0, 1, 0.01);
+        this._addLookBinding(shapeFolder, 'minBreakup', 0, 1, 0.01);
+        this._addLookBinding(shapeFolder, 'eyeStart', 0, 3, 0.01);
+        this._addLookBinding(shapeFolder, 'eyeEnd', 0, 3, 0.01);
+        this._addLookBinding(shapeFolder, 'outerStart', 0, 1.5, 0.01);
+        this._addLookBinding(shapeFolder, 'outerEnd', 0, 1.5, 0.01);
+        this._addLookBinding(shapeFolder, 'collarStart', 0, 6, 0.05);
+        this._addLookBinding(shapeFolder, 'collarEnd', 0, 8, 0.05);
+        this._addLookBinding(shapeFolder, 'flowTiles', 0, 30, 0.1);
+        this._addLookBinding(shapeFolder, 'flowSpeed', -2, 2, 0.01);
     }
 
     public get deepColor(): Color {

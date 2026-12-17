@@ -32,6 +32,9 @@ export default class SpinThreeBehavior extends ThreeBehaviorBase {
     public override setupDebug(folder: FolderApi): void {
         const spinFolder = folder.addFolder({ title: 'Spin Behavior', expanded: false });
         spinFolder.addBinding(this, 'isEnabled');
-        spinFolder.addBinding(this._params, 'turnDuration', { min: 1, max: 60, step: 0.5 });
+    }
+
+    public setupTurnDebug(folder: FolderApi): void {
+        folder.addBinding(this._params, 'turnDuration', { min: 1, max: 60, step: 0.5 });
     }
 }

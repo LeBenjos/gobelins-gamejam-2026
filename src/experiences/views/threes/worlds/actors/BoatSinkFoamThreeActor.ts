@@ -1,3 +1,5 @@
+import { DebugSectionId } from '@/constants/DebugSectionId';
+import DebugManager from '@/managers/DebugManager';
 import BoatModel from '@/models/BoatModel';
 import type FoamThreeShader from '@/shaders/threes/FoamThreeShader';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
@@ -195,29 +197,54 @@ export default class BoatSinkFoamThreeActor extends ThreeActorBase {
     public override setupDebug(folder: FolderApi): void {
         const foamFolder = folder.addFolder({ title: 'Boat Sink Foam', expanded: false });
         super.setupDebug(foamFolder);
-        foamFolder.addBinding(this._reach, 'value', { label: 'reach', min: 1, max: 20, step: 0.1 });
-        foamFolder.addBinding(this._ringSolidity, 'value', { label: 'ringSolidity', min: 0, max: 4, step: 0.05 });
-        foamFolder.addBinding(this._patchStartRatio, 'value', {
+        this._setupFoamDebug(DebugManager.getSectionFolder(DebugSectionId.SHIPWRECK, 'Foam around the wreck'));
+    }
+
+    private _setupFoamDebug(folder: FolderApi): void {
+        folder.addBinding(this._reach, 'value', { label: 'reach', min: 1, max: 20, step: 0.1 });
+        folder.addBinding(this._patchSize, 'value', { label: 'patchSize', min: 0, max: 6, step: 0.05 });
+        folder.addBinding(this._rippleReach, 'value', { label: 'rippleReach', min: 0, max: 7, step: 0.1 });
+        folder.addBinding(this._shockSpeed, 'value', { label: 'shockSpeed', min: 0, max: 10, step: 0.1 });
+        const detailsFolder = folder.addFolder({ title: 'Foam details', expanded: false });
+        detailsFolder.addBinding(this._ringSolidity, 'value', { label: 'ringSolidity', min: 0, max: 4, step: 0.05 });
+        detailsFolder.addBinding(this._patchStartRatio, 'value', {
             label: 'patchStartRatio',
             min: 0,
             max: 1,
             step: 0.01,
         });
-        foamFolder.addBinding(this._patchCoreRatio, 'value', { label: 'patchCoreRatio', min: 0, max: 1, step: 0.01 });
-        foamFolder.addBinding(this._patchSize, 'value', { label: 'patchSize', min: 0, max: 6, step: 0.05 });
-        foamFolder.addBinding(this._patchGrowth, 'value', { label: 'patchGrowth', min: 0.1, max: 6, step: 0.1 });
-        foamFolder.addBinding(this._rippleSpacing, 'value', { label: 'rippleSpacing', min: 0.1, max: 3, step: 0.05 });
-        foamFolder.addBinding(this._rippleSpeed, 'value', { label: 'rippleSpeed', min: 0, max: 6, step: 0.05 });
-        foamFolder.addBinding(this._rippleSharpness, 'value', {
+        detailsFolder.addBinding(this._patchCoreRatio, 'value', {
+            label: 'patchCoreRatio',
+            min: 0,
+            max: 1,
+            step: 0.01,
+        });
+        detailsFolder.addBinding(this._patchGrowth, 'value', { label: 'patchGrowth', min: 0.1, max: 6, step: 0.1 });
+        detailsFolder.addBinding(this._rippleSpacing, 'value', {
+            label: 'rippleSpacing',
+            min: 0.1,
+            max: 3,
+            step: 0.05,
+        });
+        detailsFolder.addBinding(this._rippleSpeed, 'value', { label: 'rippleSpeed', min: 0, max: 6, step: 0.05 });
+        detailsFolder.addBinding(this._rippleSharpness, 'value', {
             label: 'rippleSharpness',
             min: 0.01,
             max: 1,
             step: 0.01,
         });
-        foamFolder.addBinding(this._rippleReach, 'value', { label: 'rippleReach', min: 0, max: 7, step: 0.1 });
-        foamFolder.addBinding(this._rippleDuration, 'value', { label: 'rippleDuration', min: 0.1, max: 10, step: 0.1 });
-        foamFolder.addBinding(this._shockSpeed, 'value', { label: 'shockSpeed', min: 0, max: 10, step: 0.1 });
-        foamFolder.addBinding(this._shockWidth, 'value', { label: 'shockWidth', min: 0.05, max: 2, step: 0.05 });
-        foamFolder.addBinding(this._shockDuration, 'value', { label: 'shockDuration', min: 0.1, max: 5, step: 0.1 });
+        detailsFolder.addBinding(this._rippleDuration, 'value', {
+            label: 'rippleDuration',
+            min: 0.1,
+            max: 10,
+            step: 0.1,
+        });
+        detailsFolder.addBinding(this._shockWidth, 'value', { label: 'shockWidth', min: 0.05, max: 2, step: 0.05 });
+        detailsFolder.addBinding(this._shockDuration, 'value', {
+            label: 'shockDuration',
+            min: 0.1,
+            max: 5,
+            step: 0.1,
+        });
     }
 }

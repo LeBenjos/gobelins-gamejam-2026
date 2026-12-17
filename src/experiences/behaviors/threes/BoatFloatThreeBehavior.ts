@@ -3,6 +3,8 @@ import TickerManager from '@/managers/TickerManager';
 import BoatModel from '@/models/BoatModel';
 import type Waves from '@/tools/Waves';
 import { MathUtils, type Object3D } from 'three';
+import { DebugSectionId } from '@/constants/DebugSectionId';
+import DebugManager from '@/managers/DebugManager';
 import type { FolderApi } from 'tweakpane';
 
 interface BoatFloatParams {
@@ -100,10 +102,16 @@ export default class BoatFloatThreeBehavior extends ThreeBehaviorBase {
     public override setupDebug(folder: FolderApi): void {
         const floatFolder = folder.addFolder({ title: 'Boat Float Behavior', expanded: false });
         floatFolder.addBinding(this, 'isEnabled');
-        floatFolder.addBinding(this._params, 'sampleSpread', { min: 0.1, max: 1.5, step: 0.05 });
-        floatFolder.addBinding(this._params, 'tiltFactor', { min: 0, max: 2, step: 0.05 });
-        floatFolder.addBinding(this._params, 'accelerationTilt', { min: 0, max: 0.2, step: 0.005 });
-        floatFolder.addBinding(this._params, 'riseResponse', { min: 1, max: 40, step: 0.5 });
-        floatFolder.addBinding(this._params, 'fallResponse', { min: 1, max: 40, step: 0.5 });
+        this._setupTiltDebug(DebugManager.getSectionFolder(DebugSectionId.SEA, 'Boat'));
+    }
+
+    private _setupTiltDebug(folder: FolderApi): void {
+        const tiltFolder = folder.addFolder({ title: 'Tilt on the waves', expanded: false });
+        tiltFolder.addBinding(this._params, 'tiltFactor', { min: 0, max: 2, step: 0.05 });
+        tiltFolder.addBinding(this._params, 'accelerationTilt', { min: 0, max: 0.2, step: 0.005 });
+        tiltFolder.addBinding(this._params, 'riseResponse', { min: 1, max: 40, step: 0.5 });
+        tiltFolder.addBinding(this._params, 'fallResponse', { min: 1, max: 40, step: 0.5 });
+        const detailsFolder = tiltFolder.addFolder({ title: 'Details', expanded: false });
+        detailsFolder.addBinding(this._params, 'sampleSpread', { min: 0.1, max: 1.5, step: 0.05 });
     }
 }

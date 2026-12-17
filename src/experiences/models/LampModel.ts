@@ -108,6 +108,7 @@ class LampModel {
     private _isAimed = false;
     private _overload = 0;
     private _isOverloaded = false;
+    private _isKeptCharged = false;
     private _hasRecalibrationStarted = false;
     private _shake = 0;
     private _swayTime = 0;
@@ -123,6 +124,7 @@ class LampModel {
         this._isAimed = false;
         this._overload = 0;
         this._isOverloaded = false;
+        this._isKeptCharged = false;
         this._hasRecalibrationStarted = false;
         this._shake = 0;
         this._swayTime = 0;
@@ -139,7 +141,15 @@ class LampModel {
         this._charge = 0;
     }
 
+    public keepCharged(): void {
+        this._isKeptCharged = true;
+    }
+
     public updateCharge(dt: number, crankSpeed: number): void {
+        if (this._isKeptCharged) {
+            this._charge = LampModel._FULL_CHARGE;
+            return;
+        }
         if (this._isOverloaded) return;
         const { rechargeRate, drainRate, nearDrainFactor, farDrainFactor, minCrankSpeed } = this._params;
         const crank = Math.abs(crankSpeed) >= minCrankSpeed ? Math.abs(crankSpeed) : 0;

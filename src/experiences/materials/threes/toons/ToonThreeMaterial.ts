@@ -67,11 +67,12 @@ export default class ToonThreeMaterial extends MeshToonNodeMaterial {
     public setupDebug(folder: FolderApi, title: string): void {
         const materialFolder = folder.addFolder({ title, expanded: false });
         materialFolder.addBinding(this, 'color', { color: { type: 'float' } });
-        materialFolder.addBinding(this._params, 'shadowShade', { min: 0, max: 1, step: 0.01 });
-        materialFolder.addBinding(this._params, 'midShade', { min: 0, max: 1, step: 0.01 });
-        materialFolder.addBinding(this._params, 'midThreshold', { min: -1, max: 1, step: 0.01 });
-        materialFolder.addBinding(this._params, 'litThreshold', { min: -1, max: 1, step: 0.01 });
-        materialFolder.addBinding(this._lightBands, 'value', { label: 'lightBands', min: 1, max: 8, step: 1 });
+        const detailsFolder = materialFolder.addFolder({ title: 'Details', expanded: false });
+        detailsFolder.addBinding(this._params, 'shadowShade', { min: 0, max: 1, step: 0.01 });
+        detailsFolder.addBinding(this._params, 'midShade', { min: 0, max: 1, step: 0.01 });
+        detailsFolder.addBinding(this._params, 'midThreshold', { min: -1, max: 1, step: 0.01 });
+        detailsFolder.addBinding(this._params, 'litThreshold', { min: -1, max: 1, step: 0.01 });
+        detailsFolder.addBinding(this._lightBands, 'value', { label: 'lightBands', min: 1, max: 8, step: 1 });
         materialFolder.on('change', () => this._fillRamp(this._ramp));
     }
 }

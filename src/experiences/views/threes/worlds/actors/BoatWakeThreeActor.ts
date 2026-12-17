@@ -1,3 +1,5 @@
+import { DebugSectionId } from '@/constants/DebugSectionId';
+import DebugManager from '@/managers/DebugManager';
 import BoatModel from '@/models/BoatModel';
 import type FoamThreeShader from '@/shaders/threes/FoamThreeShader';
 import type Waves from '@/tools/Waves';
@@ -369,36 +371,46 @@ export default class BoatWakeThreeActor extends ThreeActorBase {
         const wakeFolder = folder.addFolder({ title: 'Boat Wake', expanded: false });
         super.setupDebug(wakeFolder);
         wakeFolder.addBinding(this._mesh, 'visible');
-        wakeFolder.addBinding(this._lifetime, 'value', { label: 'lifetime', min: 0.5, max: 20, step: 0.1 });
-        wakeFolder.addBinding(this._washLifetime, 'value', { label: 'washLifetime', min: 0.5, max: 20, step: 0.1 });
-        wakeFolder.addBinding(this._sternDistance, 'value', { label: 'sternDistance', min: 0, max: 5, step: 0.05 });
-        wakeFolder.addBinding(this._rippleSpacing, 'value', { label: 'rippleSpacing', min: 0.05, max: 2, step: 0.01 });
-        wakeFolder.addBinding(this._rippleSpeed, 'value', { label: 'rippleSpeed', min: 0, max: 5, step: 0.05 });
-        wakeFolder.addBinding(this._rippleSharpness, 'value', {
+        this._setupWakeDebug(DebugManager.getSectionFolder(DebugSectionId.SEA, 'Wake'));
+    }
+
+    private _setupWakeDebug(folder: FolderApi): void {
+        folder.addBinding(this._lifetime, 'value', { label: 'lifetime', min: 0.5, max: 20, step: 0.1 });
+        folder.addBinding(this._washLifetime, 'value', { label: 'washLifetime', min: 0.5, max: 20, step: 0.1 });
+        folder.addBinding(this._params, 'spreadAngle', { min: 0, max: 60, step: 0.5 });
+        folder.addBinding(this._params, 'maxHalfWidth', { min: 0.5, max: 10, step: 0.1 });
+        folder.addBinding(this._params, 'armThickness', { min: 0.02, max: 1, step: 0.01 });
+        folder.addBinding(this._params, 'washHalfWidth', { min: 0, max: 2, step: 0.01 });
+        const detailsFolder = folder.addFolder({ title: 'Wake details', expanded: false });
+        detailsFolder.addBinding(this._sternDistance, 'value', { label: 'sternDistance', min: 0, max: 5, step: 0.05 });
+        detailsFolder.addBinding(this._rippleSpacing, 'value', {
+            label: 'rippleSpacing',
+            min: 0.05,
+            max: 2,
+            step: 0.01,
+        });
+        detailsFolder.addBinding(this._rippleSpeed, 'value', { label: 'rippleSpeed', min: 0, max: 5, step: 0.05 });
+        detailsFolder.addBinding(this._rippleSharpness, 'value', {
             label: 'rippleSharpness',
             min: 0.01,
             max: 1,
             step: 0.01,
         });
-        wakeFolder.addBinding(this._washInnerRatio, 'value', {
+        detailsFolder.addBinding(this._washInnerRatio, 'value', {
             label: 'washInnerRatio',
             min: 0,
             max: 0.99,
             step: 0.01,
         });
-        wakeFolder.addBinding(this._washRamp, 'value', { label: 'washRamp', min: 0.05, max: 4, step: 0.05 });
-        wakeFolder.addBinding(this._params, 'spacing', { min: 0.1, max: 2, step: 0.05 });
-        wakeFolder.addBinding(this._params, 'bowOffset', { min: 0, max: 3, step: 0.05 });
-        wakeFolder.addBinding(this._params, 'bowLead', { min: 0, max: 2, step: 0.05 });
-        wakeFolder.addBinding(this._params, 'bowHalfWidth', { min: 0, max: 2, step: 0.05 });
-        wakeFolder.addBinding(this._params, 'bowFoamLength', { min: 0, max: 6, step: 0.1 });
-        wakeFolder.addBinding(this._params, 'spreadAngle', { min: 0, max: 60, step: 0.5 });
-        wakeFolder.addBinding(this._params, 'maxHalfWidth', { min: 0.5, max: 10, step: 0.1 });
-        wakeFolder.addBinding(this._params, 'armThickness', { min: 0.02, max: 1, step: 0.01 });
-        wakeFolder.addBinding(this._params, 'armGrowth', { min: 0, max: 2, step: 0.01 });
-        wakeFolder.addBinding(this._params, 'washHalfWidth', { min: 0, max: 2, step: 0.01 });
-        wakeFolder.addBinding(this._params, 'washGrowth', { min: 0, max: 1, step: 0.01 });
-        wakeFolder.addBinding(this._params, 'rippleReach', { min: 0, max: 4, step: 0.05 });
-        wakeFolder.addBinding(this._params, 'fullSpeed', { min: 0.5, max: 20, step: 0.1 });
+        detailsFolder.addBinding(this._washRamp, 'value', { label: 'washRamp', min: 0.05, max: 4, step: 0.05 });
+        detailsFolder.addBinding(this._params, 'spacing', { min: 0.1, max: 2, step: 0.05 });
+        detailsFolder.addBinding(this._params, 'bowOffset', { min: 0, max: 3, step: 0.05 });
+        detailsFolder.addBinding(this._params, 'bowLead', { min: 0, max: 2, step: 0.05 });
+        detailsFolder.addBinding(this._params, 'bowHalfWidth', { min: 0, max: 2, step: 0.05 });
+        detailsFolder.addBinding(this._params, 'bowFoamLength', { min: 0, max: 6, step: 0.1 });
+        detailsFolder.addBinding(this._params, 'armGrowth', { min: 0, max: 2, step: 0.01 });
+        detailsFolder.addBinding(this._params, 'washGrowth', { min: 0, max: 1, step: 0.01 });
+        detailsFolder.addBinding(this._params, 'rippleReach', { min: 0, max: 4, step: 0.05 });
+        detailsFolder.addBinding(this._params, 'fullSpeed', { min: 0.5, max: 20, step: 0.1 });
     }
 }

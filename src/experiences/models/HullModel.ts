@@ -15,16 +15,18 @@ class HullModel {
     private readonly _params: HullParams = { ...HullModel._DEFAULT_PARAMS };
     private _points = HullModel._DEFAULT_PARAMS.points;
     private _invincibilityTime = 0;
+    private _isProtected = false;
     public readonly onHit = new Action<[number]>();
     public readonly onBreak = new Action();
 
     public reset(): void {
         this._points = this._params.points;
         this._invincibilityTime = 0;
+        this._isProtected = false;
     }
 
     public hit(): boolean {
-        if (this.isBroken || this.isInvincible) return false;
+        if (this.isBroken || this.isInvincible || this._isProtected) return false;
         this._points--;
         this.onHit.execute(this._points);
         if (this._points > 0) {
@@ -33,6 +35,10 @@ class HullModel {
             this.onBreak.execute();
         }
         return true;
+    }
+
+    public protect(): void {
+        this._isProtected = true;
     }
 
     public wreck(): void {

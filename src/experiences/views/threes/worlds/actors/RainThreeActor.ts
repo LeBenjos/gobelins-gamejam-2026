@@ -1,3 +1,5 @@
+import { DebugSectionId } from '@/constants/DebugSectionId';
+import DebugManager from '@/managers/DebugManager';
 import ViewpointModel from '@/models/ViewpointModel';
 import StormModel from '@/models/StormModel';
 import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
@@ -237,44 +239,65 @@ export default class RainThreeActor extends ThreeActorBase {
         const rainFolder = folder.addFolder({ title: 'Rain', expanded: false });
         super.setupDebug(rainFolder);
         rainFolder.addBinding(this._sprite, 'count', { readonly: true });
-        rainFolder.addBinding(this._params, 'ahead', { min: 0, max: 30, step: 0.5 });
-        rainFolder.addBinding(this._params, 'fallSpeed', { min: 1, max: 30, step: 0.5 });
-        rainFolder.addBinding(this._params, 'windFactor', { min: 0, max: 5, step: 0.1 });
-        rainFolder.addBinding(this._color, 'value', { label: 'color', color: { type: 'float' } });
-        rainFolder.addBinding(this._opacity, 'value', { label: 'opacity', min: 0, max: 1, step: 0.01 });
-        rainFolder.addBinding(this._length, 'value', { label: 'length', min: 0.05, max: 2, step: 0.01 });
-        rainFolder.addBinding(this._width, 'value', { label: 'width', min: 0.002, max: 0.1, step: 0.001 });
-        rainFolder.addBinding(this._speedSpread, 'value', { label: 'speedSpread', min: 0, max: 0.9, step: 0.01 });
-        rainFolder.addBinding(this._lanternStrength, 'value', {
+        this._setupSeaDebug();
+        this._setupLightningDebug();
+    }
+
+    private _setupSeaDebug(): void {
+        const seaFolder = DebugManager.getSectionFolder(DebugSectionId.SEA, 'Rain');
+        seaFolder.addBinding(this._color, 'value', { label: 'color', color: { type: 'float' } });
+        seaFolder.addBinding(this._opacity, 'value', { label: 'opacity', min: 0, max: 1, step: 0.01 });
+        seaFolder.addBinding(this._length, 'value', { label: 'length', min: 0.05, max: 2, step: 0.01 });
+        seaFolder.addBinding(this._width, 'value', { label: 'width', min: 0.002, max: 0.1, step: 0.001 });
+        seaFolder.addBinding(this._params, 'fallSpeed', { min: 1, max: 30, step: 0.5 });
+        seaFolder.addBinding(this._params, 'windFactor', { min: 0, max: 5, step: 0.1 });
+        seaFolder.addBinding(this._speedSpread, 'value', { label: 'speedSpread', min: 0, max: 0.9, step: 0.01 });
+        seaFolder.addBinding(this._lanternStrength, 'value', {
             label: 'lanternStrength',
             min: 0,
             max: 5,
             step: 0.05,
         });
-        rainFolder.addBinding(this._lanternReach, 'value', { label: 'lanternReach', min: 0, max: 10, step: 0.1 });
-        rainFolder.addBinding(this._beamStrength, 'value', { label: 'beamStrength', min: 0, max: 5, step: 0.05 });
-        rainFolder.addBinding(this._flashStrength, 'value', { label: 'flashStrength', min: 0, max: 5, step: 0.05 });
-        rainFolder.addBinding(this._lighthouseAmbient, 'value', {
+        seaFolder.addBinding(this._beamStrength, 'value', { label: 'beamStrength', min: 0, max: 5, step: 0.05 });
+        seaFolder.addBinding(this._lighthouseAmbient, 'value', {
             label: 'lighthouseAmbient',
             min: 0,
             max: 2,
             step: 0.01,
         });
-        rainFolder.addBinding(this._lighthouseBacklight, 'value', {
+        seaFolder.addBinding(this._lighthouseBacklight, 'value', {
             label: 'lighthouseBacklight',
             min: 0,
             max: 10,
             step: 0.05,
         });
-        rainFolder.addBinding(this._lighthouseSharpness, 'value', {
+        const detailsFolder = seaFolder.addFolder({ title: 'Rain details', expanded: false });
+        detailsFolder.addBinding(this._params, 'ahead', { min: 0, max: 30, step: 0.5 });
+        detailsFolder.addBinding(this._lanternReach, 'value', { label: 'lanternReach', min: 0, max: 10, step: 0.1 });
+        detailsFolder.addBinding(this._lighthouseSharpness, 'value', {
             label: 'lighthouseSharpness',
             min: 1,
             max: 100,
             step: 1,
         });
-        rainFolder.addBinding(this._lighthouseReach, 'value', { label: 'lighthouseReach', min: 10, max: 400, step: 5 });
-        rainFolder.addBinding(this._nearFadeStart, 'value', { label: 'nearFadeStart', min: 0, max: 5, step: 0.05 });
-        rainFolder.addBinding(this._nearFadeEnd, 'value', { label: 'nearFadeEnd', min: 0, max: 10, step: 0.05 });
-        rainFolder.addBinding(this._edgeFade, 'value', { label: 'edgeFade', min: 0.1, max: 16, step: 0.1 });
+        detailsFolder.addBinding(this._lighthouseReach, 'value', {
+            label: 'lighthouseReach',
+            min: 10,
+            max: 400,
+            step: 5,
+        });
+        detailsFolder.addBinding(this._nearFadeStart, 'value', { label: 'nearFadeStart', min: 0, max: 5, step: 0.05 });
+        detailsFolder.addBinding(this._nearFadeEnd, 'value', { label: 'nearFadeEnd', min: 0, max: 10, step: 0.05 });
+        detailsFolder.addBinding(this._edgeFade, 'value', { label: 'edgeFade', min: 0.1, max: 16, step: 0.1 });
+    }
+
+    private _setupLightningDebug(): void {
+        const lightningFolder = DebugManager.getSectionFolder(DebugSectionId.TYPHOON, 'Lightning');
+        lightningFolder.addBinding(this._flashStrength, 'value', {
+            label: 'flashStrength',
+            min: 0,
+            max: 5,
+            step: 0.05,
+        });
     }
 }

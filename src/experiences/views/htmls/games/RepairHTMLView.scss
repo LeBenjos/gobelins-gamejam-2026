@@ -8,8 +8,12 @@ body {
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            gap: 0.75rem;
-            background: radial-gradient(ellipse at center, rgba(5, 5, 5, 0.35) 0%, rgba(5, 5, 5, 0.75) 100%);
+            gap: calc(var(--repair-gap) * 1rem);
+            background: radial-gradient(
+                ellipse at center,
+                rgba(5, 5, 5, var(--repair-backdrop-center)) 0%,
+                rgba(5, 5, 5, var(--repair-backdrop-edge)) 100%
+            );
             color: $hudInk;
             text-align: center;
             user-select: none;
@@ -17,14 +21,14 @@ body {
             .repair-title {
                 margin: 0;
                 font-family: $hudSerifFontFamily;
-                font-size: 3.25rem;
+                font-size: calc(var(--repair-title-size) * 1rem);
             }
 
             .repair-time {
                 margin: 0;
                 color: $hudDim;
                 font-family: $hudMonoFontFamily;
-                font-size: 0.85rem;
+                font-size: calc(var(--repair-time-size) * 1rem);
                 letter-spacing: 0.2em;
             }
         }

@@ -1,3 +1,4 @@
+import { DomEvent } from '@benjos/spices';
 import type { FolderApi, Pane } from 'tweakpane';
 
 export default class DebugPanel {
@@ -19,6 +20,21 @@ export default class DebugPanel {
         return new this._paneClass({ container, title: DebugPanel._TITLE, expanded: false });
     }
 
+    public init(): void {
+        this._addCallbacks();
+    }
+
+    private _addCallbacks(): void {
+        this._removeCallbacks();
+        this._pane.element.addEventListener(DomEvent.KEY_DOWN, this._onKeyboardEvent);
+        this._pane.element.addEventListener(DomEvent.KEY_UP, this._onKeyboardEvent);
+    }
+
+    private _removeCallbacks(): void {
+        this._pane.element.removeEventListener(DomEvent.KEY_DOWN, this._onKeyboardEvent);
+        this._pane.element.removeEventListener(DomEvent.KEY_UP, this._onKeyboardEvent);
+    }
+
     public addFolder(title: string): FolderApi {
         return this._pane.addFolder({ title, expanded: false });
     }
@@ -26,6 +42,10 @@ export default class DebugPanel {
     public setIsHidden(isHidden: boolean): void {
         this._pane.hidden = isHidden;
     }
+
+    private readonly _onKeyboardEvent = (e: KeyboardEvent): void => {
+        if (e.target instanceof HTMLInputElement) e.stopPropagation();
+    };
 
     public get root(): FolderApi {
         return this._pane;

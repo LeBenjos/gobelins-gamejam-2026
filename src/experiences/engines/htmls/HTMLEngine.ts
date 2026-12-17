@@ -1,6 +1,8 @@
 import { HTMLLayerId } from '@/constants/HTMLLayerId';
 import { ViewId, type HTMLViewId } from '@/constants/ViewId';
 import type HTMLViewBase from '@/views/htmls/bases/HTMLViewBase';
+import DebugManager from '@/managers/DebugManager';
+import ScreenPalette from '@/views/htmls/bases/ScreenPalette';
 import ZoneMapHTMLView from '@/views/htmls/debugs/ZoneMapHTMLView';
 import CalibrationHTMLView from '@/views/htmls/games/CalibrationHTMLView';
 import GameOverHTMLView from '@/views/htmls/games/GameOverHTMLView';
@@ -21,8 +23,10 @@ class HTMLEngine {
 
     public init(): void {
         this._domElementContainer = DomUtils.GetApp();
+        ScreenPalette.init();
         this._declareViews();
         this._generateView(ViewId.HTML_LOADER).init();
+        if (DebugManager.isActive) this._generateDeclaredViews();
     }
 
     private _declareViews(): void {
@@ -34,6 +38,12 @@ class HTMLEngine {
         this._viewBuilder.set(ViewId.HTML_REPAIR, RepairHTMLView);
         this._viewBuilder.set(ViewId.HTML_GAME_OVER, GameOverHTMLView);
         this._viewBuilder.set(ViewId.HTML_ZONE_MAP, ZoneMapHTMLView);
+    }
+
+    private _generateDeclaredViews(): void {
+        for (const viewId of this._viewBuilder.keys()) {
+            if (!this._views.has(viewId)) this._generateView(viewId);
+        }
     }
 
     private _generateView(viewId: HTMLViewId): HTMLViewBase {

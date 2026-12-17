@@ -1,5 +1,6 @@
 import { AxisButtonKey } from '@/constants/AxisButtonKey';
 import { AxisGamepadId } from '@/constants/AxisGamepadId';
+import type { DebugSectionId } from '@/constants/DebugSectionId';
 import { GameState } from '@/constants/GameState';
 import { ZoneId } from '@/constants/ZoneId';
 import AxisManager from '@/managers/AxisManager';
@@ -21,6 +22,7 @@ import TornadoesModel from '@/models/TornadoesModel';
 import TyphoonModel from '@/models/TyphoonModel';
 import ViewpointModel from '@/models/ViewpointModel';
 import ZoneModel from '@/models/ZoneModel';
+import DebugSectionRegistry from '@/registries/DebugSectionRegistry';
 import { KeyboardCode } from '@benjos/spices';
 
 interface ForcedZoneShortcut {
@@ -60,6 +62,7 @@ class GameManager {
 
     private readonly _params: GameParams = { ...GameManager._DEFAULT_PARAMS };
     private _isRunning = false;
+    private _isHoldingScreen = false;
     declare private _urlSeed: number | null;
 
     public init(): void {
@@ -75,6 +78,7 @@ class GameManager {
         GyroDynamoManager.onCalibrated.add(this._onCalibrated);
         if (DebugManager.isActive) this._setupDebug();
         if (DebugManager.isActive) DomKeyboardManager.onKeyDown.add(this._onKeyDown);
+        if (DebugManager.isActive) DebugManager.onSectionShow.add(this._onDebugSectionShow);
     }
 
     public start(): void {
@@ -181,6 +185,7 @@ class GameManager {
     }
 
     private _updateRepair(): void {
+        if (this._isHoldingScreen) return;
         if (GameModel.stateTime >= this._params.repairDuration) this._resetModels(this._getRunSeed());
     }
 
@@ -190,7 +195,13 @@ class GameManager {
         LampModel.sink(dt, GyroDynamoManager.yaw, GyroDynamoManager.pitch);
         GhostsModel.dismiss(dt);
         TornadoesModel.dismiss(dt);
+        if (this._isHoldingScreen) return;
         if (GameModel.stateTime >= this._params.gameOverDuration) this._resetModels(this._getRunSeed());
+    }
+
+    private _protectRun(): void {
+        HullModel.protect();
+        LampModel.keepCharged();
     }
 
     private _generateZones(seed: number): void {
@@ -200,6 +211,7 @@ class GameManager {
 
     private readonly _onForcedZoneChange = (): void => {
         this._generateZones(LevelModel.seed);
+        ZoneModel.reset();
         RocksModel.reset();
         this._writeUrlZone();
     };
@@ -208,6 +220,16 @@ class GameManager {
         if (e.repeat) return;
         const shortcut = GameManager._FORCED_ZONE_SHORTCUTS.find(({ keys }) => DomKeyboardManager.areAllKeysDown(keys));
         if (shortcut) ZoneModel.setForcedZone(shortcut.zone);
+    };
+
+    private readonly _onDebugSectionShow = (sectionId: DebugSectionId): void => {
+        const { state, zone, isWreck, isHeld } = DebugSectionRegistry.get(sectionId);
+        ZoneModel.setForcedZone(zone);
+        this._resetModels(LevelModel.seed);
+        GameModel.jumpTo(state);
+        if (state === GameState.SAILING) this._protectRun();
+        if (isWreck) HullModel.wreck();
+        this._isHoldingScreen = isHeld;
     };
 
     private readonly _onGenerationChange = (): void => {

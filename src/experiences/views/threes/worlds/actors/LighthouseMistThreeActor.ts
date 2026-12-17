@@ -1,4 +1,6 @@
+import { DebugSectionId } from '@/constants/DebugSectionId';
 import { ThreeLayerId } from '@/constants/ThreeLayerId';
+import DebugManager from '@/managers/DebugManager';
 import LighthouseModel from '@/models/LighthouseModel';
 import ViewpointModel from '@/models/ViewpointModel';
 import type NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
@@ -232,39 +234,60 @@ export default class LighthouseMistThreeActor extends ThreeActorBase {
     }
 
     public override setupDebug(folder: FolderApi): void {
-        const mistFolder = folder.addFolder({ title: 'Lighthouse Mist', expanded: false });
-        super.setupDebug(mistFolder);
+        super.setupDebug(folder);
+        const mistFolder = DebugManager.getSectionFolder(DebugSectionId.MENU, 'Mist around the lighthouse');
         mistFolder.addBinding(this._color, 'value', { label: 'color', color: { type: 'float' } });
         mistFolder.addBinding(this._opacity, 'value', { label: 'opacity', min: 0, max: 1, step: 0.01 });
-        mistFolder.addBinding(this._threshold, 'value', { label: 'threshold', min: 0, max: 1, step: 0.01 });
-        mistFolder.addBinding(this._topFade, 'value', { label: 'topFade', min: 0, max: 1, step: 0.01 });
         mistFolder.addBinding(this._ambient, 'value', { label: 'ambient', min: 0, max: 1, step: 0.01 });
         mistFolder.addBinding(this._backlight, 'value', { label: 'backlight', min: 0, max: 5, step: 0.05 });
-        mistFolder.addBinding(this._backlightSharpness, 'value', {
-            label: 'backlightSharpness',
-            min: 1,
-            max: 100,
-            step: 1,
-        });
-        mistFolder.addBinding(this._softDistance, 'value', { label: 'softDistance', min: 0.1, max: 10, step: 0.1 });
-        mistFolder.addBinding(this._edgeFade, 'value', { label: 'edgeFade', min: 0, max: 0.5, step: 0.01 });
-        mistFolder.addBinding(this._detailBoost, 'value', { label: 'detailBoost', min: 0, max: 2, step: 0.01 });
-        mistFolder.addBinding(this._speedScale, 'value', { label: 'speedScale', min: 0, max: 5, step: 0.05 });
-        mistFolder.addBinding(this._detailSpeedRatio, 'value', {
-            label: 'detailSpeedRatio',
-            min: 0,
-            max: 5,
-            step: 0.05,
-        });
-        mistFolder.addBinding(this._shapeTileWidth, 'value', { label: 'shapeTileWidth', min: 5, max: 300, step: 1 });
-        mistFolder.addBinding(this._shapeTileHeight, 'value', { label: 'shapeTileHeight', min: 2, max: 100, step: 1 });
-        mistFolder.addBinding(this._detailTileWidth, 'value', { label: 'detailTileWidth', min: 2, max: 150, step: 1 });
-        mistFolder.addBinding(this._detailTileHeight, 'value', { label: 'detailTileHeight', min: 1, max: 50, step: 1 });
         mistFolder
             .addBinding(this._params, 'heightScale', { min: 0.1, max: 3, step: 0.05 })
             .on('change', () => this._applyLayout());
         mistFolder
             .addBinding(this._params, 'distanceScale', { min: 0.1, max: 3, step: 0.05 })
             .on('change', () => this._applyLayout());
+        mistFolder.addBinding(this._speedScale, 'value', { label: 'speedScale', min: 0, max: 5, step: 0.05 });
+        const detailsFolder = mistFolder.addFolder({ title: 'Details', expanded: false });
+        detailsFolder.addBinding(this._threshold, 'value', { label: 'threshold', min: 0, max: 1, step: 0.01 });
+        detailsFolder.addBinding(this._topFade, 'value', { label: 'topFade', min: 0, max: 1, step: 0.01 });
+        detailsFolder.addBinding(this._backlightSharpness, 'value', {
+            label: 'backlightSharpness',
+            min: 1,
+            max: 100,
+            step: 1,
+        });
+        detailsFolder.addBinding(this._softDistance, 'value', { label: 'softDistance', min: 0.1, max: 10, step: 0.1 });
+        detailsFolder.addBinding(this._edgeFade, 'value', { label: 'edgeFade', min: 0, max: 0.5, step: 0.01 });
+        detailsFolder.addBinding(this._detailBoost, 'value', { label: 'detailBoost', min: 0, max: 2, step: 0.01 });
+        detailsFolder.addBinding(this._detailSpeedRatio, 'value', {
+            label: 'detailSpeedRatio',
+            min: 0,
+            max: 5,
+            step: 0.05,
+        });
+        detailsFolder.addBinding(this._shapeTileWidth, 'value', {
+            label: 'shapeTileWidth',
+            min: 5,
+            max: 300,
+            step: 1,
+        });
+        detailsFolder.addBinding(this._shapeTileHeight, 'value', {
+            label: 'shapeTileHeight',
+            min: 2,
+            max: 100,
+            step: 1,
+        });
+        detailsFolder.addBinding(this._detailTileWidth, 'value', {
+            label: 'detailTileWidth',
+            min: 2,
+            max: 150,
+            step: 1,
+        });
+        detailsFolder.addBinding(this._detailTileHeight, 'value', {
+            label: 'detailTileHeight',
+            min: 1,
+            max: 50,
+            step: 1,
+        });
     }
 }

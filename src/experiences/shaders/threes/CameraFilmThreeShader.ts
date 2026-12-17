@@ -1,3 +1,5 @@
+import { DebugSectionId } from '@/constants/DebugSectionId';
+import DebugManager from '@/managers/DebugManager';
 import LampModel from '@/models/LampModel';
 import { MathUtils } from 'three';
 import { float, luminance, max, mix, rand, renderOutput, smoothstep, time, uniform, uv, vec3, vec4 } from 'three/tsl';
@@ -97,21 +99,34 @@ export default class CameraFilmThreeShader {
         this._exposure.value = MathUtils.damp(current, target, response, dt);
     }
 
+    private readonly _onParamChange = (): void => {
+        this._applyParams();
+    };
+
     public setupDebug(folder: FolderApi): void {
-        const filmFolder = folder.addFolder({ title: 'Camera Film', expanded: false });
-        filmFolder.addBinding(this._exposure, 'value', { label: 'exposure', readonly: true });
-        filmFolder.addBinding(this._params, 'litExposure', { min: 0, max: 5, step: 0.05 });
-        filmFolder.addBinding(this._params, 'darkExposure', { min: 0, max: 10, step: 0.05 });
-        filmFolder.addBinding(this._params, 'brightenResponse', { min: 0.05, max: 10, step: 0.05 });
-        filmFolder.addBinding(this._params, 'darkenResponse', { min: 0.05, max: 20, step: 0.05 });
-        filmFolder.addBinding(this._params, 'redThreshold', { min: 0, max: 0.5, step: 0.01 });
-        filmFolder.addBinding(this._params, 'redSoftness', { min: 0.01, max: 0.5, step: 0.01 });
-        filmFolder.addBinding(this._params, 'vignetteStrength', { min: 0, max: 1, step: 0.01 });
-        filmFolder.addBinding(this._params, 'vignetteRadius', { min: 0, max: 1, step: 0.01 });
-        filmFolder.addBinding(this._params, 'vignetteSoftness', { min: 0.01, max: 1, step: 0.01 });
-        filmFolder.addBinding(this._params, 'grainAmount', { min: 0, max: 0.3, step: 0.005 });
-        filmFolder.addBinding(this._params, 'grainShadowBoost', { min: 0, max: 4, step: 0.05 });
-        filmFolder.addBinding(this._params, 'grainRate', { min: 1, max: 60, step: 1 });
-        filmFolder.on('change', () => this._applyParams());
+        folder.addBinding(this._exposure, 'value', { label: 'filmExposure', readonly: true });
+        const filmFolder = DebugManager.getSectionFolder(DebugSectionId.SEA, 'Film');
+        filmFolder
+            .addBinding(this._params, 'litExposure', { min: 0, max: 5, step: 0.05 })
+            .on('change', this._onParamChange);
+        filmFolder
+            .addBinding(this._params, 'darkExposure', { min: 0, max: 10, step: 0.05 })
+            .on('change', this._onParamChange);
+        filmFolder
+            .addBinding(this._params, 'vignetteStrength', { min: 0, max: 1, step: 0.01 })
+            .on('change', this._onParamChange);
+        filmFolder
+            .addBinding(this._params, 'grainAmount', { min: 0, max: 0.3, step: 0.005 })
+            .on('change', this._onParamChange);
+        const detailsFolder = filmFolder.addFolder({ title: 'Details', expanded: false });
+        detailsFolder.addBinding(this._params, 'brightenResponse', { min: 0.05, max: 10, step: 0.05 });
+        detailsFolder.addBinding(this._params, 'darkenResponse', { min: 0.05, max: 20, step: 0.05 });
+        detailsFolder.addBinding(this._params, 'redThreshold', { min: 0, max: 0.5, step: 0.01 });
+        detailsFolder.addBinding(this._params, 'redSoftness', { min: 0.01, max: 0.5, step: 0.01 });
+        detailsFolder.addBinding(this._params, 'vignetteRadius', { min: 0, max: 1, step: 0.01 });
+        detailsFolder.addBinding(this._params, 'vignetteSoftness', { min: 0.01, max: 1, step: 0.01 });
+        detailsFolder.addBinding(this._params, 'grainShadowBoost', { min: 0, max: 4, step: 0.05 });
+        detailsFolder.addBinding(this._params, 'grainRate', { min: 1, max: 60, step: 1 });
+        detailsFolder.on('change', this._onParamChange);
     }
 }

@@ -1,11 +1,5 @@
 @use '../../../styles/abstracts/import.scss' as *;
 
-$hudMargin: 1.75rem;
-$hullCellWidth: 2.1rem;
-$hullCellHeight: 0.4rem;
-$chargeWidth: 7rem;
-$chargeHeight: 0.25rem;
-
 body {
     > #app,
     > #root {
@@ -23,29 +17,29 @@ body {
 
             .hud-gauges {
                 position: absolute;
-                top: $hudMargin;
-                left: $hudMargin;
+                top: calc(var(--hud-margin) * 1rem);
+                left: calc(var(--hud-margin) * 1rem);
                 display: flex;
                 flex-direction: column;
-                gap: 0.5rem;
+                gap: calc(var(--hud-gauges-gap) * 1rem);
             }
 
             .hud-label {
                 margin: 0;
                 color: $hudDim;
-                font-size: 0.7rem;
+                font-size: calc(var(--hud-label-size) * 1rem);
                 letter-spacing: 0.3em;
                 text-transform: uppercase;
             }
 
             .hud-hull {
                 display: flex;
-                gap: 0.4rem;
+                gap: calc(var(--hud-hull-cells-gap) * 1rem);
             }
 
             .hud-hull-cell {
-                width: $hullCellWidth;
-                height: $hullCellHeight;
+                width: calc(var(--hud-hull-cell-width) * 1rem);
+                height: calc(var(--hud-hull-cell-height) * 1rem);
                 background: $hudInk;
                 opacity: 0.85;
 
@@ -55,8 +49,8 @@ body {
             }
 
             .hud-charge {
-                width: $chargeWidth;
-                height: $chargeHeight;
+                width: calc(var(--hud-gauge-width) * 1rem);
+                height: calc(var(--hud-gauge-height) * 1rem);
                 background: rgba(255, 255, 255, 0.1);
 
                 &.is-heating .hud-charge-fill {
@@ -73,8 +67,8 @@ body {
             }
 
             .hud-horn {
-                width: $chargeWidth;
-                height: $chargeHeight;
+                width: calc(var(--hud-gauge-width) * 1rem);
+                height: calc(var(--hud-gauge-height) * 1rem);
                 background: rgba(255, 255, 255, 0.1);
 
                 &.is-ready .hud-horn-fill {
@@ -105,14 +99,14 @@ body {
 
             .hud-alert {
                 position: absolute;
-                top: 30%;
+                top: calc(var(--hud-alert-top) * 1%);
                 left: 50%;
                 margin: 0;
                 color: $hudRed;
-                font-size: 1.1rem;
+                font-size: calc(var(--hud-alert-size) * 1rem);
                 letter-spacing: 0.2em;
                 text-align: center;
-                text-shadow: 0 0 0.75rem rgba($hudRed, 0.6);
+                text-shadow: 0 0 0.75rem color-mix(in srgb, $hudRed 60%, transparent);
                 text-transform: uppercase;
                 opacity: 0;
                 transform: translateX(-50%);
@@ -149,13 +143,13 @@ body {
 
             .hud-stats {
                 position: absolute;
-                bottom: 1.25rem;
+                bottom: calc(var(--hud-stats-bottom) * 1rem);
                 left: 50%;
                 display: flex;
                 gap: 2rem;
                 margin: 0;
                 color: $hudDim;
-                font-size: 0.8rem;
+                font-size: calc(var(--hud-stats-size) * 1rem);
                 font-variant-numeric: tabular-nums;
                 letter-spacing: 0.08em;
                 transform: translateX(-50%);

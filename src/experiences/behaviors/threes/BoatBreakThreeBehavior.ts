@@ -1,6 +1,8 @@
 import ThreeBehaviorBase from '@/behaviors/threes/bases/ThreeBehaviorBase';
 import BoatModel from '@/models/BoatModel';
 import { MathUtils, type Object3D } from 'three';
+import { DebugSectionId } from '@/constants/DebugSectionId';
+import DebugManager from '@/managers/DebugManager';
 import type { FolderApi } from 'tweakpane';
 
 export interface BoatHalf {
@@ -80,10 +82,16 @@ export default class BoatBreakThreeBehavior extends ThreeBehaviorBase {
     public override setupDebug(folder: FolderApi): void {
         const breakFolder = folder.addFolder({ title: 'Boat Break Behavior', expanded: false });
         breakFolder.addBinding(this, 'isEnabled');
+        this._setupBreakDebug(DebugManager.getSectionFolder(DebugSectionId.SHIPWRECK, 'Boat breaking'));
+    }
+
+    private _setupBreakDebug(folder: FolderApi): void {
+        const breakFolder = folder.addFolder({ title: 'Breaking in two', expanded: false });
         breakFolder.addBinding(this._params, 'bowPitch', { min: 0, max: 90, step: 1 });
         breakFolder.addBinding(this._params, 'sternPitch', { min: 0, max: 90, step: 1 });
         breakFolder.addBinding(this._params, 'gap', { min: 0, max: 2, step: 0.05 });
         breakFolder.addBinding(this._params, 'crackOpening', { min: 0, max: 1, step: 0.05 });
-        breakFolder.addBinding(this._params, 'breakEnd', { min: 0.05, max: 1, step: 0.05 });
+        const detailsFolder = breakFolder.addFolder({ title: 'Details', expanded: false });
+        detailsFolder.addBinding(this._params, 'breakEnd', { min: 0.05, max: 1, step: 0.05 });
     }
 }

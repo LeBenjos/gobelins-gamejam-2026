@@ -1,3 +1,5 @@
+import { DebugSectionId } from '@/constants/DebugSectionId';
+import DebugManager from '@/managers/DebugManager';
 import TickerManager from '@/managers/TickerManager';
 import SprayThreeMaterial, { type SprayThreeMaterialParameters } from '@/materials/threes/sprays/SprayThreeMaterial';
 import BoatModel from '@/models/BoatModel';
@@ -249,38 +251,65 @@ export default class BoatSprayThreeActor extends ThreeActorBase {
     public override setupDebug(folder: FolderApi): void {
         const sprayFolder = folder.addFolder({ title: 'Boat Spray', expanded: false });
         super.setupDebug(sprayFolder);
-        this._material.setupDebug(sprayFolder, 'Material');
-        sprayFolder.addBinding(this._params, 'fullSpeed', { min: 0.5, max: 20, step: 0.1 });
-        sprayFolder.addBinding(this._params, 'lift', { min: -0.5, max: 1, step: 0.01 });
-        sprayFolder.addBinding(this._params, 'jitter', { min: 0, max: 1, step: 0.01 });
-        sprayFolder.addBinding(this._params, 'minSize', { min: 0.005, max: 0.2, step: 0.001 });
-        sprayFolder.addBinding(this._params, 'maxSize', { min: 0.005, max: 0.2, step: 0.001 });
-        const bowFolder = sprayFolder.addFolder({ title: 'Bow', expanded: false });
+        this._setupSprayDebug(DebugManager.getSectionFolder(DebugSectionId.SEA, 'Spray'));
+        this._setupSplashDebug(DebugManager.getSectionFolder(DebugSectionId.SHIPWRECK, 'Debris and dust'));
+    }
+
+    private _setupSprayDebug(folder: FolderApi): void {
+        this._material.setupDebug(folder, 'Spray material');
+        const sizeFolder = folder.addFolder({ title: 'Drops', expanded: false });
+        sizeFolder.addBinding(this._params, 'minSize', { min: 0.005, max: 0.2, step: 0.001 });
+        sizeFolder.addBinding(this._params, 'maxSize', { min: 0.005, max: 0.2, step: 0.001 });
+        const detailsFolder = sizeFolder.addFolder({ title: 'Details', expanded: false });
+        detailsFolder.addBinding(this._params, 'fullSpeed', { min: 0.5, max: 20, step: 0.1 });
+        detailsFolder.addBinding(this._params, 'lift', { min: -0.5, max: 1, step: 0.01 });
+        detailsFolder.addBinding(this._params, 'jitter', { min: 0, max: 1, step: 0.01 });
+        const bowFolder = folder.addFolder({ title: 'Bow spray', expanded: false });
         bowFolder.addBinding(this._params, 'bowRate', { label: 'rate', min: 0, max: 1000, step: 1 });
-        bowFolder.addBinding(this._params, 'bowOffset', { label: 'offset', min: 0, max: 2, step: 0.01 });
-        bowFolder.addBinding(this._params, 'bowSideOffset', { label: 'sideOffset', min: 0, max: 1, step: 0.01 });
-        bowFolder.addBinding(this._params, 'bowVelocityShare', {
-            label: 'velocityShare',
-            min: 0,
-            max: 1.2,
-            step: 0.01,
-        });
         bowFolder.addBinding(this._params, 'bowOutwardSpeed', { label: 'outwardSpeed', min: 0, max: 6, step: 0.05 });
-        bowFolder.addBinding(this._params, 'bowOutwardRatio', { label: 'outwardRatio', min: 0, max: 1, step: 0.01 });
         bowFolder.addBinding(this._params, 'bowUpSpeed', { label: 'upSpeed', min: 0, max: 6, step: 0.05 });
-        const sternFolder = sprayFolder.addFolder({ title: 'Stern', expanded: false });
-        sternFolder.addBinding(this._params, 'sternRate', { label: 'rate', min: 0, max: 1000, step: 1 });
-        sternFolder.addBinding(this._params, 'sternOffset', { label: 'offset', min: 0, max: 3, step: 0.01 });
-        sternFolder.addBinding(this._params, 'sternHalfWidth', { label: 'halfWidth', min: 0, max: 1, step: 0.01 });
-        sternFolder.addBinding(this._params, 'sternVelocityShare', {
+        const bowDetailsFolder = bowFolder.addFolder({ title: 'Details', expanded: false });
+        bowDetailsFolder.addBinding(this._params, 'bowOffset', { label: 'offset', min: 0, max: 2, step: 0.01 });
+        bowDetailsFolder.addBinding(this._params, 'bowSideOffset', { label: 'sideOffset', min: 0, max: 1, step: 0.01 });
+        bowDetailsFolder.addBinding(this._params, 'bowVelocityShare', {
             label: 'velocityShare',
             min: 0,
             max: 1.2,
             step: 0.01,
         });
-        sternFolder.addBinding(this._params, 'sternSpreadSpeed', { label: 'spreadSpeed', min: 0, max: 4, step: 0.05 });
+        bowDetailsFolder.addBinding(this._params, 'bowOutwardRatio', {
+            label: 'outwardRatio',
+            min: 0,
+            max: 1,
+            step: 0.01,
+        });
+        const sternFolder = folder.addFolder({ title: 'Stern spray', expanded: false });
+        sternFolder.addBinding(this._params, 'sternRate', { label: 'rate', min: 0, max: 1000, step: 1 });
+        sternFolder.addBinding(this._params, 'sternSpreadSpeed', {
+            label: 'spreadSpeed',
+            min: 0,
+            max: 4,
+            step: 0.05,
+        });
         sternFolder.addBinding(this._params, 'sternUpSpeed', { label: 'upSpeed', min: 0, max: 6, step: 0.05 });
-        const splashFolder = sprayFolder.addFolder({ title: 'Splash', expanded: false });
+        const sternDetailsFolder = sternFolder.addFolder({ title: 'Details', expanded: false });
+        sternDetailsFolder.addBinding(this._params, 'sternOffset', { label: 'offset', min: 0, max: 3, step: 0.01 });
+        sternDetailsFolder.addBinding(this._params, 'sternHalfWidth', {
+            label: 'halfWidth',
+            min: 0,
+            max: 1,
+            step: 0.01,
+        });
+        sternDetailsFolder.addBinding(this._params, 'sternVelocityShare', {
+            label: 'velocityShare',
+            min: 0,
+            max: 1.2,
+            step: 0.01,
+        });
+    }
+
+    private _setupSplashDebug(folder: FolderApi): void {
+        const splashFolder = folder.addFolder({ title: 'Splash when the hull snaps', expanded: false });
         splashFolder.addBinding(this._params, 'splashCount', { label: 'count', min: 0, max: 800, step: 1 });
         splashFolder.addBinding(this._params, 'splashHalfWidth', { label: 'halfWidth', min: 0, max: 2, step: 0.01 });
         splashFolder.addBinding(this._params, 'splashSpreadSpeed', {

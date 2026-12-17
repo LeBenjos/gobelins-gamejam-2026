@@ -1,6 +1,8 @@
 import ThreeBehaviorBase from '@/behaviors/threes/bases/ThreeBehaviorBase';
 import HullModel from '@/models/HullModel';
 import type { Mesh } from 'three';
+import { DebugSectionId } from '@/constants/DebugSectionId';
+import DebugManager from '@/managers/DebugManager';
 import type { FolderApi } from 'tweakpane';
 
 interface HullBlinkParams {
@@ -50,6 +52,11 @@ export default class HullBlinkThreeBehavior extends ThreeBehaviorBase<Mesh> {
     public override setupDebug(folder: FolderApi): void {
         const hullBlinkFolder = folder.addFolder({ title: 'Hull Blink Behavior', expanded: false });
         hullBlinkFolder.addBinding(this, 'isEnabled');
-        hullBlinkFolder.addBinding(this._params, 'frequency', { min: 1, max: 30, step: 0.5 });
+        this._setupFrequencyDebug(DebugManager.getSectionFolder(DebugSectionId.ROCKS, 'Hit on a rock'));
+    }
+
+    private _setupFrequencyDebug(folder: FolderApi): void {
+        const blinkFolder = folder.addFolder({ title: 'Hull blink', expanded: false });
+        blinkFolder.addBinding(this._params, 'frequency', { min: 1, max: 30, step: 0.5 });
     }
 }

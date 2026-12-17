@@ -1,4 +1,6 @@
+import { DebugSectionId } from '@/constants/DebugSectionId';
 import { TornadoPhase } from '@/constants/TornadoPhase';
+import DebugManager from '@/managers/DebugManager';
 import StormModel from '@/models/StormModel';
 import TornadoesModel from '@/models/TornadoesModel';
 import type HornThreeShader from '@/shaders/threes/HornThreeShader';
@@ -420,8 +422,9 @@ export default class TornadoesThreeActor extends ThreeActorBase {
         this._bindUniform(layerFolder, layer.width, 'width', 4);
         this._bindUniform(layerFolder, layer.opacity, 'opacity', 1);
         this._bindUniform(layerFolder, layer.spin, 'spin', 6);
-        this._bindUniform(layerFolder, layer.erosion, 'erosion', 1);
-        this._bindUniform(layerFolder, layer.bump, 'bump', 1);
+        const detailsFolder = layerFolder.addFolder({ title: 'Details', expanded: false });
+        this._bindUniform(detailsFolder, layer.erosion, 'erosion', 1);
+        this._bindUniform(detailsFolder, layer.bump, 'bump', 1);
     }
 
     private _bindUniform(folder: FolderApi, node: UniformNode<'float', number>, label: string, max: number): void {
@@ -452,47 +455,34 @@ export default class TornadoesThreeActor extends ThreeActorBase {
     }
 
     public override setupDebug(folder: FolderApi): void {
-        const tornadoesFolder = folder.addFolder({ title: 'Tornadoes', expanded: false });
-        super.setupDebug(tornadoesFolder);
+        super.setupDebug(folder);
+        const tornadoesFolder = DebugManager.getSectionFolder(DebugSectionId.TYPHOON, 'Tornadoes');
+        tornadoesFolder.addBinding(this._glowColor, 'value', { label: 'glowColor', color: { type: 'float' } });
         this._bindUniform(tornadoesFolder, this._height, 'height', 120);
         this._bindUniform(tornadoesFolder, this._baseRadius, 'baseRadius', 5);
         this._bindUniform(tornadoesFolder, this._topRadius, 'topRadius', 80);
-        this._bindUniform(tornadoesFolder, this._flarePower, 'flarePower', 10);
         this._bindUniform(tornadoesFolder, this._lean, 'lean', 30);
-        this._bindUniform(tornadoesFolder, this._swayAmount, 'swayAmount', 15);
-        this._bindUniform(tornadoesFolder, this._swayFrequency, 'swayFrequency', 0.3);
-        this._bindUniform(tornadoesFolder, this._swaySpeed, 'swaySpeed', 3);
-        this._bindUniform(tornadoesFolder, this._twist, 'twist', 0.5);
-        this._bindUniform(tornadoesFolder, this._rise, 'rise', 15);
-        this._bindUniform(tornadoesFolder, this._noiseScale, 'noiseScale', 2);
-        this._bindUniform(tornadoesFolder, this._bumpScale, 'bumpScale', 1);
-        this._bindUniform(tornadoesFolder, this._edgeSoftness, 'edgeSoftness', 1);
-        this._bindUniform(tornadoesFolder, this._baseFade, 'baseFade', 10);
-        this._bindUniform(tornadoesFolder, this._topFade, 'topFade', 1);
-        this._bindLayer(tornadoesFolder, this._coreLayer, 'Core');
-        this._bindLayer(tornadoesFolder, this._sheathLayer, 'Sheath');
-        this._bindUniform(tornadoesFolder, this._sprayLifetime, 'sprayLifetime', 8);
-        this._bindUniform(tornadoesFolder, this._sprayStartRadius, 'sprayStartRadius', 10);
-        this._bindUniform(tornadoesFolder, this._sprayEndRadius, 'sprayEndRadius', 20);
-        this._bindUniform(tornadoesFolder, this._sprayHeight, 'sprayHeight', 20);
-        this._bindUniform(tornadoesFolder, this._spraySwirl, 'spraySwirl', 10);
-        this._bindUniform(tornadoesFolder, this._sprayStartSize, 'sprayStartSize', 10);
-        this._bindUniform(tornadoesFolder, this._sprayEndSize, 'sprayEndSize', 20);
-        this._bindUniform(tornadoesFolder, this._sprayOpacity, 'sprayOpacity', 1);
         this._bindUniform(tornadoesFolder, this._visibleLight, 'visibleLight', 1);
-        tornadoesFolder.addBinding(this._glowColor, 'value', { label: 'glowColor', color: { type: 'float' } });
-        this._bindUniform(tornadoesFolder, this._revealStrength, 'revealStrength', 5);
-        this._bindUniform(tornadoesFolder, this._ambientSeen, 'ambientSeen', 1);
         this._bindUniform(tornadoesFolder, this._ambientLight, 'ambientLight', 2);
         this._bindUniform(tornadoesFolder, this._litLight, 'litLight', 2);
-        const textureFolder = tornadoesFolder.addFolder({ title: 'Texture', expanded: false });
-        this._bindUniform(textureFolder, this._detailRate, 'detailRate', 6);
-        this._bindUniform(textureFolder, this._detailWeight, 'detailWeight', 1);
-        this._bindUniform(textureFolder, this._erosionSoftness, 'erosionSoftness', 1);
-        this._bindUniform(textureFolder, this._textureLow, 'textureLow', 1);
-        this._bindUniform(textureFolder, this._textureHigh, 'textureHigh', 1);
-        this._bindUniform(textureFolder, this._thin, 'thin', 1);
-        const sprayShapeFolder = tornadoesFolder.addFolder({ title: 'Spray Shape', expanded: false });
+        this._bindUniform(tornadoesFolder, this._sprayOpacity, 'sprayOpacity', 1);
+        this._bindLayer(tornadoesFolder, this._coreLayer, 'Core');
+        this._bindLayer(tornadoesFolder, this._sheathLayer, 'Sheath');
+        this._setupSprayDebug(tornadoesFolder);
+        this._setupTextureDebug(tornadoesFolder);
+        this._setupDetailsDebug(tornadoesFolder);
+    }
+
+    private _setupSprayDebug(folder: FolderApi): void {
+        const sprayFolder = folder.addFolder({ title: 'Spray', expanded: false });
+        this._bindUniform(sprayFolder, this._sprayLifetime, 'sprayLifetime', 8);
+        this._bindUniform(sprayFolder, this._sprayStartRadius, 'sprayStartRadius', 10);
+        this._bindUniform(sprayFolder, this._sprayEndRadius, 'sprayEndRadius', 20);
+        this._bindUniform(sprayFolder, this._sprayHeight, 'sprayHeight', 20);
+        this._bindUniform(sprayFolder, this._spraySwirl, 'spraySwirl', 10);
+        this._bindUniform(sprayFolder, this._sprayStartSize, 'sprayStartSize', 10);
+        this._bindUniform(sprayFolder, this._sprayEndSize, 'sprayEndSize', 20);
+        const sprayShapeFolder = folder.addFolder({ title: 'Spray Shape', expanded: false });
         this._bindUniform(sprayShapeFolder, this._sprayFadeIn, 'sprayFadeIn', 1);
         this._bindUniform(sprayShapeFolder, this._sprayRadiusSpread, 'sprayRadiusSpread', 2);
         this._bindUniform(sprayShapeFolder, this._sprayHeightSpread, 'sprayHeightSpread', 2);
@@ -501,5 +491,32 @@ export default class TornadoesThreeActor extends ThreeActorBase {
         this._bindUniform(sprayShapeFolder, this._puffNoiseScale, 'puffNoiseScale', 20);
         this._bindUniform(sprayShapeFolder, this._puffRaggedness, 'puffRaggedness', 4);
         this._bindUniform(sprayShapeFolder, this._puffChurn, 'puffChurn', 10);
+    }
+
+    private _setupTextureDebug(folder: FolderApi): void {
+        const textureFolder = folder.addFolder({ title: 'Texture', expanded: false });
+        this._bindUniform(textureFolder, this._detailRate, 'detailRate', 6);
+        this._bindUniform(textureFolder, this._detailWeight, 'detailWeight', 1);
+        this._bindUniform(textureFolder, this._erosionSoftness, 'erosionSoftness', 1);
+        this._bindUniform(textureFolder, this._textureLow, 'textureLow', 1);
+        this._bindUniform(textureFolder, this._textureHigh, 'textureHigh', 1);
+        this._bindUniform(textureFolder, this._thin, 'thin', 1);
+    }
+
+    private _setupDetailsDebug(folder: FolderApi): void {
+        const detailsFolder = folder.addFolder({ title: 'Details', expanded: false });
+        this._bindUniform(detailsFolder, this._flarePower, 'flarePower', 10);
+        this._bindUniform(detailsFolder, this._swayAmount, 'swayAmount', 15);
+        this._bindUniform(detailsFolder, this._swayFrequency, 'swayFrequency', 0.3);
+        this._bindUniform(detailsFolder, this._swaySpeed, 'swaySpeed', 3);
+        this._bindUniform(detailsFolder, this._twist, 'twist', 0.5);
+        this._bindUniform(detailsFolder, this._rise, 'rise', 15);
+        this._bindUniform(detailsFolder, this._noiseScale, 'noiseScale', 2);
+        this._bindUniform(detailsFolder, this._bumpScale, 'bumpScale', 1);
+        this._bindUniform(detailsFolder, this._edgeSoftness, 'edgeSoftness', 1);
+        this._bindUniform(detailsFolder, this._baseFade, 'baseFade', 10);
+        this._bindUniform(detailsFolder, this._topFade, 'topFade', 1);
+        this._bindUniform(detailsFolder, this._revealStrength, 'revealStrength', 5);
+        this._bindUniform(detailsFolder, this._ambientSeen, 'ambientSeen', 1);
     }
 }

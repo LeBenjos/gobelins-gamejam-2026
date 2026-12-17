@@ -1,6 +1,10 @@
 @use '../../../styles/abstracts/import.scss' as *;
 
-$menuBackdrop: radial-gradient(ellipse at center, rgba(5, 5, 5, 0.55) 0%, rgba(5, 5, 5, 0.9) 100%);
+$menuBackdrop: radial-gradient(
+    ellipse at center,
+    rgba(5, 5, 5, var(--menu-backdrop-center)) 0%,
+    rgba(5, 5, 5, var(--menu-backdrop-edge)) 100%
+);
 
 body {
     > #app,
@@ -10,7 +14,7 @@ body {
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            gap: 1.5rem;
+            gap: calc(var(--menu-gap) * 1rem);
             background: $menuBackdrop;
             color: $hudInk;
             font-family: $hudMonoFontFamily;
@@ -21,20 +25,20 @@ body {
                 margin: 0;
                 color: $hudDim;
                 font-family: $hudSerifFontFamily;
-                font-size: 1.25rem;
+                font-size: calc(var(--menu-kicker-size) * 1rem);
                 font-style: italic;
                 letter-spacing: 0.12em;
             }
 
             .menu-logo {
-                width: min(36rem, 70vw);
+                width: min(calc(var(--menu-logo-width) * 1rem), calc(var(--menu-logo-max-width) * 1vw));
                 height: auto;
             }
 
             .menu-mode {
                 margin: 0;
                 color: $hudDim;
-                font-size: 0.75rem;
+                font-size: calc(var(--menu-mode-size) * 1rem);
                 letter-spacing: 0.3em;
                 text-transform: uppercase;
             }
@@ -51,7 +55,7 @@ body {
 
             .menu-roles {
                 display: flex;
-                gap: 3rem;
+                gap: calc(var(--menu-roles-gap) * 1rem);
             }
 
             .menu-role {
@@ -63,7 +67,7 @@ body {
             .menu-role-name {
                 margin: 0;
                 color: $hudDim;
-                font-size: 0.7rem;
+                font-size: calc(var(--menu-role-name-size) * 1rem);
                 font-weight: normal;
                 letter-spacing: 0.3em;
                 text-transform: uppercase;
@@ -73,7 +77,7 @@ body {
                 display: flex;
                 gap: 0.75rem;
                 margin: 0;
-                font-size: 0.85rem;
+                font-size: calc(var(--menu-key-size) * 1rem);
             }
 
             .menu-key-name {
@@ -87,13 +91,13 @@ body {
             .menu-goal {
                 margin: 0;
                 font-family: $hudSerifFontFamily;
-                font-size: 1.15rem;
+                font-size: calc(var(--menu-goal-size) * 1rem);
                 font-style: italic;
             }
 
             .menu-start {
                 margin: 0;
-                font-size: 0.9rem;
+                font-size: calc(var(--menu-start-size) * 1rem);
                 letter-spacing: 0.2em;
                 animation: menu-start-pulse 1.6s ease-in-out infinite alternate;
             }

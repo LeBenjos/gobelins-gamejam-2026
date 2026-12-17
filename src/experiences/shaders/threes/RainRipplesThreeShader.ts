@@ -1,3 +1,5 @@
+import { DebugSectionId } from '@/constants/DebugSectionId';
+import DebugManager from '@/managers/DebugManager';
 import StormModel from '@/models/StormModel';
 import { cos, float, floor, fract, hash, mod, smoothstep, step, uniform, vec2 } from 'three/tsl';
 import type { Node, UniformNode } from 'three/webgpu';
@@ -90,28 +92,30 @@ export default class RainRipplesThreeShader {
     }
 
     public setupDebug(folder: FolderApi): void {
-        const ripplesFolder = folder.addFolder({ title: 'Rain Ripples', expanded: false });
-        ripplesFolder.addBinding(this._amount, 'value', { label: 'amount', readonly: true });
-        ripplesFolder.addBinding(this._radiusRatio, 'value', {
+        folder.addBinding(this._amount, 'value', { label: 'rippleAmount', readonly: true });
+        const rainFolder = DebugManager.getSectionFolder(DebugSectionId.SEA, 'Rain');
+        const ripplesFolder = rainFolder.addFolder({ title: 'Ripples on the water', expanded: false });
+        ripplesFolder.addBinding(this._glow, 'value', { label: 'glow', min: 0, max: 3, step: 0.05 });
+        const detailsFolder = ripplesFolder.addFolder({ title: 'Details', expanded: false });
+        detailsFolder.addBinding(this._radiusRatio, 'value', {
             label: 'radiusRatio',
             min: 0.05,
             max: 0.45,
             step: 0.01,
         });
-        ripplesFolder.addBinding(this._ringWidth, 'value', { label: 'ringWidth', min: 0.005, max: 0.2, step: 0.005 });
-        ripplesFolder.addBinding(this._glow, 'value', { label: 'glow', min: 0, max: 3, step: 0.05 });
-        ripplesFolder.addBinding(this._fadeStart, 'value', { label: 'fadeStart', min: 0, max: 60, step: 1 });
-        ripplesFolder.addBinding(this._fadeEnd, 'value', { label: 'fadeEnd', min: 0, max: 90, step: 1 });
-        ripplesFolder.addBinding(this._ringSpan, 'value', { label: 'ringSpan', min: 0.5, max: 4, step: 0.05 });
-        ripplesFolder.addBinding(this._birthAge, 'value', { label: 'birthAge', min: 0.01, max: 0.5, step: 0.01 });
+        detailsFolder.addBinding(this._ringWidth, 'value', { label: 'ringWidth', min: 0.005, max: 0.2, step: 0.005 });
+        detailsFolder.addBinding(this._fadeStart, 'value', { label: 'fadeStart', min: 0, max: 60, step: 1 });
+        detailsFolder.addBinding(this._fadeEnd, 'value', { label: 'fadeEnd', min: 0, max: 90, step: 1 });
+        detailsFolder.addBinding(this._ringSpan, 'value', { label: 'ringSpan', min: 0.5, max: 4, step: 0.05 });
+        detailsFolder.addBinding(this._birthAge, 'value', { label: 'birthAge', min: 0.01, max: 0.5, step: 0.01 });
         this._layers.forEach((layer, index) => {
-            ripplesFolder.addBinding(layer.cellSize, 'value', {
+            detailsFolder.addBinding(layer.cellSize, 'value', {
                 label: `layer${index + 1}CellSize`,
                 min: 0.3,
                 max: 3,
                 step: 0.05,
             });
-            ripplesFolder.addBinding(layer.period, 'value', {
+            detailsFolder.addBinding(layer.period, 'value', {
                 label: `layer${index + 1}Period`,
                 min: 0.1,
                 max: 2,
