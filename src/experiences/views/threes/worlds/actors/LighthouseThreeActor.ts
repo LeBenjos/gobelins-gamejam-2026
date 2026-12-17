@@ -132,6 +132,7 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
     private readonly _beamSpinBehavior: SpinThreeBehavior;
     private readonly _beaconSoundBehavior: SpatialSoundThreeBehavior;
     private _isLit = false;
+    private _power = 1;
 
     constructor(noisyFog: NoisyFogThreeShader) {
         super(AssetId.THREE_GLTF_LIGHTHOUSE);
@@ -174,9 +175,10 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
 
     private _applyLightColor(): void {
         this._isLit = GameModel.isLighthouseLit;
+        this._power = GameModel.lighthousePower;
         const color = this._isLit ? this._litLightColor : this._stormLightColor;
-        this._light.color.copy(color);
-        this._projectorMaterial.color.copy(color);
+        this._light.color.copy(color).multiplyScalar(this._power);
+        this._projectorMaterial.color.copy(color).multiplyScalar(this._power);
         this._haloMaterial.color.copy(color);
         this._beamMaterial.beamColor.copy(color);
     }
@@ -308,19 +310,20 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
         }
     }
 
-    private _applyFogZone(): void {
+    private _applyVisibility(): void {
         const { beamVisibility, beamCoreVisibility, haloVisibility } = this._fogZoneParams;
         const { intensity, coreStrength } = this._beamParams;
         const fogWeight = ZoneModel.getBoatWeight(ZoneId.FOG);
-        this._beamMaterial.intensity.value = intensity * MathUtils.lerp(1, beamVisibility, fogWeight);
+        this._beamMaterial.intensity.value = this._power * intensity * MathUtils.lerp(1, beamVisibility, fogWeight);
         this._beamMaterial.coreStrength.value = coreStrength * MathUtils.lerp(1, beamCoreVisibility, fogWeight);
-        this._haloMaterial.opacity = MathUtils.lerp(1, haloVisibility, fogWeight);
+        this._haloMaterial.opacity = this._power * MathUtils.lerp(1, haloVisibility, fogWeight);
     }
 
     public override update(dt: number): void {
         super.update(dt);
-        if (GameModel.isLighthouseLit !== this._isLit) this._applyLightColor();
-        this._applyFogZone();
+        const hasLightChanged = GameModel.isLighthouseLit !== this._isLit || GameModel.lighthousePower !== this._power;
+        if (hasLightChanged) this._applyLightColor();
+        this._applyVisibility();
     }
 
     public override dispose(): void {

@@ -138,6 +138,7 @@ class GameManager {
     private _updateModels(dt: number): void {
         GameModel.update(dt);
         StormModel.updateFlash(dt);
+        LighthouseModel.updateLight(dt);
         switch (GameModel.state) {
             case GameState.MENU:
                 ViewpointModel.update(dt);

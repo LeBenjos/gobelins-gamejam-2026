@@ -250,6 +250,7 @@ export default class NoisyFogThreeShader {
     ).setGroup(renderGroup);
     private readonly _glowCoreStrength: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
     private readonly _glowCoreSharpness: UniformNode<'float', number> = uniform(1).setGroup(renderGroup);
+    private readonly _glowPower: UniformNode<'float', number> = uniform(1).setGroup(renderGroup);
     private readonly _glowRise: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
     private readonly _glowSky: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
     private readonly _glowHorizonFade: UniformNode<'float', number> = uniform(1).setGroup(renderGroup);
@@ -416,7 +417,11 @@ export default class NoisyFogThreeShader {
         const skyDirection = lightDirection.add(vec3(0, this._glowRise, 0)).normalize();
         const facing = dot(direction, skyDirection).max(0);
         const halo = facing.pow(this._glowSharpness).mul(this._glowStrength);
-        const ambientColor = mix(this._cloudColor, this._glowColor, facing.pow(this._cloudLitSharpness));
+        const ambientColor = mix(
+            this._cloudColor,
+            this._glowColor,
+            facing.pow(this._cloudLitSharpness).mul(this._glowPower)
+        );
         const core = this._glowCoreColor
             .mul(this._glowCoreStrength)
             .mul(dot(direction, lightDirection).max(0).pow(this._glowCoreSharpness))
@@ -608,8 +613,12 @@ export default class NoisyFogThreeShader {
 
     private _applyGlowColors(): void {
         const isLit = GameModel.isLighthouseLit;
-        this._glowColor.value.copy(isLit ? this._glowColors.lit : this._glowColors.storm);
-        this._glowCoreColor.value.copy(isLit ? this._glowColors.litCore : this._glowColors.stormCore);
+        const power = GameModel.lighthousePower;
+        this._glowPower.value = power;
+        this._glowColor.value.copy(isLit ? this._glowColors.lit : this._glowColors.storm).multiplyScalar(power);
+        this._glowCoreColor.value
+            .copy(isLit ? this._glowColors.litCore : this._glowColors.stormCore)
+            .multiplyScalar(power);
     }
 
     private _applyFogZone(fogWeight: number): void {
