@@ -537,9 +537,19 @@ Add `#debug` to the URL: `http://localhost:5173/#debug`.
 - `Left Shift + H`: toggle the debug panel and the stats-gl boxes (FPS, CPU and GPU time per frame)
 - `Left Shift + C`: toggle the debug camera (OrbitControls)
 - `Left Shift + W`: toggle wireframe
+- `Left Shift + 1` to `6`: force a zone over the whole sea (neutral, fog, typhoon, ghosts, rocks, kraken); `Left Shift + 0` brings the map back. The choice stays in the URL (`?zone=fog`), so it survives a reload
+- `Left Shift + M`, in the game world: hide or show the map of the zones in the bottom right corner, shown by default, with the route, the lighthouse and the boat; the zone the boat is in is underlined in the legend
 - `Left Ctrl + Click`, with the debug camera on: center it on an object
 
 The panel's "Experience" folder shows the refresh rate, the frame budget, the JS time per frame and the dropped frames, and can pause the experience. The "Main App" folder shows the draw calls and triangles of the last frame. Each world has its folder, filled by its actors.
+
+The "Shortcuts" folder, at the top of the panel, lists the debug keys with the keyboard's own letters.
+
+Values tuned in the panel can be handed over and written into the code:
+
+1. `exportChangedValues`, at the top of the panel, downloads `debug-values.json`: each value changed since the page loaded, by folder path and label, with its value before (`from`) and after (`to`), colours as hex. A reload forgets the changes: export before.
+2. `importValues` applies such a file to the panel, to look at someone's tuning or carry on with it. An entry whose folder or label no longer exists is listed in an error; the others still apply.
+3. `npm run debug-values:apply -- debug-values.json` writes the `to` values into the code: for each entry, it looks for a declaration named after the label (or the binding key, `_DEFAULT_LABEL`, `_LABEL`, or a constant ending in `_LABEL`) whose literal equals `from`, preferring the files and objects named like the entry's folders, and replaces the literal. It prints what it wrote, and lists what it could not place (no such literal, several candidates, a computed default): set those by hand. Review the diff before committing.
 
 ## 📦 Optional libraries
 

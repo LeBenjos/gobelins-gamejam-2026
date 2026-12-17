@@ -26,4 +26,8 @@ export default class DebugPanel {
     public setIsHidden(isHidden: boolean): void {
         this._pane.hidden = isHidden;
     }
+
+    public get root(): FolderApi {
+        return this._pane;
+    }
 }

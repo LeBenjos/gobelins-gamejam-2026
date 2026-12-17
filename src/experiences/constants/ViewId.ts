@@ -12,6 +12,7 @@ const HTMLViewId = {
     HTML_HUD: 'HTML_HUD',
     HTML_REPAIR: 'HTML_REPAIR',
     HTML_GAME_OVER: 'HTML_GAME_OVER',
+    HTML_ZONE_MAP: 'HTML_ZONE_MAP',
 } as const;
 
 export const ViewId = {

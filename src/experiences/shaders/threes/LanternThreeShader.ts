@@ -8,6 +8,7 @@ interface LanternParams {
     radius: number;
     intensity: number;
     height: number;
+    falloffPower: number;
 }
 
 export default class LanternThreeShader {
@@ -16,6 +17,7 @@ export default class LanternThreeShader {
         radius: 3.5,
         intensity: 1.5,
         height: 2.5,
+        falloffPower: 2,
     };
 
     private readonly _params: LanternParams = { ...LanternThreeShader._DEFAULT_PARAMS };
@@ -25,6 +27,7 @@ export default class LanternThreeShader {
     private readonly _position: UniformNode<'vec3', Vector3> = uniform(new Vector3()).setGroup(renderGroup);
     private readonly _radius: UniformNode<'float', number> = uniform(1).setGroup(renderGroup);
     private readonly _intensity: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
+    private readonly _falloffPower: UniformNode<'float', number> = uniform(2).setGroup(renderGroup);
 
     constructor() {
         this._applyParams();
@@ -32,13 +35,14 @@ export default class LanternThreeShader {
 
     private _applyParams(): void {
         this._radius.value = this._params.radius;
+        this._falloffPower.value = this._params.falloffPower;
     }
 
     public getFalloffNode(position: Node<'vec3'>): Node<'float'> {
         const distance = position.xz.distance(this._position.xz);
         return float(1)
             .sub(smoothstep(0, this._radius, distance))
-            .pow(2);
+            .pow(this._falloffPower);
     }
 
     public getLightNode(position: Node<'vec3'>, normal: Node<'vec3'>): Node<'vec3'> {
@@ -57,6 +61,7 @@ export default class LanternThreeShader {
         lanternFolder.addBinding(this._params, 'radius', { min: 1, max: 30, step: 0.5 });
         lanternFolder.addBinding(this._params, 'intensity', { min: 0, max: 10, step: 0.05 });
         lanternFolder.addBinding(this._params, 'height', { min: 0, max: 8, step: 0.1 });
+        lanternFolder.addBinding(this._params, 'falloffPower', { min: 0.5, max: 6, step: 0.1 });
         lanternFolder.on('change', () => this._applyParams());
     }
 

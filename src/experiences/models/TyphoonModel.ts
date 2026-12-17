@@ -38,6 +38,7 @@ class TyphoonModel {
     private readonly _whirlpoolZs = new Float64Array(TyphoonModel._MAX_WHIRLPOOL_COUNT);
     private readonly _point: LevelPoint = { x: 0, z: 0 };
     private _whirlpoolCount = 0;
+    private _swallowIndex: number | null = null;
     public readonly onGenerate = new Action();
     public readonly onGenerationChange = new Action();
 
@@ -45,6 +46,10 @@ class TyphoonModel {
         const value = values[index];
         if (value === undefined) throw new Error(`[TyphoonModel]: no whirlpool at index ${index}`);
         return value;
+    }
+
+    public reset(): void {
+        this._swallowIndex = null;
     }
 
     public generate(seed: number): void {
@@ -76,6 +81,7 @@ class TyphoonModel {
             const distance = Math.hypot(deltaX, deltaZ);
             if (distance >= whirlpoolRadius) continue;
             if (distance <= whirlpoolCoreRadius) {
+                this._swallowIndex = index;
                 HullModel.wreck();
                 return;
             }
@@ -84,6 +90,16 @@ class TyphoonModel {
             velocityZ += ((deltaZ * whirlpoolPull - deltaX * whirlpoolSwirl) / distance) * strength;
         }
         if (velocityX !== 0 || velocityZ !== 0) BoatModel.drift(velocityX, velocityZ, 0, dt);
+    }
+
+    public swallow(dt: number): void {
+        if (this._swallowIndex === null) return;
+        const { whirlpoolCoreRadius, whirlpoolPull, whirlpoolSwirl } = this._params;
+        const deltaX = this.getWhirlpoolX(this._swallowIndex) - BoatModel.x;
+        const deltaZ = this.getWhirlpoolZ(this._swallowIndex) - BoatModel.z;
+        const velocityX = (deltaX * whirlpoolPull + deltaZ * whirlpoolSwirl) / whirlpoolCoreRadius;
+        const velocityZ = (deltaZ * whirlpoolPull - deltaX * whirlpoolSwirl) / whirlpoolCoreRadius;
+        BoatModel.drift(velocityX, velocityZ, 0, dt);
     }
 
     public setupDebug(folder: FolderApi): void {
@@ -111,6 +127,10 @@ class TyphoonModel {
 
     public getWhirlpoolZ(index: number): number {
         return TyphoonModel._Read(this._whirlpoolZs, index);
+    }
+
+    public get hasSwallowedBoat(): boolean {
+        return this._swallowIndex !== null;
     }
 
     public get whirlpoolCount(): number {

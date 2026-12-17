@@ -1,36 +1,78 @@
 <div class="html-view menu">
     <p class="menu-kicker">Une nuit en mer, ensemble</p>
     <img class="menu-logo" alt="Le Dernier Passage" />
+    <p class="menu-mode">
+        Commandes :
+        <span class="menu-device" data-device="CONTROLLER">borne avec contrôleur</span>
+        <span class="menu-device" data-device="MACHINE">borne sans contrôleur, seul aux commandes</span>
+        <span class="menu-device" data-device="KEYBOARD">clavier et souris</span>
+        <span class="menu-device" data-device="GAMEPAD">manette</span>
+    </p>
     <div class="menu-roles">
         <section class="menu-role">
             <h2 class="menu-role-name">Navigation</h2>
             <p class="menu-key">
-                <span class="menu-key-name">Joystick 1 ↕</span><span class="menu-key-action">accélérer, freiner</span>
+                <span class="menu-key-name">
+                    <span class="menu-device" data-device="CONTROLLER MACHINE">Joystick 1 ↕</span>
+                    <span class="menu-device" data-device="KEYBOARD">Z S</span>
+                    <span class="menu-device" data-device="GAMEPAD">Stick gauche ↕</span>
+                </span>
+                <span class="menu-key-action">accélérer, freiner</span>
             </p>
             <p class="menu-key">
-                <span class="menu-key-name">Joystick 2 ↔</span><span class="menu-key-action">barrer</span>
+                <span class="menu-key-name">
+                    <span class="menu-device" data-device="CONTROLLER">Joystick 2 ↔</span>
+                    <span class="menu-device" data-device="MACHINE">Joystick 1 ↔</span>
+                    <span class="menu-device" data-device="KEYBOARD">Q D</span>
+                    <span class="menu-device" data-device="GAMEPAD">Stick gauche ↔</span>
+                </span>
+                <span class="menu-key-action">barrer</span>
             </p>
         </section>
         <section class="menu-role">
             <h2 class="menu-role-name">Atouts</h2>
             <p class="menu-key">
-                <span class="menu-key-name">Bouton A</span
-                ><span class="menu-key-action">corne, révèle les écueils</span>
+                <span class="menu-key-name">
+                    <span class="menu-device" data-device="CONTROLLER MACHINE">Bouton A (joystick 1)</span>
+                    <span class="menu-device" data-device="KEYBOARD">W</span>
+                    <span class="menu-device" data-device="GAMEPAD">A / Croix</span>
+                </span>
+                <span class="menu-key-action">corne, révèle les écueils</span>
             </p>
             <p class="menu-key">
-                <span class="menu-key-name">Bouton X</span><span class="menu-key-action">couper la lampe</span>
+                <span class="menu-key-name">
+                    <span class="menu-device" data-device="CONTROLLER MACHINE">Bouton X (joystick 1)</span>
+                    <span class="menu-device" data-device="KEYBOARD">X</span>
+                    <span class="menu-device" data-device="GAMEPAD">B / Rond</span>
+                </span>
+                <span class="menu-key-action">couper la lampe</span>
             </p>
         </section>
         <section class="menu-role">
             <h2 class="menu-role-name">Projecteur</h2>
             <p class="menu-key">
-                <span class="menu-key-name">Gyroscope</span><span class="menu-key-action">viser, loin ou près</span>
+                <span class="menu-key-name">
+                    <span class="menu-device" data-device="CONTROLLER">Gyroscope</span>
+                    <span class="menu-device" data-device="MACHINE">Joystick 2</span>
+                    <span class="menu-device" data-device="KEYBOARD">Souris</span>
+                    <span class="menu-device" data-device="GAMEPAD">Stick droit</span>
+                </span>
+                <span class="menu-key-action">viser, loin ou près</span>
             </p>
             <p class="menu-key">
-                <span class="menu-key-name">Manivelle</span><span class="menu-key-action">recharger la lampe</span>
+                <span class="menu-key-name">
+                    <span class="menu-device" data-device="CONTROLLER">Manivelle</span>
+                    <span class="menu-device" data-device="MACHINE">Bouton A (joystick 2), à marteler</span>
+                    <span class="menu-device" data-device="KEYBOARD">Clic gauche</span>
+                    <span class="menu-device" data-device="GAMEPAD">Gâchettes</span>
+                </span>
+                <span class="menu-key-action">recharger la lampe</span>
             </p>
         </section>
     </div>
     <p class="menu-goal">Rejoignez le phare. La coque ne tient que quelques chocs.</p>
-    <p class="menu-start">Appuyez sur un bouton pour appareiller</p>
+    <p class="menu-start">
+        <span class="menu-device" data-device="CONTROLLER MACHINE GAMEPAD">Appuyez sur un bouton pour appareiller</span>
+        <span class="menu-device" data-device="KEYBOARD">Appuyez sur Espace pour appareiller</span>
+    </p>
 </div>

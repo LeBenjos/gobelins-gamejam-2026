@@ -8,11 +8,11 @@ import type { FolderApi } from 'tweakpane';
 
 export default class BoatSinkFoamThreeActor extends ThreeActorBase {
     private static readonly _SEGMENTS: number = 24;
-    private static readonly _REACH: number = 7;
-    private static readonly _PATCH_START_RATIO: number = 0.4;
-    private static readonly _PATCH_CORE_RATIO: number = 0.4;
-    private static readonly _RING_SOLIDITY: number = 1.8;
     private static readonly _UNSNAPPED_AGE: number = -1;
+    private static readonly _DEFAULT_REACH: number = 7;
+    private static readonly _DEFAULT_PATCH_START_RATIO: number = 0.4;
+    private static readonly _DEFAULT_PATCH_CORE_RATIO: number = 0.4;
+    private static readonly _DEFAULT_RING_SOLIDITY: number = 1.8;
     private static readonly _DEFAULT_PATCH_SIZE: number = 2.4;
     private static readonly _DEFAULT_PATCH_GROWTH: number = 2;
     private static readonly _DEFAULT_RIPPLE_SPACING: number = 0.9;
@@ -28,6 +28,18 @@ export default class BoatSinkFoamThreeActor extends ThreeActorBase {
     private readonly _age: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
     private readonly _snapAge: UniformNode<'float', number> = uniform(BoatSinkFoamThreeActor._UNSNAPPED_AGE).setGroup(
         renderGroup
+    );
+    private readonly _reach: UniformNode<'float', number> = uniform(BoatSinkFoamThreeActor._DEFAULT_REACH).setGroup(
+        renderGroup
+    );
+    private readonly _patchStartRatio: UniformNode<'float', number> = uniform(
+        BoatSinkFoamThreeActor._DEFAULT_PATCH_START_RATIO
+    );
+    private readonly _patchCoreRatio: UniformNode<'float', number> = uniform(
+        BoatSinkFoamThreeActor._DEFAULT_PATCH_CORE_RATIO
+    );
+    private readonly _ringSolidity: UniformNode<'float', number> = uniform(
+        BoatSinkFoamThreeActor._DEFAULT_RING_SOLIDITY
     );
     private readonly _patchSize: UniformNode<'float', number> = uniform(BoatSinkFoamThreeActor._DEFAULT_PATCH_SIZE);
     private readonly _patchGrowth: UniformNode<'float', number> = uniform(BoatSinkFoamThreeActor._DEFAULT_PATCH_GROWTH);
@@ -80,18 +92,16 @@ export default class BoatSinkFoamThreeActor extends ThreeActorBase {
     }
 
     private _generateMaskNode(): Node<'float'> {
-        const distance = uv().mul(2).sub(1).length().mul(BoatSinkFoamThreeActor._REACH);
+        const distance = uv().mul(2).sub(1).length().mul(this._reach);
         const rings = max(this._generateRipplesNode(distance), this._generateShockNode(distance));
-        return max(this._generatePatchNode(distance), rings.mul(BoatSinkFoamThreeActor._RING_SOLIDITY));
+        return max(this._generatePatchNode(distance), rings.mul(this._ringSolidity));
     }
 
     private _generatePatchNode(distance: Node<'float'>): Node<'float'> {
-        const startRatio = BoatSinkFoamThreeActor._PATCH_START_RATIO;
-        const growth = smoothstep(0, this._patchGrowth, this._age)
-            .mul(1 - startRatio)
-            .add(startRatio);
+        const startRatio = this._patchStartRatio;
+        const growth = smoothstep(0, this._patchGrowth, this._age).mul(float(1).sub(startRatio)).add(startRatio);
         const radius = this._patchSize.mul(growth);
-        return float(1).sub(smoothstep(radius.mul(BoatSinkFoamThreeActor._PATCH_CORE_RATIO), radius, distance));
+        return float(1).sub(smoothstep(radius.mul(this._patchCoreRatio), radius, distance));
     }
 
     private _generateRipplesNode(distance: Node<'float'>): Node<'float'> {
@@ -116,7 +126,7 @@ export default class BoatSinkFoamThreeActor extends ThreeActorBase {
     private _generateMesh(): InstancedMesh {
         const mesh = new InstancedMesh(this._geometry, this._material, 1);
         mesh.frustumCulled = false;
-        mesh.visible = false;
+        mesh.count = 0;
         this.add(mesh);
         return mesh;
     }
@@ -155,11 +165,11 @@ export default class BoatSinkFoamThreeActor extends ThreeActorBase {
     private _clear(): void {
         this._age.value = 0;
         this._snapAge.value = BoatSinkFoamThreeActor._UNSNAPPED_AGE;
-        this._mesh.visible = false;
+        this._mesh.count = 0;
     }
 
     private _followBoat(): void {
-        const reach = BoatSinkFoamThreeActor._REACH;
+        const reach = this._reach.value;
         this._matrix.makeScale(reach, 1, reach).setPosition(BoatModel.x, 0, BoatModel.z);
         this._mesh.setMatrixAt(0, this._matrix);
         this._mesh.instanceMatrix.needsUpdate = true;
@@ -167,8 +177,9 @@ export default class BoatSinkFoamThreeActor extends ThreeActorBase {
 
     public override update(dt: number): void {
         super.update(dt);
-        this._mesh.visible = BoatModel.sinkProgress > 0;
-        if (!this._mesh.visible) return;
+        const isSinking = BoatModel.sinkProgress > 0;
+        this._mesh.count = isSinking ? 1 : 0;
+        if (!isSinking) return;
         this._age.value += dt;
         if (this._snapAge.value >= 0) this._snapAge.value += dt;
         this._followBoat();
@@ -184,6 +195,15 @@ export default class BoatSinkFoamThreeActor extends ThreeActorBase {
     public override setupDebug(folder: FolderApi): void {
         const foamFolder = folder.addFolder({ title: 'Boat Sink Foam', expanded: false });
         super.setupDebug(foamFolder);
+        foamFolder.addBinding(this._reach, 'value', { label: 'reach', min: 1, max: 20, step: 0.1 });
+        foamFolder.addBinding(this._ringSolidity, 'value', { label: 'ringSolidity', min: 0, max: 4, step: 0.05 });
+        foamFolder.addBinding(this._patchStartRatio, 'value', {
+            label: 'patchStartRatio',
+            min: 0,
+            max: 1,
+            step: 0.01,
+        });
+        foamFolder.addBinding(this._patchCoreRatio, 'value', { label: 'patchCoreRatio', min: 0, max: 1, step: 0.01 });
         foamFolder.addBinding(this._patchSize, 'value', { label: 'patchSize', min: 0, max: 6, step: 0.05 });
         foamFolder.addBinding(this._patchGrowth, 'value', { label: 'patchGrowth', min: 0.1, max: 6, step: 0.1 });
         foamFolder.addBinding(this._rippleSpacing, 'value', { label: 'rippleSpacing', min: 0.1, max: 3, step: 0.05 });

@@ -1,5 +1,6 @@
 import ThreeBehaviorBase from '@/behaviors/threes/bases/ThreeBehaviorBase';
 import BoatModel from '@/models/BoatModel';
+import TyphoonModel from '@/models/TyphoonModel';
 import { MathUtils } from 'three';
 import type { FolderApi } from 'tweakpane';
 
@@ -8,6 +9,7 @@ interface BoatSinkParams {
     depth: number;
     roll: number;
     rollEnd: number;
+    whirlpoolTurns: number;
 }
 
 export default class BoatSinkThreeBehavior extends ThreeBehaviorBase {
@@ -16,6 +18,7 @@ export default class BoatSinkThreeBehavior extends ThreeBehaviorBase {
         depth: 2.5,
         roll: 12,
         rollEnd: 0.35,
+        whirlpoolTurns: -3,
     };
 
     private readonly _params: BoatSinkParams = { ...BoatSinkThreeBehavior._DEFAULT_PARAMS };
@@ -33,11 +36,12 @@ export default class BoatSinkThreeBehavior extends ThreeBehaviorBase {
 
     public override update(dt: number): void {
         super.update(dt);
-        const { settleDepth, depth, roll, rollEnd } = this._params;
+        const { settleDepth, depth, roll, rollEnd, whirlpoolTurns } = this._params;
         const progress = BoatModel.sinkProgress;
         const settle = 1 - (1 - MathUtils.clamp(progress / BoatModel.snapProgress, 0, 1)) ** 2;
         this._target.position.y = -(settleDepth * settle + depth * progress ** 3);
         this._target.rotation.z = roll * MathUtils.DEG2RAD * MathUtils.smoothstep(progress, 0, rollEnd);
+        this._target.rotation.y = TyphoonModel.hasSwallowedBoat ? whirlpoolTurns * Math.PI * 2 * progress ** 2 : 0;
     }
 
     public override setupDebug(folder: FolderApi): void {
@@ -47,5 +51,6 @@ export default class BoatSinkThreeBehavior extends ThreeBehaviorBase {
         sinkFolder.addBinding(this._params, 'depth', { min: 0, max: 15, step: 0.1 });
         sinkFolder.addBinding(this._params, 'roll', { min: -90, max: 90, step: 1 });
         sinkFolder.addBinding(this._params, 'rollEnd', { min: 0.05, max: 1, step: 0.05 });
+        sinkFolder.addBinding(this._params, 'whirlpoolTurns', { min: -10, max: 10, step: 0.5 });
     }
 }

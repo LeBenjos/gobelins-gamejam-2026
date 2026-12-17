@@ -41,7 +41,6 @@ export default class RainThreeActor extends ThreeActorBase {
     private static readonly _BOX_SIZE: Vector3 = new Vector3(36, 14, 36);
     private static readonly _UP: Vector3 = new Vector3(0, 1, 0);
     private static readonly _BOX_BOTTOM: number = -1;
-    private static readonly _EDGE_FADE: number = 4;
     private static readonly _SEED_Y: number = 7919;
     private static readonly _SEED_Z: number = 104729;
     private static readonly _SEED_SPEED: number = 1299709;
@@ -60,6 +59,7 @@ export default class RainThreeActor extends ThreeActorBase {
     private static readonly _DEFAULT_LIGHTHOUSE_REACH: number = 120;
     private static readonly _DEFAULT_NEAR_FADE_START: number = 0.8;
     private static readonly _DEFAULT_NEAR_FADE_END: number = 2.5;
+    private static readonly _DEFAULT_EDGE_FADE: number = 4;
     private static readonly _DEFAULT_PARAMS: RainParams = {
         ahead: 10,
         fallSpeed: 9,
@@ -91,6 +91,7 @@ export default class RainThreeActor extends ThreeActorBase {
     private readonly _lighthouseReach: UniformNode<'float', number> = uniform(RainThreeActor._DEFAULT_LIGHTHOUSE_REACH);
     private readonly _nearFadeStart: UniformNode<'float', number> = uniform(RainThreeActor._DEFAULT_NEAR_FADE_START);
     private readonly _nearFadeEnd: UniformNode<'float', number> = uniform(RainThreeActor._DEFAULT_NEAR_FADE_END);
+    private readonly _edgeFade: UniformNode<'float', number> = uniform(RainThreeActor._DEFAULT_EDGE_FADE);
     private readonly _center: UniformNode<'vec3', Vector3> = uniform(new Vector3());
     private readonly _offset: UniformNode<'vec3', Vector3> = uniform(new Vector3());
     private readonly _velocity: UniformNode<'vec3', Vector3> = uniform(new Vector3(0, -1, 0));
@@ -176,7 +177,7 @@ export default class RainThreeActor extends ThreeActorBase {
     private _generateEdgeFadeNode(local: Node<'vec3'>, size: Node<'vec3'>): Node<'float'> {
         const fromStart = min(local.x, local.z);
         const fromEnd = min(size.x.sub(local.x), size.z.sub(local.z));
-        return smoothstep(0, RainThreeActor._EDGE_FADE, min(fromStart, fromEnd));
+        return smoothstep(0, this._edgeFade, min(fromStart, fromEnd));
     }
 
     private _generateOpacityNode(edgeFade: Node<'float'>): Node<'float'> {
@@ -274,5 +275,6 @@ export default class RainThreeActor extends ThreeActorBase {
         rainFolder.addBinding(this._lighthouseReach, 'value', { label: 'lighthouseReach', min: 10, max: 400, step: 5 });
         rainFolder.addBinding(this._nearFadeStart, 'value', { label: 'nearFadeStart', min: 0, max: 5, step: 0.05 });
         rainFolder.addBinding(this._nearFadeEnd, 'value', { label: 'nearFadeEnd', min: 0, max: 10, step: 0.05 });
+        rainFolder.addBinding(this._edgeFade, 'value', { label: 'edgeFade', min: 0.1, max: 16, step: 0.1 });
     }
 }

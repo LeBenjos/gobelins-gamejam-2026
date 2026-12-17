@@ -6,6 +6,11 @@ import type { FolderApi } from 'tweakpane';
 interface RippleLayer {
     cellSize: number;
     period: number;
+}
+
+interface RippleLayerUniforms {
+    cellSize: UniformNode<'float', number>;
+    period: UniformNode<'float', number>;
     index: number;
 }
 
@@ -16,12 +21,12 @@ export default class RainRipplesThreeShader {
     private static readonly _LAYER_SEEDS: number = RainRipplesThreeShader._KEYS * RainRipplesThreeShader._CYCLES;
     private static readonly _PHASE_SEED: number = RainRipplesThreeShader._LAYER_SEEDS * 2;
     private static readonly _SEED_RANGE: number = 2 ** 24;
-    private static readonly _RING_SPAN: number = 1.5;
-    private static readonly _BIRTH_AGE: number = 0.15;
-    private static readonly _LAYERS: readonly RippleLayer[] = [
-        { cellSize: 1.2, period: 0.6, index: 0 },
-        { cellSize: 0.9, period: 0.45, index: 1 },
+    private static readonly _DEFAULT_LAYERS: readonly RippleLayer[] = [
+        { cellSize: 1.2, period: 0.6 },
+        { cellSize: 0.9, period: 0.45 },
     ];
+    private static readonly _DEFAULT_RING_SPAN: number = 1.5;
+    private static readonly _DEFAULT_BIRTH_AGE: number = 0.15;
     private static readonly _DEFAULT_RADIUS_RATIO: number = 0.3;
     private static readonly _DEFAULT_RING_WIDTH: number = 0.045;
     private static readonly _DEFAULT_GLOW: number = 1;
@@ -35,12 +40,17 @@ export default class RainRipplesThreeShader {
     private readonly _glow: UniformNode<'float', number> = uniform(RainRipplesThreeShader._DEFAULT_GLOW);
     private readonly _fadeStart: UniformNode<'float', number> = uniform(RainRipplesThreeShader._DEFAULT_FADE_START);
     private readonly _fadeEnd: UniformNode<'float', number> = uniform(RainRipplesThreeShader._DEFAULT_FADE_END);
+    private readonly _ringSpan: UniformNode<'float', number> = uniform(RainRipplesThreeShader._DEFAULT_RING_SPAN);
+    private readonly _birthAge: UniformNode<'float', number> = uniform(RainRipplesThreeShader._DEFAULT_BIRTH_AGE);
+    private readonly _layers: readonly RippleLayerUniforms[] = RainRipplesThreeShader._DEFAULT_LAYERS.map(
+        (layer, index) => ({ cellSize: uniform(layer.cellSize), period: uniform(layer.period), index })
+    );
 
     constructor(time: Node<'float'>) {
         this._time = time;
     }
 
-    private _getLayerNode(position: Node<'vec2'>, layer: RippleLayer): Node<'float'> {
+    private _getLayerNode(position: Node<'vec2'>, layer: RippleLayerUniforms): Node<'float'> {
         const scaled = position.div(layer.cellSize);
         const cell = floor(scaled);
         const local = fract(scaled).sub(0.5).mul(layer.cellSize);
@@ -56,14 +66,12 @@ export default class RainRipplesThreeShader {
         const jitterX = hash(chance.mul(RainRipplesThreeShader._SEED_RANGE));
         const jitterY = hash(jitterX.mul(RainRipplesThreeShader._SEED_RANGE));
         const maxRadius = this._radiusRatio.mul(layer.cellSize);
-        const span = this._ringWidth.mul(RainRipplesThreeShader._RING_SPAN);
-        const room = float(layer.cellSize).sub(maxRadius.add(span).mul(2)).max(0);
+        const span = this._ringWidth.mul(this._ringSpan);
+        const room = layer.cellSize.sub(maxRadius.add(span).mul(2)).max(0);
         const distance = local.sub(vec2(jitterX, jitterY).sub(0.5).mul(room)).length();
         const offset = distance.sub(age.mul(maxRadius));
         const band = float(1).sub(smoothstep(0, span, offset.abs()));
-        const fade = smoothstep(0, RainRipplesThreeShader._BIRTH_AGE, age)
-            .mul(float(1).sub(age).pow(2))
-            .mul(step(chance, this._amount));
+        const fade = smoothstep(0, this._birthAge, age).mul(float(1).sub(age).pow(2)).mul(step(chance, this._amount));
         return cos(offset.mul(Math.PI * 2).div(this._ringWidth))
             .max(0)
             .mul(band)
@@ -72,7 +80,7 @@ export default class RainRipplesThreeShader {
 
     public getRingNode(position: Node<'vec2'>, cameraDistance: Node<'float'>): Node<'float'> {
         let ring: Node<'float'> = float(0);
-        for (const layer of RainRipplesThreeShader._LAYERS) ring = ring.add(this._getLayerNode(position, layer));
+        for (const layer of this._layers) ring = ring.add(this._getLayerNode(position, layer));
         const fade = float(1).sub(smoothstep(this._fadeStart, this._fadeEnd, cameraDistance));
         return ring.mul(this._glow).mul(fade);
     }
@@ -94,5 +102,21 @@ export default class RainRipplesThreeShader {
         ripplesFolder.addBinding(this._glow, 'value', { label: 'glow', min: 0, max: 3, step: 0.05 });
         ripplesFolder.addBinding(this._fadeStart, 'value', { label: 'fadeStart', min: 0, max: 60, step: 1 });
         ripplesFolder.addBinding(this._fadeEnd, 'value', { label: 'fadeEnd', min: 0, max: 90, step: 1 });
+        ripplesFolder.addBinding(this._ringSpan, 'value', { label: 'ringSpan', min: 0.5, max: 4, step: 0.05 });
+        ripplesFolder.addBinding(this._birthAge, 'value', { label: 'birthAge', min: 0.01, max: 0.5, step: 0.01 });
+        this._layers.forEach((layer, index) => {
+            ripplesFolder.addBinding(layer.cellSize, 'value', {
+                label: `layer${index + 1}CellSize`,
+                min: 0.3,
+                max: 3,
+                step: 0.05,
+            });
+            ripplesFolder.addBinding(layer.period, 'value', {
+                label: `layer${index + 1}Period`,
+                min: 0.1,
+                max: 2,
+                step: 0.01,
+            });
+        });
     }
 }
