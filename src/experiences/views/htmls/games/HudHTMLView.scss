@@ -3,6 +3,7 @@
 $hudInset: toVw(140px);
 $hudTransition: 0.5s ease;
 $hullCellSize: toVw(67px);
+$hullCellGap: toVw(25px);
 $lampBarWidth: toVw(1002px);
 $lampBarHeight: toVw(60px);
 $lampBarRadius: toVw(10px);
@@ -72,9 +73,18 @@ body {
             }
 
             .hud-hull-cells {
+                position: relative;
                 display: flex;
-                gap: toVw(25px);
+                gap: $hullCellGap;
                 font-size: $hullCellSize;
+            }
+
+            .hud-hull-shard {
+                position: absolute;
+                top: 0;
+                left: calc(var(--index) * (1em + #{$hullCellGap}));
+                opacity: 0;
+                pointer-events: none;
             }
 
             .hud-storm {
