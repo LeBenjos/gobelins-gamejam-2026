@@ -459,6 +459,7 @@ class AudioManager {
         const debugSnapshot = this._debugParams.snapshot;
         if (debugSnapshot !== AudioDebugSnapshot.AUTO) return debugSnapshot;
         if (!GameManager.isRunning) return AudioSnapshotId.DEFAULT;
+        if (GameModel.isInCutscene) return AudioSnapshotId.CUTSCENE;
         if (GameModel.state === GameState.GAME_OVER) return AudioSnapshotId.GAME_OVER;
         if (GameModel.state === GameState.SAILING && LampModel.charge <= 0) return AudioSnapshotId.LAMP_OFF;
         return AudioSnapshotId.DEFAULT;

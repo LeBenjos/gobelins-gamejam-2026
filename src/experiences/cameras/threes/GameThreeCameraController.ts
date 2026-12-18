@@ -57,6 +57,7 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
     private static readonly _ORBIT_STATES: readonly GameState[] = [
         GameState.MENU,
         GameState.TUTORIAL,
+        GameState.INTRO,
         GameState.CALIBRATION,
         GameState.READY,
     ];

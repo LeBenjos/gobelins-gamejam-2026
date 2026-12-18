@@ -1,5 +1,6 @@
 export const DebugSectionId = {
     MENU: 'MENU',
+    INTRO: 'INTRO',
     CALIBRATION: 'CALIBRATION',
     SEA: 'SEA',
     ROCKS: 'ROCKS',
@@ -7,6 +8,7 @@ export const DebugSectionId = {
     TYPHOON: 'TYPHOON',
     GHOSTS: 'GHOSTS',
     SHIPWRECK: 'SHIPWRECK',
+    OUTRO: 'OUTRO',
     REPAIR: 'REPAIR',
 } as const;
 
