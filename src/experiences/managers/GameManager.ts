@@ -248,7 +248,7 @@ class GameManager {
         LampModel.aimAhead(dt);
         RecordModel.update(dt);
         if (RecordModel.step === RecordStep.NAMING && !LeaderboardManager.isKeyboardOpen) {
-            LeaderboardManager.openKeyboard();
+            LeaderboardManager.openKeyboard(RecordModel.nameMaxLength);
         }
     }
 

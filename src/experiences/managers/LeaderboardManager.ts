@@ -1,7 +1,7 @@
 import type { RecordRow } from '@/models/RecordModel';
 import TimeUtils from '@/utils/TimeUtils';
 import { Action } from '@benjos/cookware';
-import { Axis, type AxisLeaderboard, type AxisSavedScore } from 'axis-api';
+import { Axis, type AxisLeaderboard, type AxisSavedScore, type AxisSimpleKeyboard } from 'axis-api';
 
 class LeaderboardManager {
     private static readonly _LEADERBOARD_ID: string = 'le-dernier-passage';
@@ -34,7 +34,9 @@ class LeaderboardManager {
         });
     }
 
-    public openKeyboard(): void {
+    public openKeyboard(maxLength: number): void {
+        const keyboard = Reflect.get(Axis.virtualKeyboard, '_keyboard') as AxisSimpleKeyboard;
+        keyboard.setOptions({ maxLength });
         Axis.virtualKeyboard.open();
     }
 

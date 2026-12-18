@@ -9,7 +9,7 @@ export interface RecordRow {
 }
 
 class RecordModel {
-    private static readonly _NAME_MAX_LENGTH: number = 16;
+    private static readonly _NAME_MAX_LENGTH: number = 6;
     private static readonly _DONE_STEPS: readonly RecordStep[] = [
         RecordStep.SAVED,
         RecordStep.FAILED,
@@ -126,6 +126,10 @@ class RecordModel {
 
     public get hasName(): boolean {
         return this._name.trim().length > 0;
+    }
+
+    public get nameMaxLength(): number {
+        return RecordModel._NAME_MAX_LENGTH;
     }
 
     public get rowCount(): number {

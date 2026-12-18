@@ -131,6 +131,10 @@ declare module 'axis-api' {
         getScores(): Promise<AxisSavedScore[]>;
     }
 
+    export interface AxisSimpleKeyboard {
+        setOptions(options: { maxLength?: number }): void;
+    }
+
     export interface AxisVirtualKeyboard extends AxisEventDispatcher<AxisVirtualKeyboardEventMap> {
         readonly isOpen: boolean;
         open(): void;
