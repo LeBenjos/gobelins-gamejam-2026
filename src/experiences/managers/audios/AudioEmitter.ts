@@ -94,4 +94,8 @@ export default class AudioEmitter {
         if (source) source.onended = this._disconnect;
         else this._disconnect();
     }
+
+    public get isPlaying(): boolean {
+        return this._source !== null;
+    }
 }
