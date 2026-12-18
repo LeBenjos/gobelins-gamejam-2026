@@ -15,11 +15,12 @@ import type ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import ThreeViewBase from '@/views/threes/bases/ThreeViewBase';
 import { AssetUtils } from '@benjos/cookware';
 import { KeyboardCode } from '@benjos/spices';
-import type { Scene } from 'three';
+import { SRGBColorSpace, type Scene } from 'three';
 import AtmosphereThreeActor from './actors/AtmosphereThreeActor';
 import BoatThreeActor from './actors/BoatThreeActor';
 import BoatSinkFoamThreeActor from './actors/BoatSinkFoamThreeActor';
 import BoatSprayThreeActor from './actors/BoatSprayThreeActor';
+import BoatHullFoamThreeActor from './actors/BoatHullFoamThreeActor';
 import BoatWakeThreeActor from './actors/BoatWakeThreeActor';
 import GhostsThreeActor from './actors/GhostsThreeActor';
 import GridThreeActor from './actors/GridThreeActor';
@@ -27,6 +28,7 @@ import HitboxesThreeActor from './actors/HitboxesThreeActor';
 import LighthouseMistThreeActor from './actors/LighthouseMistThreeActor';
 import LighthouseThreeActor from './actors/LighthouseThreeActor';
 import LightningThreeActor from './actors/LightningThreeActor';
+import LogoThreeActor from './actors/LogoThreeActor';
 import MistVeilsThreeActor from './actors/MistVeilsThreeActor';
 import RainThreeActor from './actors/RainThreeActor';
 import RockFoamThreeActor from './actors/RockFoamThreeActor';
@@ -45,8 +47,8 @@ export default class GameThreeView extends ThreeViewBase {
         [GameState.MENU, [ViewId.HTML_MENU]],
         [GameState.INTRO, [ViewId.HTML_CUTSCENE]],
         [GameState.CALIBRATION, [ViewId.HTML_CALIBRATION]],
-        [GameState.READY, [ViewId.HTML_HUD, ViewId.HTML_READY]],
         [GameState.SAILING, [ViewId.HTML_HUD]],
+        [GameState.ARRIVAL, []],
         [GameState.OUTRO, [ViewId.HTML_CUTSCENE]],
         [GameState.REPAIR, [ViewId.HTML_REPAIR]],
         [GameState.GAME_OVER, [ViewId.HTML_GAME_OVER]],
@@ -55,17 +57,21 @@ export default class GameThreeView extends ThreeViewBase {
         TutorialPageId,
         readonly HTMLViewId[]
     >([
-        [TutorialPageId.PITCH, [ViewId.HTML_PITCH]],
-        [TutorialPageId.SETUP, [ViewId.HTML_TUTORIAL_SETUP]],
-        [TutorialPageId.SCOUT, [ViewId.HTML_TUTORIAL_SCOUT]],
-        [TutorialPageId.CAPTAIN, [ViewId.HTML_TUTORIAL_CAPTAIN]],
-        [TutorialPageId.TOOLS, [ViewId.HTML_TUTORIAL_TOOLS]],
+        [TutorialPageId.PITCH, [ViewId.HTML_TUTORIAL_BOARD, ViewId.HTML_PITCH]],
+        [TutorialPageId.SETUP, [ViewId.HTML_TUTORIAL_BOARD, ViewId.HTML_TUTORIAL_SETUP]],
+        [TutorialPageId.SCOUT, [ViewId.HTML_TUTORIAL_BOARD, ViewId.HTML_TUTORIAL_SCOUT]],
+        [TutorialPageId.CAPTAIN, [ViewId.HTML_TUTORIAL_BOARD, ViewId.HTML_TUTORIAL_CAPTAIN]],
+        [TutorialPageId.TOOLS, [ViewId.HTML_TUTORIAL_BOARD, ViewId.HTML_TUTORIAL_TOOLS]],
     ]);
-    private static readonly _TOGGLE_ZONE_MAP_KEYS: string[] = [KeyboardCode.SHIFT_LEFT, KeyboardCode.KEY_M];
-    private static readonly _DEFAULT_IS_ZONE_MAP_ACTIVE: boolean = true;
+    private static readonly _TOGGLE_DEBUG_VIEWS_KEYS: string[] = [KeyboardCode.SHIFT_LEFT, KeyboardCode.KEY_M];
+    private static readonly _DEFAULT_ARE_DEBUG_VIEWS_SHOWN: boolean = true;
+    private static readonly _DEBUG_HTML_VIEW_IDS: readonly HTMLViewId[] = [
+        ViewId.HTML_ZONE_MAP,
+        ViewId.HTML_LED_STRIPS,
+    ];
 
     private _shownHTMLViewIds: readonly HTMLViewId[] = [];
-    private _isZoneMapActive = GameThreeView._DEFAULT_IS_ZONE_MAP_ACTIVE;
+    private _areDebugViewsShown = GameThreeView._DEFAULT_ARE_DEBUG_VIEWS_SHOWN;
 
     constructor(scene: Scene) {
         super(ViewId.THREE_GAME, scene);
@@ -75,6 +81,9 @@ export default class GameThreeView extends ThreeViewBase {
         ThreeAssetManager.addGltf(AssetId.THREE_GLTF_BOAT, AssetUtils.GetPath('gltfs/boat.glb'));
         ThreeAssetManager.addGltf(AssetId.THREE_GLTF_LIGHTHOUSE, AssetUtils.GetPath('gltfs/lighthouse.glb'));
         ThreeAssetManager.addGltf(AssetId.THREE_GLTF_ROCKS, AssetUtils.GetPath('gltfs/rocks.glb'));
+        ThreeAssetManager.addTexture(AssetId.THREE_TEXTURE_LOGO, AssetUtils.GetPath('images/logo.webp'), {
+            colorSpace: SRGBColorSpace,
+        });
     }
 
     public override init(): void {
@@ -83,7 +92,7 @@ export default class GameThreeView extends ThreeViewBase {
         GameManager.start();
         this._addCallbacks();
         this._showStateHTMLView(GameModel.state);
-        if (DebugManager.isActive) this._updateZoneMap();
+        if (DebugManager.isActive) this._updateDebugViews();
     }
 
     public override reset(): void {
@@ -92,7 +101,7 @@ export default class GameThreeView extends ThreeViewBase {
         this._removeCallbacks();
         for (const htmlViewId of this._shownHTMLViewIds) void HTMLEngine.hide(htmlViewId);
         this._shownHTMLViewIds = [];
-        void HTMLEngine.hide(ViewId.HTML_ZONE_MAP);
+        for (const htmlViewId of GameThreeView._DEBUG_HTML_VIEW_IDS) void HTMLEngine.hide(htmlViewId);
     }
 
     private _addCallbacks(): void {
@@ -114,17 +123,19 @@ export default class GameThreeView extends ThreeViewBase {
 
     private readonly _onKeyDown = (e: KeyboardEvent): void => {
         if (e.repeat) return;
-        if (DomKeyboardManager.areAllKeysDown(GameThreeView._TOGGLE_ZONE_MAP_KEYS)) this._toggleZoneMap();
+        if (DomKeyboardManager.areAllKeysDown(GameThreeView._TOGGLE_DEBUG_VIEWS_KEYS)) this._toggleDebugViews();
     };
 
-    private _toggleZoneMap(): void {
-        this._isZoneMapActive = !this._isZoneMapActive;
-        this._updateZoneMap();
+    private _toggleDebugViews(): void {
+        this._areDebugViewsShown = !this._areDebugViewsShown;
+        this._updateDebugViews();
     }
 
-    private _updateZoneMap(): void {
-        if (this._isZoneMapActive) void HTMLEngine.show(ViewId.HTML_ZONE_MAP);
-        else void HTMLEngine.hide(ViewId.HTML_ZONE_MAP);
+    private _updateDebugViews(): void {
+        for (const htmlViewId of GameThreeView._DEBUG_HTML_VIEW_IDS) {
+            if (this._areDebugViewsShown) void HTMLEngine.show(htmlViewId);
+            else void HTMLEngine.hide(htmlViewId);
+        }
     }
 
     private readonly _onTutorialPageChange = (page: TutorialPageId): void => {
@@ -185,9 +196,11 @@ export default class GameThreeView extends ThreeViewBase {
             new MistVeilsThreeActor(atmosphere.noisyFog, atmosphere.lampBeam, boat.lampShadow),
             new LighthouseThreeActor(atmosphere.noisyFog),
             new LighthouseMistThreeActor(atmosphere.noisyFog),
+            new LogoThreeActor(atmosphere.noisyFog),
             rocks,
             new RockFoamThreeActor(foam, rocks),
             new BoatWakeThreeActor(waves, foam),
+            new BoatHullFoamThreeActor(foam),
             new BoatSinkFoamThreeActor(foam),
             new BoatSprayThreeActor(waves, foam),
             boat,

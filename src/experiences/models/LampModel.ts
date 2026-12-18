@@ -1,5 +1,7 @@
+import { GameState } from '@/constants/GameState';
 import { ZoneId } from '@/constants/ZoneId';
 import BoatModel from '@/models/BoatModel';
+import GameModel from '@/models/GameModel';
 import StormModel from '@/models/StormModel';
 import ZoneModel from '@/models/ZoneModel';
 import AngleUtils from '@/utils/AngleUtils';
@@ -35,6 +37,7 @@ interface LampParams {
     overloadRate: number;
     overloadCooling: number;
     recoveredCharge: number;
+    startCharge: number;
     lowCharge: number;
     flickerSpeed: number;
     flickerAmount: number;
@@ -44,6 +47,7 @@ interface LampParams {
     maxDropoutDuration: number;
     dropoutLevel: number;
     sinkDrainRate: number;
+    ignitionDuration: number;
 }
 
 class LampModel {
@@ -88,6 +92,7 @@ class LampModel {
         overloadRate: 0.14,
         overloadCooling: 0.3,
         recoveredCharge: 0.5,
+        startCharge: 0.5,
         lowCharge: 0.3,
         flickerSpeed: 23,
         flickerAmount: 0.5,
@@ -97,6 +102,7 @@ class LampModel {
         maxDropoutDuration: 0.2,
         dropoutLevel: 0.12,
         sinkDrainRate: 0.5,
+        ignitionDuration: 1.5,
     };
 
     private readonly _params: LampParams = { ...LampModel._DEFAULT_PARAMS };
@@ -120,7 +126,7 @@ class LampModel {
     public readonly onRecover = new Action();
 
     public reset(): void {
-        this._charge = LampModel._FULL_CHARGE;
+        this._charge = this._params.startCharge;
         this._isAimed = false;
         this._overload = 0;
         this._isOverloaded = false;
@@ -230,6 +236,12 @@ class LampModel {
         this._angle = BoatModel.heading + this._getRelativeAngle(this._angle);
     }
 
+    public aimAhead(dt: number): void {
+        if (this._isOverloaded) this._recover();
+        this.keepCharged();
+        this.update(dt, 0, 0, 0, false);
+    }
+
     public sink(dt: number, yaw: number, pitch: number): void {
         this._charge = Math.max(0, this._charge - this._params.sinkDrainRate * dt);
         this.update(dt, yaw, pitch, 0, false);
@@ -268,7 +280,7 @@ class LampModel {
     }
 
     private _getSteadyPower(): number {
-        if (this._isOverloaded) return 0;
+        if (this._isOverloaded || GameModel.state === GameState.CALIBRATION) return 0;
         const { lowCharge } = this._params;
         if (lowCharge <= 0) return this._charge > 0 ? 1 : 0;
         const ratio = Math.min(1, this._charge / lowCharge);
@@ -276,7 +288,13 @@ class LampModel {
     }
 
     private _getInstability(): number {
-        return Math.max(1 - this._getSteadyPower(), this._overload);
+        return Math.max(1 - this._getSteadyPower(), this._overload, this._getIgnition());
+    }
+
+    private _getIgnition(): number {
+        const { ignitionDuration } = this._params;
+        if (GameModel.state !== GameState.SAILING || ignitionDuration <= 0) return 0;
+        return Math.max(0, 1 - GameModel.stateTime / ignitionDuration);
     }
 
     public setupDebug(folder: FolderApi): void {
@@ -314,9 +332,11 @@ class LampModel {
         lampFolder.addBinding(this._params, 'unstableDropoutRate', { min: 0, max: 10, step: 0.1 });
         lampFolder.addBinding(this._params, 'dropoutLevel', { min: 0, max: 1, step: 0.01 });
         lampFolder.addBinding(this._params, 'sinkDrainRate', { min: 0, max: 5, step: 0.05 });
+        lampFolder.addBinding(this._params, 'ignitionDuration', { min: 0, max: 5, step: 0.1 });
         lampFolder.addBinding(this._params, 'overloadRate', { min: 0, max: 0.5, step: 0.005 });
         lampFolder.addBinding(this._params, 'overloadCooling', { min: 0, max: 1, step: 0.01 });
         lampFolder.addBinding(this._params, 'recoveredCharge', { min: 0, max: 1, step: 0.05 });
+        lampFolder.addBinding(this._params, 'startCharge', { min: 0, max: 1, step: 0.05 });
     }
 
     public get charge(): number {

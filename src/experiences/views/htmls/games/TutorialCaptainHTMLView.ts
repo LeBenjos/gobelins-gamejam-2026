@@ -7,6 +7,6 @@ import './TutorialCaptainHTMLView.scss';
 
 export default class TutorialCaptainHTMLView extends HTMLViewBase {
     constructor() {
-        super(ViewId.HTML_TUTORIAL_CAPTAIN, HTMLLayerId.UI_2, DomUtils.CreateElement(markup, HTMLDivElement));
+        super(ViewId.HTML_TUTORIAL_CAPTAIN, HTMLLayerId.UI_3, DomUtils.CreateElement(markup, HTMLDivElement));
     }
 }

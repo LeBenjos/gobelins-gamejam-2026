@@ -4,7 +4,7 @@ import type NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
 import type Waves from '@/tools/Waves';
 import NoiseTextureUtils from '@/utils/NoiseTextureUtils';
 import { Color, Vector3, type CanvasTexture } from 'three';
-import { positionLocal, positionWorld, renderGroup, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
+import { float, positionLocal, positionWorld, renderGroup, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
 import type { Node, UniformNode } from 'three/webgpu';
 import type { FolderApi } from 'tweakpane';
 
@@ -76,19 +76,24 @@ export default class FoamThreeShader {
         return vec3(positionLocal.x, height, positionLocal.z);
     }
 
-    public getColorNode(): Node<'vec3'> {
+    public getColorNode(glow: Node<'float'> = float(0)): Node<'vec3'> {
         const light = this._lantern
             .getLightNode(positionWorld, vec3(FoamThreeShader._UP))
             .add(this._lampBeam.getLightNode(positionWorld))
-            .add(this._ambientLight);
+            .add(this._ambientLight)
+            .add(glow);
         return light.mul(this._color).mul(this._noisyFog.getVisibilityNode());
     }
 
     public getOpacityNode(mask: Node<'float'>): Node<'float'> {
         const drift = vec2(this._waves.timeNode.mul(this._breakupDrift), 0);
         const coordinates = positionLocal.xz.mul(this._breakupTilesPerMeter).add(drift);
-        const breakup = texture(this._texture, coordinates).r;
+        const breakup = this.getNoiseNode(coordinates);
         return smoothstep(this._breakupStart, this._breakupEnd, breakup.mul(mask)).mul(this._opacity);
+    }
+
+    public getNoiseNode(coordinates: Node<'vec2'>): Node<'float'> {
+        return texture(this._texture, coordinates).r;
     }
 
     public dispose(): void {

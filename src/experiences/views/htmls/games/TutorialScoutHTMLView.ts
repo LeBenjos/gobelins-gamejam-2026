@@ -7,6 +7,6 @@ import './TutorialScoutHTMLView.scss';
 
 export default class TutorialScoutHTMLView extends HTMLViewBase {
     constructor() {
-        super(ViewId.HTML_TUTORIAL_SCOUT, HTMLLayerId.UI_2, DomUtils.CreateElement(markup, HTMLDivElement));
+        super(ViewId.HTML_TUTORIAL_SCOUT, HTMLLayerId.UI_3, DomUtils.CreateElement(markup, HTMLDivElement));
     }
 }

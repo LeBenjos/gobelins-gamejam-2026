@@ -1,0 +1,13 @@
+@use '../abstracts/import.scss' as *;
+
+@keyframes reveal-in {
+    0% {
+        opacity: 0;
+        filter: blur(toVw(32px)) brightness(1.8) contrast(0.4);
+    }
+
+    35% {
+        opacity: 0.6;
+        filter: blur(toVw(14px)) brightness(1.4) contrast(0.6);
+    }
+}

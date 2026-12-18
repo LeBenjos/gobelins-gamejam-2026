@@ -7,6 +7,6 @@ import './PitchHTMLView.scss';
 
 export default class PitchHTMLView extends HTMLViewBase {
     constructor() {
-        super(ViewId.HTML_PITCH, HTMLLayerId.UI_2, DomUtils.CreateElement(markup, HTMLDivElement));
+        super(ViewId.HTML_PITCH, HTMLLayerId.UI_3, DomUtils.CreateElement(markup, HTMLDivElement));
     }
 }

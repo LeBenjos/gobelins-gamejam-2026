@@ -1,0 +1,38 @@
+$ledStripWidth: 0.4rem;
+$ledStripInset: 12%;
+$ledGap: 1px;
+$ledGlow: 0.5rem;
+
+body {
+    > #app,
+    > #root {
+        .led-strips {
+            pointer-events: none;
+
+            .led-strip {
+                position: absolute;
+                top: $ledStripInset;
+                bottom: $ledStripInset;
+                display: flex;
+                flex-direction: column;
+                gap: $ledGap;
+                width: $ledStripWidth;
+
+                &[data-side='left'] {
+                    left: 0;
+                }
+
+                &[data-side='right'] {
+                    right: 0;
+                }
+            }
+
+            .led {
+                flex: 1;
+                border-radius: 1px;
+                background: #000000;
+                box-shadow: 0 0 $ledGlow currentColor;
+            }
+        }
+    }
+}

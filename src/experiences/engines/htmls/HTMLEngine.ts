@@ -1,8 +1,12 @@
 import { HTMLLayerId } from '@/constants/HTMLLayerId';
+import type { InputDevice } from '@/constants/InputDevice';
 import { ViewId, type HTMLViewId } from '@/constants/ViewId';
 import type HTMLViewBase from '@/views/htmls/bases/HTMLViewBase';
 import DebugManager from '@/managers/DebugManager';
+import GyroDynamoManager from '@/managers/GyroDynamoManager';
+import TickerManager from '@/managers/TickerManager';
 import ScreenPalette from '@/views/htmls/bases/ScreenPalette';
+import LedStripsHTMLView from '@/views/htmls/debugs/LedStripsHTMLView';
 import ZoneMapHTMLView from '@/views/htmls/debugs/ZoneMapHTMLView';
 import CalibrationHTMLView from '@/views/htmls/games/CalibrationHTMLView';
 import CutsceneHTMLView from '@/views/htmls/games/CutsceneHTMLView';
@@ -10,8 +14,8 @@ import GameOverHTMLView from '@/views/htmls/games/GameOverHTMLView';
 import HudHTMLView from '@/views/htmls/games/HudHTMLView';
 import MenuHTMLView from '@/views/htmls/games/MenuHTMLView';
 import PitchHTMLView from '@/views/htmls/games/PitchHTMLView';
-import ReadyHTMLView from '@/views/htmls/games/ReadyHTMLView';
 import RepairHTMLView from '@/views/htmls/games/RepairHTMLView';
+import TutorialBoardHTMLView from '@/views/htmls/games/TutorialBoardHTMLView';
 import TutorialCaptainHTMLView from '@/views/htmls/games/TutorialCaptainHTMLView';
 import TutorialToolsHTMLView from '@/views/htmls/games/TutorialToolsHTMLView';
 import TutorialSetupHTMLView from '@/views/htmls/games/TutorialSetupHTMLView';
@@ -27,31 +31,51 @@ class HTMLEngine {
     private readonly _viewBuilder = new Map<HTMLViewId, new () => HTMLViewBase>();
     private readonly _views = new Map<HTMLViewId, HTMLViewBase>();
     private readonly _currentViewByLayer = new Map<HTMLLayerId, HTMLViewBase>();
+    private _device: InputDevice | null = null;
 
     public init(): void {
         this._domElementContainer = DomUtils.GetApp();
         ScreenPalette.init();
+        this._updateDevice();
+        this._addCallbacks();
         this._declareViews();
         this._generateView(ViewId.HTML_LOADER).init();
         if (DebugManager.isActive) this._generateDeclaredViews();
     }
+
+    private _addCallbacks(): void {
+        this._removeCallbacks();
+        TickerManager.add(this._updateDevice);
+    }
+
+    private _removeCallbacks(): void {
+        TickerManager.remove(this._updateDevice);
+    }
+
+    private readonly _updateDevice = (): void => {
+        const device = GyroDynamoManager.device;
+        if (device === this._device) return;
+        this._device = device;
+        this._domElementContainer.dataset.device = device;
+    };
 
     private _declareViews(): void {
         this._viewBuilder.set(ViewId.HTML_LOADER, LoaderHTMLView);
         this._viewBuilder.set(ViewId.HTML_INPUTS, InputsHTMLView);
         this._viewBuilder.set(ViewId.HTML_MENU, MenuHTMLView);
         this._viewBuilder.set(ViewId.HTML_CALIBRATION, CalibrationHTMLView);
+        this._viewBuilder.set(ViewId.HTML_TUTORIAL_BOARD, TutorialBoardHTMLView);
         this._viewBuilder.set(ViewId.HTML_PITCH, PitchHTMLView);
         this._viewBuilder.set(ViewId.HTML_TUTORIAL_SETUP, TutorialSetupHTMLView);
         this._viewBuilder.set(ViewId.HTML_TUTORIAL_SCOUT, TutorialScoutHTMLView);
         this._viewBuilder.set(ViewId.HTML_TUTORIAL_CAPTAIN, TutorialCaptainHTMLView);
         this._viewBuilder.set(ViewId.HTML_TUTORIAL_TOOLS, TutorialToolsHTMLView);
         this._viewBuilder.set(ViewId.HTML_CUTSCENE, CutsceneHTMLView);
-        this._viewBuilder.set(ViewId.HTML_READY, ReadyHTMLView);
         this._viewBuilder.set(ViewId.HTML_HUD, HudHTMLView);
         this._viewBuilder.set(ViewId.HTML_REPAIR, RepairHTMLView);
         this._viewBuilder.set(ViewId.HTML_GAME_OVER, GameOverHTMLView);
         this._viewBuilder.set(ViewId.HTML_ZONE_MAP, ZoneMapHTMLView);
+        this._viewBuilder.set(ViewId.HTML_LED_STRIPS, LedStripsHTMLView);
     }
 
     private _generateDeclaredViews(): void {

@@ -2,9 +2,16 @@
 
 $introFadeInDuration: 0.5s;
 $outroFadeOutDuration: 1.5s;
-$barWidth: toVw(1002px);
-$barHeight: toVw(60px);
-$barRadius: toVw(10px);
+$stepCount: 4;
+$logoWidth: toVw(1500px);
+$logoHeight: toVw(1000px);
+$journeyTop: toVw(1230px);
+$dialSize: toVw(880px);
+$crankContentHeight: 500px;
+$crankContentHalfWidth: toVw(201px);
+$crankContentHalfHeight: toVw(250px);
+$lineHeight: toVw(120px);
+$lineFadeDuration: 0.9s;
 
 body {
     > #app,
@@ -32,47 +39,144 @@ body {
         left: 0;
         width: 100dvw;
         height: 100dvh;
-        background: $black;
+        overflow: hidden;
+        color: $primary;
+        background: radial-gradient(ellipse at 50% 0%, #1b1716 0%, $black 65%);
         user-select: none;
+        @include menuTexture;
 
-        .loading-bar {
+        .loading-glow {
             position: absolute;
-            top: 50%;
+            top: toVw(-900px);
             left: 50%;
-            width: $barWidth;
-            height: $barHeight;
-            transform: translate(-50%, -50%);
-            filter: drop-shadow(0 toVw(10px) toVw(35px) rgba($white, 0.47));
+            width: toVw(3800px);
+            height: toVw(2100px);
+            background: radial-gradient(ellipse at center, rgba($tertiary, 0.32) 0%, rgba($tertiary, 0) 65%);
+            translate: -50% 0;
+            animation: loading-glow-pulse 3.2s ease-in-out infinite;
+        }
 
-            &::after {
-                content: '';
-                position: absolute;
-                inset: 0;
-                background: getAssetUrl('images/progress-full.svg') center / 100% 100% no-repeat;
-            }
+        .loading-logo {
+            position: absolute;
+            top: toVw(260px);
+            left: 50%;
+            width: $logoWidth;
+            height: $logoHeight;
+            background: getAssetUrl('images/logo.webp') center / contain no-repeat;
+            filter: drop-shadow(0 0 toVw(60px) rgba($primary, 0.25));
+            translate: -50% 0;
+            @include reveal(1);
+        }
+
+        .loading-journey {
+            position: absolute;
+            top: $journeyTop;
+            left: 0;
+            width: 100%;
+            @include reveal(3);
 
             &[hidden] {
                 display: none;
             }
         }
 
-        .loading-fill {
+        .loading-dial {
+            position: relative;
+            width: $dialSize;
+            height: $dialSize;
+            margin: 0 auto;
+        }
+
+        .loading-ring {
             position: absolute;
             inset: 0;
-            border-radius: $barRadius;
-            background: $primary;
-            clip-path: inset(0 calc((1 - var(--loading-progress, 0)) * 100%) 0 0 round $barRadius);
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+            fill: none;
+            stroke-linecap: round;
+        }
+
+        .loading-ring-track,
+        .loading-ring-fill {
+            filter: url('#loading-pencil');
+        }
+
+        .loading-ring-track {
+            stroke: rgba($primary, 0.2);
+            stroke-width: 2;
+        }
+
+        .loading-ring-fill {
+            stroke: $primary;
+            stroke-width: 3;
+            stroke-dasharray: 1;
+            stroke-dashoffset: calc(1 - var(--loading-progress, 0));
+        }
+
+        .loading-crank {
+            @include videoContentBox(2584, 2176, (0.298, 0.278, 0.657, 0.809), $crankContentHeight);
+            top: calc(50% - #{$crankContentHalfHeight});
+            left: calc(50% - #{$crankContentHalfWidth});
+            filter: url('#luminance-to-alpha');
+            pointer-events: none;
+        }
+
+        .loading-lines {
+            position: relative;
+            height: $lineHeight;
+            margin-top: toVw(110px);
+        }
+
+        .loading-line {
+            @include textNotesParagraph;
+            position: absolute;
+            inset: 0;
+            margin: 0;
+            font-size: toVw(104px);
+            text-align: center;
+            white-space: nowrap;
+            opacity: 0;
+            filter: blur(toVw(14px));
+            transition:
+                opacity $lineFadeDuration ease,
+                filter $lineFadeDuration ease;
+        }
+
+        @for $step from 0 to $stepCount {
+            &[data-step='#{$step}'] .loading-line[data-step='#{$step}'] {
+                opacity: 1;
+                filter: none;
+            }
+        }
+
+        .loading-percent {
+            @include textCta;
+            margin: toVw(80px) 0 0;
+            color: $primaryMuted;
+            font-size: toVw(76px);
+            letter-spacing: 0.12em;
+            text-align: center;
         }
 
         .loading-error {
+            @include textPrimaryParagraph;
             z-index: 2;
             position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
+            top: $journeyTop;
+            left: 0;
+            width: 100%;
             margin: 0;
-            font-size: 1.5rem;
-            color: $white;
+
+            &[hidden] {
+                display: none;
+            }
         }
+    }
+}
+
+@keyframes loading-glow-pulse {
+    50% {
+        opacity: 0.55;
     }
 }

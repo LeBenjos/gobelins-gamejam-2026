@@ -4,7 +4,12 @@ import { MathUtils } from 'three';
 import type { FolderApi } from 'tweakpane';
 
 interface LighthouseParams {
+    approachRadius: number;
+    relightDelay: number;
+    relightDuration: number;
     hitboxRadius: number;
+    arrivalMargin: number;
+    dockingClearance: number;
     minGlitchDelay: number;
     maxGlitchDelay: number;
     minLightDelay: number;
@@ -17,13 +22,20 @@ class LighthouseModel {
     private static readonly _X: number = 0;
     private static readonly _Z: number = 0;
     private static readonly _LIGHT_HEIGHT: number = 25;
+    private static readonly _LIGHT_OFFSET_X: number = 6.3;
+    private static readonly _LIGHT_OFFSET_Z: number = -0.55;
     private static readonly _GLITCH_PATTERN: readonly number[] = [0.07, 0.05, 0.04, 0.06, 0.16];
     private static readonly _GLITCH_DURATION: number = LighthouseModel._GLITCH_PATTERN.reduce(
         (sum, duration) => sum + duration,
         0
     );
     private static readonly _DEFAULT_PARAMS: LighthouseParams = {
+        approachRadius: 50,
+        relightDelay: 2.5,
+        relightDuration: 3,
         hitboxRadius: 13.7,
+        arrivalMargin: 8,
+        dockingClearance: 2,
         minGlitchDelay: 3,
         maxGlitchDelay: 8,
         minLightDelay: 10,
@@ -33,14 +45,17 @@ class LighthouseModel {
     };
 
     private readonly _params: LighthouseParams = { ...LighthouseModel._DEFAULT_PARAMS };
+    private _isApproached = false;
     private _isReached = false;
     private _glitchDelay = 0;
     private _glitchTime = -1;
     private _lightDelay = 0;
     private _lightTime = -1;
+    public readonly onApproach = new Action();
     public readonly onReach = new Action();
 
     public reset(): void {
+        this._isApproached = false;
         this._isReached = false;
         this._glitchTime = -1;
         this._glitchDelay = this._getGlitchDelay();
@@ -56,8 +71,8 @@ class LighthouseModel {
         return MathUtils.randFloat(this._params.minGlitchDelay, this._params.maxGlitchDelay);
     }
 
-    private _isTouchingBoat(): boolean {
-        const reach = BoatModel.hitboxRadius + this._params.hitboxRadius;
+    private _isBoatArriving(): boolean {
+        const reach = BoatModel.hitboxRadius + this._params.hitboxRadius + this._params.arrivalMargin;
         for (let index = 0; index < BoatModel.hitboxCircleCount; index++) {
             const deltaX = BoatModel.getHitboxCircleX(index) - LighthouseModel._X;
             const deltaZ = BoatModel.getHitboxCircleZ(index) - LighthouseModel._Z;
@@ -67,8 +82,21 @@ class LighthouseModel {
     }
 
     public update(): void {
-        if (this._isReached || !this._isTouchingBoat()) return;
+        if (this._isApproached) this._updateReach();
+        else this._updateApproach();
+    }
+
+    private _updateApproach(): void {
+        const distance = Math.hypot(BoatModel.x - LighthouseModel._X, BoatModel.z - LighthouseModel._Z);
+        if (distance > this._params.approachRadius) return;
+        this._isApproached = true;
+        this.onApproach.execute();
+    }
+
+    private _updateReach(): void {
+        if (this._isReached || !this._isBoatArriving()) return;
         this._isReached = true;
+        BoatModel.startDocking(this._params.arrivalMargin - this._params.dockingClearance);
         this.onReach.execute();
     }
 
@@ -98,7 +126,12 @@ class LighthouseModel {
 
     public setupDebug(folder: FolderApi): void {
         const lighthouseFolder = folder.addFolder({ title: 'Lighthouse Model', expanded: false });
+        lighthouseFolder.addBinding(this._params, 'approachRadius', { min: 20, max: 150, step: 1 });
+        lighthouseFolder.addBinding(this._params, 'relightDelay', { min: 0, max: 10, step: 0.1 });
+        lighthouseFolder.addBinding(this._params, 'relightDuration', { min: 0, max: 10, step: 0.1 });
         lighthouseFolder.addBinding(this._params, 'hitboxRadius', { min: 0.5, max: 20, step: 0.1 });
+        lighthouseFolder.addBinding(this._params, 'arrivalMargin', { min: 0, max: 30, step: 0.5 });
+        lighthouseFolder.addBinding(this._params, 'dockingClearance', { min: 0, max: 10, step: 0.1 });
         lighthouseFolder.addBinding(this._params, 'minGlitchDelay', { min: 0.2, max: 20, step: 0.1 });
         lighthouseFolder.addBinding(this._params, 'maxGlitchDelay', { min: 0.2, max: 20, step: 0.1 });
         lighthouseFolder.addButton({ title: 'glitch' }).on('click', () => {
@@ -119,6 +152,26 @@ class LighthouseModel {
 
     public get z(): number {
         return LighthouseModel._Z;
+    }
+
+    public get approachRadius(): number {
+        return this._params.approachRadius;
+    }
+
+    public get relightDelay(): number {
+        return this._params.relightDelay;
+    }
+
+    public get relightDuration(): number {
+        return this._params.relightDuration;
+    }
+
+    public get lightX(): number {
+        return LighthouseModel._X + LighthouseModel._LIGHT_OFFSET_X;
+    }
+
+    public get lightZ(): number {
+        return LighthouseModel._Z + LighthouseModel._LIGHT_OFFSET_Z;
     }
 
     public get lightHeight(): number {

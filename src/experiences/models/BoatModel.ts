@@ -18,6 +18,7 @@ interface BoatParams {
     sinkDrag: number;
     sinkDuration: number;
     snapProgress: number;
+    autopilotAngle: number;
     hitboxRadius: number;
     hitboxSpacing: number;
 }
@@ -41,6 +42,7 @@ class BoatModel {
         sinkDrag: 1.5,
         sinkDuration: 5,
         snapProgress: 0.35,
+        autopilotAngle: 25,
         hitboxRadius: 0.6,
         hitboxSpacing: 0.9,
     };
@@ -59,6 +61,7 @@ class BoatModel {
     private _bounceNormalZ = 0;
     private _angularVelocity = 0;
     private _sinkTime = 0;
+    private _dockDeceleration = 0;
     public readonly onReset = new Action();
     public readonly onSnap = new Action();
 
@@ -74,6 +77,7 @@ class BoatModel {
         this._bounceNormalZ = 0;
         this._angularVelocity = 0;
         this._sinkTime = 0;
+        this._dockDeceleration = 0;
         this._updateHitbox();
         this.onReset.execute();
     }
@@ -180,6 +184,25 @@ class BoatModel {
         this._updateHitbox();
     }
 
+    public sailToward(dt: number, targetX: number, targetZ: number): void {
+        const bearing = Math.atan2(targetX - this._x, targetZ - this._z);
+        const headingError = AngleUtils.Wrap(bearing - this._heading);
+        const steer = MathUtils.clamp(-headingError / (this._params.autopilotAngle * MathUtils.DEG2RAD), -1, 1);
+        this.update(dt, 0, steer);
+    }
+
+    public startDocking(distance: number): void {
+        this._dockDeceleration = distance > 0 ? (this._speed * this._speed) / (2 * distance) : Infinity;
+    }
+
+    public dock(dt: number): void {
+        const speedChange = Math.min(this._speed, this._dockDeceleration * dt);
+        this._speed -= speedChange;
+        this._acceleration = dt > 0 ? -speedChange / dt : 0;
+        this._updateHeading(dt, 0);
+        this._move(dt);
+    }
+
     public sink(dt: number): void {
         const { sinkDrag } = this._params;
         const wasSnapped = this._isSnappedAt(this._sinkTime);
@@ -221,6 +244,7 @@ class BoatModel {
         boatFolder.addBinding(this._params, 'sinkDrag', { min: 0.1, max: 10, step: 0.1 });
         boatFolder.addBinding(this._params, 'sinkDuration', { min: 0.5, max: 10, step: 0.1 });
         boatFolder.addBinding(this._params, 'snapProgress', { min: 0, max: 1, step: 0.05 });
+        boatFolder.addBinding(this._params, 'autopilotAngle', { min: 1, max: 90, step: 1 });
         boatFolder.addBinding(this._params, 'hitboxRadius', { min: 0.1, max: 2, step: 0.05 });
         boatFolder.addBinding(this._params, 'hitboxSpacing', { min: 0, max: 2, step: 0.05 });
     }

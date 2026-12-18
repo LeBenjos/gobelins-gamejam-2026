@@ -1,5 +1,8 @@
 @use '../../../styles/abstracts/import.scss' as *;
 
+$stripDelay: $revealStagger * 2;
+$stripSlide: 0.7s;
+
 body {
     > #app,
     > #root {
@@ -50,7 +53,20 @@ body {
 
             .cta-strip {
                 @include ctaStrip;
+                animation: cutscene-strip-in $stripSlide cubic-bezier(0.16, 1, 0.3, 1) $stripDelay both;
+            }
+
+            .cta-strip-page {
+                transform-origin: right bottom;
+                animation: notes-card-sway 6s ease-in-out infinite alternate;
             }
         }
+    }
+}
+
+@keyframes cutscene-strip-in {
+    from {
+        translate: 100% 60%;
+        rotate: 8deg;
     }
 }

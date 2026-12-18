@@ -471,10 +471,10 @@ The machine has two gamepads, `AxisGamepadId.GAMEPAD_1` on the left and `GAMEPAD
 
 On a computer, by key position (AZERTY in brackets):
 
-| Gamepad | Joystick up / down | Joystick left / right | A     | X   | I   | S     | W     |
-| ------- | ------------------ | --------------------- | ----- | --- | --- | ----- | ----- |
-| 1       | W S (Z S)          | ← →                   | J     | K   | L   | ; (M) | Space |
-| 2       | ↑ ↓                | A D (Q D)             | Z (W) | X   | C   | V     | B     |
+| Gamepad | Joystick up / down | Joystick left / right | A            | X   | I   | S     | W     |
+| ------- | ------------------ | --------------------- | ------------ | --- | --- | ----- | ----- |
+| 1       | W S (Z S)          | ← →                   | J            | K   | L   | ; (M) | Space |
+| 2       | ↑ ↓                | A D (Q D)             | Q (A), Enter | X   | C   | V     | B     |
 
 Z Q S D drive the game's moves, split like on the machine: Z S on joystick 1 (forward, backward), Q D on joystick 2 (left, right). The arrows fill the two other axes.
 
@@ -508,7 +508,9 @@ In the test scene, the cone just above the cube is a lamp that follows it (`Foll
 
 #### Leaderboard, virtual keyboard, LEDs
 
-Use the library directly with `import { Axis } from 'axis-api'`: its default import resolves to the wrong object under Vite. Its types are in `types/axis-api.d.ts`; complete them when you use something they don't cover, with every type name starting with `Axis`.
+Use the library directly with `import { Axis } from 'axis-api'`: its default import resolves to the wrong object under Vite. The LED strips go through `AxisManager.setStripsColor()`, driven by `LedManager`; a strip is written LED by LED through the launcher, so send a colour only when it changes, a few times per second at most. Its types are in `types/axis-api.d.ts`; complete them when you use something they don't cover, with every type name starting with `Axis`.
+
+The leaderboard and the virtual keyboard go through `LeaderboardManager`: `getRows()` and `postRow()` read and write the board (`_LEADERBOARD_ID`, which must match the id the Axis hub gave the game; off the machine any id stores in `localStorage`), `openKeyboard()` / `closeKeyboard()` and the `onKeyboardInput` / `onKeyboardValidate` actions drive the keyboard. While it is open the game still receives the buttons: ignore them (`isKeyboardOpen`).
 
 ### Data
 
@@ -540,6 +542,8 @@ Add `#debug` to the URL: `http://localhost:5173/#debug`.
 - `Left Shift + C`: toggle the debug camera (OrbitControls)
 - `Left Shift + W`: toggle wireframe
 - `Left Shift + 1` to `6`: force a zone over the whole sea (neutral, fog, typhoon, ghosts, rocks, kraken); `Left Shift + 0` brings the map back. The choice stays in the URL (`?zone=fog`), so it survives a reload
+- `?start=lighthouse` (or Show in "9 · Arrival"): start the run 70 m from the lighthouse, 20 m before the arrival takes the boat over, heading for it, to work on the arrival; any other Show removes it
+- `?device=machine` (or `forcedDevice` in the Gyro Dynamo folder): show the screens and flow of another setup (`controller`, `gamepad`, `keyboard`, `machine`), for example the machine without the controller from the dev computer
 - `Left Shift + M`, in the game world: hide or show the map of the zones in the bottom right corner, shown by default, with the route, the lighthouse and the boat; the zone the boat is in is underlined in the legend
 - `Left Ctrl + Click`, with the debug camera on: center it on an object
 
@@ -548,7 +552,7 @@ The panel puts what changes the look first, for the art direction, and the rest 
 - "Search" filters the panel while typing: every word must appear in the label or in its folders ("water foam", "fog color"). Clearing it folds the folders back.
 - "Changes" lists each value changed since the page loaded, as "folder › label: before → after"; clicking one puts it back. "Show before" shows the values as they were, to compare, and "Show after" brings the changes back; "Reset all" puts everything back. A changed value is drawn in orange, with a dot on its folders (blue while showing before).
 - "Shortcuts" lists the debug keys with the keyboard's own letters.
-- Then one numbered section per moment of the game, in the order a player meets them: "1 · Menu", "2 · Calibration", "3 · At sea", "4 · Rocks zone", "5 · Fog zone", "6 · Typhoon zone", "7 · Ghost ships zone", "8 · Shipwreck", "9 · Repair". Each one starts with a sentence saying what is seen there and a "Show" button that puts the game there (the zone forced over the whole sea, the boat unsinkable while sailing, the boat sunk for the shipwreck), then one folder per thing on screen ("Sea", "Fog", "Lighthouse", "Camera", "Screen" for the HTML screen…), main settings first, technical ones in a "Details" folder. "3 · At sea" sets what shows in every zone; a zone section only holds what that zone changes on top of it. The sections and their folders are listed in `DebugSectionRegistry`; an actor puts a value in one with `DebugManager.getSectionFolder(DebugSectionId.SEA, 'Sea')`.
+- Then one numbered section per moment of the game, in the order a player meets them: "1 · Menu", "2 · Calibration", "3 · At sea", "4 · Rocks zone", "5 · Fog zone", "6 · Typhoon zone", "7 · Ghost ships zone", "8 · Shipwreck", "9 · Arrival", "10 · Repair". Each one starts with a sentence saying what is seen there and a "Show" button that puts the game there (the zone forced over the whole sea, the boat unsinkable while sailing, the boat sunk for the shipwreck), then one folder per thing on screen ("Sea", "Fog", "Lighthouse", "Camera", "Screen" for the HTML screen…), main settings first, technical ones in a "Details" folder. "3 · At sea" sets what shows in every zone; a zone section only holds what that zone changes on top of it. The sections and their folders are listed in `DebugSectionRegistry`; an actor puts a value in one with `DebugManager.getSectionFolder(DebugSectionId.SEA, 'Sea')`.
 - "Dev" holds the rest: "Experience" shows the refresh rate, the frame budget, the JS time per frame and the dropped frames, and can pause the experience; "Main App" shows the draw calls and triangles of the last frame; then the controllers, the audio and the game models.
 
 Labels are shown as words ("Foam softness"); the code names stay in the exported file. Keys typed in a panel field do not reach the game nor the debug shortcuts.

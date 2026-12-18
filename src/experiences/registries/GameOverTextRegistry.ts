@@ -12,7 +12,7 @@ class GameOverTextRegistry {
     public init(): void {
         this._add(GameOverTextId.LAST_PASSAGE, {
             header: 'Perdus en mer',
-            title: '“Votre dernier passage”',
+            title: '“Ce fut votre dernier passage”',
             paragraph: 'Une nouvelle traversée vous attend.',
         });
         this._add(GameOverTextId.DARK_LIGHTHOUSE, {

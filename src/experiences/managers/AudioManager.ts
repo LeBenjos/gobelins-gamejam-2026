@@ -102,13 +102,14 @@ class AudioManager {
     private static readonly _MAX_CUTOFF: number = 20000;
     private static readonly _DEBUG_SPATIAL_SIDE_DISTANCE: number = 15;
     private static readonly _DEBUG_SPATIAL_FORWARD_DISTANCE: number = 5;
+    private static readonly _SAILING_STATES: readonly GameState[] = [GameState.SAILING, GameState.ARRIVAL];
     private static readonly _GAME_STATE_MUSIC: Readonly<Record<GameState, MusicId | null>> = {
         [GameState.MENU]: MusicId.MUSIC_STRINGS,
         [GameState.CALIBRATION]: MusicId.MUSIC_SAILING,
         [GameState.TUTORIAL]: MusicId.MUSIC_STRINGS,
-        [GameState.READY]: MusicId.MUSIC_SAILING,
         [GameState.INTRO]: null,
         [GameState.SAILING]: MusicId.MUSIC_SAILING,
+        [GameState.ARRIVAL]: MusicId.MUSIC_SAILING,
         [GameState.REPAIR]: MusicId.MUSIC_SAILING,
         [GameState.OUTRO]: null,
         [GameState.GAME_OVER]: null,
@@ -483,9 +484,13 @@ class AudioManager {
         }
     }
 
+    private _isBoatSailing(): boolean {
+        return AudioManager._SAILING_STATES.includes(GameModel.state);
+    }
+
     private _getEngineLevel(): number {
         if (!GameManager.isRunning) return 0;
-        if (GameModel.state === GameState.SAILING) return 1;
+        if (this._isBoatSailing()) return 1;
         if (GameModel.state === GameState.CALIBRATION) return this._params.calibrationEngineLevel;
         return 0;
     }
@@ -508,8 +513,7 @@ class AudioManager {
         const level = this._getBedLevel() * (1 - params.sinkDuck * this._sinkDuck);
         this._ambience.setBedLevel(AmbienceBedId.WAVES, level * (params.wavesBase + params.wavesStorm * this._bedMix));
         this._ambience.setBedLevel(AmbienceBedId.RAIN, level * (params.rainBase + params.rainStorm * this._bedMix));
-        const isSailing = GameManager.isRunning && GameModel.state === GameState.SAILING;
-        this._ambience.update(dt, isSailing);
+        this._ambience.update(dt, GameManager.isRunning && this._isBoatSailing());
     }
 
     private readonly _update = (dt: number): void => {
@@ -520,7 +524,7 @@ class AudioManager {
         this._mixer.setSnapshot(this._getSnapshotId());
         this._music.update(this._getMusicId(), this._intensity);
         this._updateAmbience(dt);
-        this._boat.update(dt, this._getEngineLevel(), isSailing);
+        this._boat.update(dt, this._getEngineLevel(), GameManager.isRunning && this._isBoatSailing());
         this._lamp.update(dt, GyroDynamoManager.dynamoSpeed, isSailing);
         this._hazards.update(dt, isSailing);
     };
