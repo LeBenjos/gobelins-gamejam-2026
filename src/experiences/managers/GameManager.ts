@@ -1,6 +1,6 @@
 import { AxisButtonKey } from '@/constants/AxisButtonKey';
 import { AxisGamepadId } from '@/constants/AxisGamepadId';
-import type { DebugSectionId } from '@/constants/DebugSectionId';
+import { DebugSectionId } from '@/constants/DebugSectionId';
 import { GameState } from '@/constants/GameState';
 import { ZoneId } from '@/constants/ZoneId';
 import AxisManager from '@/managers/AxisManager';
@@ -42,6 +42,8 @@ class GameManager {
     private static readonly _SEED_SEARCH_PARAM: string = 'seed';
     private static readonly _SEED_RANGE: number = 2 ** 32;
     private static readonly _ZONE_SEARCH_PARAM: string = 'zone';
+    private static readonly _START_SEARCH_PARAM: string = 'start';
+    private static readonly _LIGHTHOUSE_START: string = 'lighthouse';
     private static readonly _FORCED_ZONE_SHORTCUTS: readonly ForcedZoneShortcut[] = [
         { keys: [KeyboardCode.SHIFT_LEFT, KeyboardCode.DIGIT_0], zone: null },
         { keys: [KeyboardCode.SHIFT_LEFT, KeyboardCode.DIGIT_1], zone: ZoneId.NEUTRAL },
@@ -64,6 +66,7 @@ class GameManager {
     };
 
     private readonly _params: GameParams = { ...GameManager._DEFAULT_PARAMS };
+    private readonly _arrivalPoint: LevelPoint = { x: 0, z: 0 };
     private _isRunning = false;
     private _isHoldingScreen = false;
     declare private _urlSeed: number | null;
@@ -86,6 +89,7 @@ class GameManager {
 
     public start(): void {
         this._resetModels(this._getRunSeed(), GameState.MENU);
+        if (DebugManager.isActive && this._readUrlStart()) this._onDebugSectionShow(DebugSectionId.ARRIVAL);
         this._isRunning = true;
     }
 
@@ -107,6 +111,21 @@ class GameManager {
         const zone = Object.values(ZoneId).find((id) => id === value.toUpperCase());
         if (!zone) throw new Error(`[GameManager]: the zone '${value}' does not exist`);
         return zone;
+    }
+
+    private _readUrlStart(): boolean {
+        const value = new URLSearchParams(window.location.search).get(GameManager._START_SEARCH_PARAM);
+        if (value === null) return false;
+        if (value !== GameManager._LIGHTHOUSE_START)
+            throw new Error(`[GameManager]: the start '${value}' does not exist`);
+        return true;
+    }
+
+    private _writeUrlStart(isNearLighthouse: boolean): void {
+        const url = new URL(window.location.href);
+        if (isNearLighthouse) url.searchParams.set(GameManager._START_SEARCH_PARAM, GameManager._LIGHTHOUSE_START);
+        else url.searchParams.delete(GameManager._START_SEARCH_PARAM);
+        window.history.replaceState(null, '', url);
     }
 
     private _writeUrlZone(): void {
@@ -212,6 +231,12 @@ class GameManager {
         if (GameModel.stateTime >= this._params.gameOverDuration) this._resetModels(this._getRunSeed(), GameState.MENU);
     }
 
+    private _moveBoatNearLighthouse(): void {
+        LevelModel.getPathPoint(LevelModel.radius - LevelModel.lighthouseClearRadius, this._arrivalPoint);
+        const { x, z } = this._arrivalPoint;
+        BoatModel.reset(x, z, Math.atan2(LighthouseModel.x - x, LighthouseModel.z - z));
+    }
+
     private _protectRun(): void {
         HullModel.protect();
         LampModel.keepCharged();
@@ -236,9 +261,11 @@ class GameManager {
     };
 
     private readonly _onDebugSectionShow = (sectionId: DebugSectionId): void => {
-        const { state, zone, isWreck, isHeld } = DebugSectionRegistry.get(sectionId);
+        const { state, zone, isWreck, isHeld, isNearLighthouse } = DebugSectionRegistry.get(sectionId);
         ZoneModel.setForcedZone(zone);
         this._resetModels(LevelModel.seed, state);
+        if (isNearLighthouse) this._moveBoatNearLighthouse();
+        this._writeUrlStart(isNearLighthouse);
         if (state === GameState.SAILING) this._protectRun();
         if (isWreck) HullModel.wreck();
         this._isHoldingScreen = isHeld;

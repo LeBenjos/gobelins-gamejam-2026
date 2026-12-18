@@ -7,6 +7,7 @@ export const DebugSectionId = {
     TYPHOON: 'TYPHOON',
     GHOSTS: 'GHOSTS',
     SHIPWRECK: 'SHIPWRECK',
+    ARRIVAL: 'ARRIVAL',
     REPAIR: 'REPAIR',
 } as const;
 

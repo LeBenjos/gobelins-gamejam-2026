@@ -9,6 +9,7 @@ export interface DebugSection {
     zone: ZoneId | null;
     isWreck: boolean;
     isHeld: boolean;
+    isNearLighthouse: boolean;
     folderTitles: readonly string[];
 }
 
@@ -23,6 +24,7 @@ class DebugSectionRegistry {
             zone: null,
             isWreck: false,
             isHeld: false,
+            isNearLighthouse: false,
             folderTitles: [
                 'Screen',
                 'Screen colors (all screens)',
@@ -41,6 +43,7 @@ class DebugSectionRegistry {
             zone: null,
             isWreck: false,
             isHeld: false,
+            isNearLighthouse: false,
             folderTitles: ['Screen', 'Camera'],
         });
         this._add(DebugSectionId.SEA, {
@@ -50,6 +53,7 @@ class DebugSectionRegistry {
             zone: ZoneId.NEUTRAL,
             isWreck: false,
             isHeld: false,
+            isNearLighthouse: false,
             folderTitles: [
                 'Screen',
                 'Sea',
@@ -80,6 +84,7 @@ class DebugSectionRegistry {
             zone: ZoneId.ROCKS,
             isWreck: false,
             isHeld: false,
+            isNearLighthouse: false,
             folderTitles: ['Rocks', 'Foam around rocks', 'Hit on a rock'],
         });
         this._add(DebugSectionId.FOG, {
@@ -89,6 +94,7 @@ class DebugSectionRegistry {
             zone: ZoneId.FOG,
             isWreck: false,
             isHeld: false,
+            isNearLighthouse: false,
             folderTitles: ['Fog', 'Mist veils', 'Lighthouse', 'Lamp'],
         });
         this._add(DebugSectionId.TYPHOON, {
@@ -98,6 +104,7 @@ class DebugSectionRegistry {
             zone: ZoneId.TYPHOON,
             isWreck: false,
             isHeld: false,
+            isNearLighthouse: false,
             folderTitles: ['Whirlpools', 'Tornadoes', 'Lightning'],
         });
         this._add(DebugSectionId.GHOSTS, {
@@ -107,6 +114,7 @@ class DebugSectionRegistry {
             zone: ZoneId.GHOSTS,
             isWreck: false,
             isHeld: false,
+            isNearLighthouse: false,
             folderTitles: ['Ghost ships', 'Smoke', 'Glow on the water'],
         });
         this._add(DebugSectionId.SHIPWRECK, {
@@ -116,15 +124,27 @@ class DebugSectionRegistry {
             zone: ZoneId.NEUTRAL,
             isWreck: true,
             isHeld: true,
+            isNearLighthouse: false,
             folderTitles: ['Screen', 'Boat breaking', 'Debris and dust', 'Foam around the wreck', 'Camera'],
         });
+        this._add(DebugSectionId.ARRIVAL, {
+            title: '9 · Arrival',
+            hint: 'The boat starts where the rocks end around the lighthouse (lighthouseClearRadius, 50 m), heading for it: sail ahead to reach it. The game starts here again on reload (?start=lighthouse) until another Show.',
+            state: GameState.SAILING,
+            zone: null,
+            isWreck: false,
+            isHeld: false,
+            isNearLighthouse: true,
+            folderTitles: [],
+        });
         this._add(DebugSectionId.REPAIR, {
-            title: '9 · Repair',
+            title: '10 · Repair',
             hint: 'At the lighthouse: both players repair it. The screen stays until another Show.',
             state: GameState.REPAIR,
             zone: null,
             isWreck: false,
             isHeld: true,
+            isNearLighthouse: false,
             folderTitles: ['Screen'],
         });
     }
