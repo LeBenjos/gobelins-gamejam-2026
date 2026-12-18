@@ -291,31 +291,6 @@ def whoosh(seconds, rng):
     return out
 
 
-def presence(rng):
-    loop = 8.0
-    breath = lambda time: 0.55 + 0.45 * math.sin(2 * math.pi * time / 4 - 0.5 * math.pi)
-    out = tone(loop, lambda time: 32.625, breath)
-    mix(out, tone(loop, lambda time: 49.0, lambda time: 0.5 * breath(time)))
-    mix(out, tone(loop, lambda time: 65.25, lambda time: 0.25 * breath(time)))
-    mix(out, tone(loop, lambda time: 98.0, lambda time: 0.12 * breath(time)))
-    deep = seamless(lowpass(brown(loop + 1, rng), 110), loop)
-    mix(out, shaped(deep, lambda time: 0.7 * breath(time)))
-    groan_swell = normalized(seamless(lowpass(white(loop + 1, rng), 0.6), loop), 0)
-    groan = seamless(lowpass(white(loop + 1, rng), 200, 0.6), loop)
-    mix(out, array('d', (value * (0.5 + 0.5 * level) for value, level in zip(groan, groan_swell))), 0, 0.5)
-    return saturated(normalized(out, 0), 1.6)
-
-
-def wake(rng):
-    duration = 7.0
-    out = silence(duration)
-    mix(out, moan('amb_baleine_01.mp3', 0.45, 900, 0.4), 0, 0.8)
-    mix(out, rumble('amb_tonnerre_03.mp3', 0.5, 300), 0, 0.6)
-    out = shaped(out, swell(1.2, 2.8, 3.0))
-    mix(out, tone(duration, glide(40, 30, duration), swell(1.2, 2.5, 3.0)), 0, 0.5)
-    return reverb(normalized(out, 0), 3.0, 1400, 0.4, rng)
-
-
 def emerge(rng):
     duration = 1.9
     surge = lowpass(white(duration, rng), glide(300, 2200, 0.3), 0.6)
@@ -339,19 +314,6 @@ def stream(rng):
     mix(out, shaped(slosh, lambda time: 0.5 + 0.5 * math.sin(2 * math.pi * time / 2)), 0, 0.4)
     mix_around(out, spray(loop, rng, lambda time: 25, 0.3, 800, 3000), 0)
     return normalized(out, 0)
-
-
-def rear(rng):
-    duration = 1.85
-    lift = lambda time: min(time / 1.5, 1) * min(1, (duration - time) / 0.25)
-    churn = turbulence(duration, rng, 14, 0.7)
-    cascade = lowpass(white(duration, rng), 2500, 0.6)
-    out = shaped(cascade, lambda time: 0.6 * (0.3 + 0.7 * lift(time)) * churn(time))
-    mix(out, shaped(rumble('amb_tonnerre_02.mp3', 0.5, 250), lift), 0, 0.8)
-    air = lowpass(white(duration, rng), glide(300, 900, 1.6), 0.5)
-    mix(out, shaped(air, lambda time: 0.4 * lift(time) ** 2))
-    mix(out, spray(duration, rng, lambda time: 80, 0.1))
-    return out
 
 
 def whip(rng):
@@ -464,16 +426,13 @@ def wrap(rng):
 
 
 def main():
-    export_loop('kraken_presence_boucle.wav', presence(random.Random(1)))
     export_loop('kraken_ruissellement_boucle.wav', stream(random.Random(2)))
     export_loop('kraken_oeil_regard_boucle.wav', gaze(random.Random(3)))
-    export_one_shot('kraken_grondement.mp3', wake(random.Random(4)))
     for variant in range(1, 4):
         export_one_shot(f'kraken_emergence_0{variant}.mp3', emerge(random.Random(10 + variant)))
         export_one_shot(f'kraken_frappe_0{variant}.mp3', slam(random.Random(20 + variant)))
     for variant in range(1, 3):
         export_one_shot(f'kraken_plongee_0{variant}.mp3', submerge(random.Random(30 + variant)))
-    export_one_shot('kraken_armement.mp3', rear(random.Random(5)))
     export_one_shot('kraken_fouet.mp3', whip(random.Random(6)))
     export_one_shot('kraken_oeil_battement.mp3', beat(random.Random(7)))
     export_one_shot('kraken_oeil_ouverture.mp3', eye_open(random.Random(8)))
