@@ -25,6 +25,9 @@ export default class WaterThreeActor extends ThreeActorBase {
     private static readonly _SEGMENTS: number = 128;
     private static readonly _FORWARD_OFFSET: number = 27;
     private static readonly _CELL_SIZE: number = WaterThreeActor._SIZE / WaterThreeActor._SEGMENTS;
+    private static readonly _FARTHEST_CORNER_DISTANCE: number =
+        Math.hypot(WaterThreeActor._FORWARD_OFFSET + WaterThreeActor._SIZE / 2, WaterThreeActor._SIZE / 2) +
+        WaterThreeActor._CELL_SIZE;
     private static readonly _TEXTURE_SIZE: number = 256;
     private static readonly _TEXTURE_NOISE_SCALE: number = 8;
     private static readonly _TEXTURE_SEED: number = 1;
@@ -134,7 +137,8 @@ export default class WaterThreeActor extends ThreeActorBase {
             nearestDistance = distance;
             nearestIndex = index;
         }
-        if (nearestIndex < 0) {
+        const reach = TyphoonModel.whirlpoolRadius + WaterThreeActor._FARTHEST_CORNER_DISTANCE;
+        if (nearestIndex < 0 || nearestDistance > reach) {
             this._waves.setWhirlpool(0, 0, TyphoonModel.whirlpoolRadius, 0);
             return;
         }
