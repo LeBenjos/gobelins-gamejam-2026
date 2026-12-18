@@ -118,6 +118,7 @@ declare module 'axis-api' {
         username: string;
         value: number;
         valueString?: string;
+        [key: string]: unknown;
     }
 
     export interface AxisSavedScore extends AxisScore {
@@ -128,6 +129,10 @@ declare module 'axis-api' {
         readonly id: string;
         postScore(score: AxisScore): Promise<void>;
         getScores(): Promise<AxisSavedScore[]>;
+    }
+
+    export interface AxisSimpleKeyboard {
+        setOptions(options: { maxLength?: number }): void;
     }
 
     export interface AxisVirtualKeyboard extends AxisEventDispatcher<AxisVirtualKeyboardEventMap> {

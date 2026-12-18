@@ -1,20 +1,61 @@
 <div class="html-view tutorial-scout">
-    <div class="tutorial-panel"></div>
-    <div class="tutorial-frame"></div>
     <header class="tutorial-header">
-        <p class="tutorial-player">Joueur I</p>
-        <h1 class="tutorial-title">“L’Éclaireur”</h1>
-        <p class="tutorial-subtitle">Recharge de la lampe</p>
+        <p class="tutorial-player" data-devices="CONTROLLER">Joueur II</p>
+        <p class="tutorial-player" data-devices="GAMEPAD KEYBOARD">Main droite</p>
+        <p class="tutorial-player" data-devices="MACHINE">Poste II</p>
+        <h1 class="tutorial-title" data-devices="CONTROLLER">“L’Éclaireur”</h1>
+        <h1 class="tutorial-title" data-devices="GAMEPAD KEYBOARD MACHINE">“Éclairer le chemin”</h1>
+        <p class="tutorial-subtitle" data-devices="CONTROLLER">Recharge de la lampe</p>
+        <p class="tutorial-subtitle" data-devices="GAMEPAD KEYBOARD MACHINE">
+            Révélez les dangers sans épuiser la lampe
+        </p>
     </header>
-    <video data-video-id="CRANK_ROTATION" class="video tutorial-scout-crank"></video>
-    <p class="tutorial-label tutorial-scout-crank-label">Tourner pour<br />recharger la lampe</p>
-    <p class="tutorial-label tutorial-scout-and">et</p>
-    <video data-video-id="CRANK_TILT" class="video tutorial-scout-tilt"></video>
-    <p class="tutorial-label tutorial-scout-tilt-label">Orientez la lumière<br />en tournant l’objet.</p>
-    <div class="cta-strip">
-        <div class="cta-strip-frame">
-            <p class="cta"><img data-icon-id="BUTTON_A" class="icon cta-icon" alt="" />Pour continuer</p>
-            <p class="cta"><img data-icon-id="BUTTON_X" class="icon cta-icon" alt="" />Passer le tutoriel</p>
-        </div>
-    </div>
+    <video data-video-id="CRANK_ROTATION" data-devices="CONTROLLER" class="video tutorial-scout-crank"></video>
+    <img
+        data-icon-id="BUTTON_A"
+        data-devices="MACHINE"
+        class="icon tutorial-scout-glyph tutorial-scout-recharge"
+        alt=""
+    />
+    <img
+        data-icon-id="GAMEPAD_RT"
+        data-devices="GAMEPAD"
+        class="icon tutorial-scout-glyph tutorial-scout-recharge"
+        alt=""
+    />
+    <img
+        data-icon-id="MOUSE_LEFT"
+        data-devices="KEYBOARD"
+        class="icon tutorial-scout-glyph tutorial-scout-recharge"
+        alt=""
+    />
+    <p class="tutorial-label tutorial-scout-crank-label" data-devices="CONTROLLER">
+        Tourner pour<br />recharger la lampe
+    </p>
+    <p class="tutorial-label tutorial-scout-crank-label" data-devices="MACHINE">
+        Martelez le bouton A<br />du joystick 2 pour<br />recharger la lampe
+    </p>
+    <p class="tutorial-label tutorial-scout-crank-label" data-devices="GAMEPAD">
+        Martelez la gâchette RT<br />pour recharger la lampe
+    </p>
+    <p class="tutorial-label tutorial-scout-crank-label" data-devices="KEYBOARD">
+        Cliquez vite pour<br />recharger la lampe
+    </p>
+    <span class="tutorial-arrow tutorial-scout-slash"></span>
+    <video data-video-id="CRANK_TILT" data-devices="CONTROLLER" class="video tutorial-scout-tilt"></video>
+    <video data-video-id="JOYSTICK_LEFT_RIGHT" data-devices="MACHINE" class="video tutorial-scout-joystick"></video>
+    <img data-icon-id="GAMEPAD_RS" data-devices="GAMEPAD" class="icon tutorial-scout-glyph tutorial-scout-aim" alt="" />
+    <img data-icon-id="MOUSE" data-devices="KEYBOARD" class="icon tutorial-scout-glyph tutorial-scout-aim" alt="" />
+    <p class="tutorial-label tutorial-scout-tilt-label" data-devices="CONTROLLER">
+        Orientez la lumière<br />en tournant l’objet.
+    </p>
+    <p class="tutorial-label tutorial-scout-tilt-label" data-devices="MACHINE">
+        Orientez la lumière<br />avec le joystick 2.
+    </p>
+    <p class="tutorial-label tutorial-scout-tilt-label" data-devices="GAMEPAD">
+        Orientez la lumière<br />avec le stick droit.
+    </p>
+    <p class="tutorial-label tutorial-scout-tilt-label" data-devices="KEYBOARD">
+        Orientez la lumière<br />avec la souris.
+    </p>
 </div>

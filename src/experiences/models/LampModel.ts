@@ -1,5 +1,9 @@
+import { GameState } from '@/constants/GameState';
+import { KrakenPhase } from '@/constants/KrakenPhase';
 import { ZoneId } from '@/constants/ZoneId';
 import BoatModel from '@/models/BoatModel';
+import GameModel from '@/models/GameModel';
+import KrakenModel from '@/models/KrakenModel';
 import StormModel from '@/models/StormModel';
 import ZoneModel from '@/models/ZoneModel';
 import AngleUtils from '@/utils/AngleUtils';
@@ -20,6 +24,9 @@ interface LampParams {
     distanceResponse: number;
     nearSpotRadius: number;
     farSpotRadius: number;
+    watchTargetDistance: number;
+    watchSpotRadius: number;
+    watchResponse: number;
     reachMargin: number;
     spillRatio: number;
     swayAngle: number;
@@ -35,6 +42,7 @@ interface LampParams {
     overloadRate: number;
     overloadCooling: number;
     recoveredCharge: number;
+    startCharge: number;
     lowCharge: number;
     flickerSpeed: number;
     flickerAmount: number;
@@ -44,6 +52,7 @@ interface LampParams {
     maxDropoutDuration: number;
     dropoutLevel: number;
     sinkDrainRate: number;
+    ignitionDuration: number;
 }
 
 class LampModel {
@@ -73,6 +82,9 @@ class LampModel {
         distanceResponse: 3,
         nearSpotRadius: 6,
         farSpotRadius: 6,
+        watchTargetDistance: 14,
+        watchSpotRadius: 8,
+        watchResponse: 2,
         reachMargin: 0.4,
         spillRatio: 1.8,
         swayAngle: 0.7,
@@ -88,6 +100,7 @@ class LampModel {
         overloadRate: 0.14,
         overloadCooling: 0.3,
         recoveredCharge: 0.5,
+        startCharge: 0.5,
         lowCharge: 0.3,
         flickerSpeed: 23,
         flickerAmount: 0.5,
@@ -97,6 +110,7 @@ class LampModel {
         maxDropoutDuration: 0.2,
         dropoutLevel: 0.12,
         sinkDrainRate: 0.5,
+        ignitionDuration: 1.5,
     };
 
     private readonly _params: LampParams = { ...LampModel._DEFAULT_PARAMS };
@@ -106,6 +120,7 @@ class LampModel {
     private _angle = 0;
     private _distance = 0;
     private _isAimed = false;
+    private _watch = 0;
     private _overload = 0;
     private _isOverloaded = false;
     private _isKeptCharged = false;
@@ -120,8 +135,9 @@ class LampModel {
     public readonly onRecover = new Action();
 
     public reset(): void {
-        this._charge = LampModel._FULL_CHARGE;
+        this._charge = this._params.startCharge;
         this._isAimed = false;
+        this._watch = 0;
         this._overload = 0;
         this._isOverloaded = false;
         this._isKeptCharged = false;
@@ -199,13 +215,19 @@ class LampModel {
     }
 
     private _getAimDistance(pitch: number): number {
-        const { minPitch, maxPitch, minTargetDistance } = this._params;
+        const { minPitch, maxPitch, minTargetDistance, watchTargetDistance } = this._params;
         const pitchRatio = MathUtils.clamp(
             (pitch - minPitch * MathUtils.DEG2RAD) / ((maxPitch - minPitch) * MathUtils.DEG2RAD),
             0,
             1
         );
-        return MathUtils.lerp(minTargetDistance, this._getMaxTargetDistance(), pitchRatio);
+        const distance = MathUtils.lerp(minTargetDistance, this._getMaxTargetDistance(), pitchRatio);
+        return MathUtils.lerp(distance, watchTargetDistance, this._watch);
+    }
+
+    private _updateWatch(dt: number): void {
+        const target = KrakenModel.phase === KrakenPhase.WATCH ? 1 : 0;
+        this._watch = MathUtils.damp(this._watch, target, this._params.watchResponse, dt);
     }
 
     private _getRelativeAngle(angle: number): number {
@@ -230,7 +252,14 @@ class LampModel {
         this._angle = BoatModel.heading + this._getRelativeAngle(this._angle);
     }
 
+    public aimAhead(dt: number): void {
+        if (this._isOverloaded) this._recover();
+        this.keepCharged();
+        this.update(dt, 0, 0, 0, false);
+    }
+
     public sink(dt: number, yaw: number, pitch: number): void {
+        this._isKeptCharged = false;
         this._charge = Math.max(0, this._charge - this._params.sinkDrainRate * dt);
         this.update(dt, yaw, pitch, 0, false);
     }
@@ -239,6 +268,7 @@ class LampModel {
         this.updateCharge(dt, crankSpeed);
         this._updateRecalibration(isCalibrating);
         this._updatePivot();
+        this._updateWatch(dt);
         this._updateAim(dt, yaw, pitch);
         this._updateSway(dt, crankSpeed);
         this._updateFlicker(dt);
@@ -268,7 +298,7 @@ class LampModel {
     }
 
     private _getSteadyPower(): number {
-        if (this._isOverloaded) return 0;
+        if (this._isOverloaded || GameModel.state === GameState.CALIBRATION) return 0;
         const { lowCharge } = this._params;
         if (lowCharge <= 0) return this._charge > 0 ? 1 : 0;
         const ratio = Math.min(1, this._charge / lowCharge);
@@ -276,7 +306,13 @@ class LampModel {
     }
 
     private _getInstability(): number {
-        return Math.max(1 - this._getSteadyPower(), this._overload);
+        return Math.max(1 - this._getSteadyPower(), this._overload, this._getIgnition());
+    }
+
+    private _getIgnition(): number {
+        const { ignitionDuration } = this._params;
+        if (GameModel.state !== GameState.SAILING || ignitionDuration <= 0) return 0;
+        return Math.max(0, 1 - GameModel.stateTime / ignitionDuration);
     }
 
     public setupDebug(folder: FolderApi): void {
@@ -295,6 +331,9 @@ class LampModel {
         lampFolder.addBinding(this._params, 'distanceResponse', { min: 0.5, max: 30, step: 0.5 });
         lampFolder.addBinding(this._params, 'nearSpotRadius', { min: 0.5, max: 20, step: 0.5 });
         lampFolder.addBinding(this._params, 'farSpotRadius', { min: 0.5, max: 20, step: 0.5 });
+        lampFolder.addBinding(this._params, 'watchTargetDistance', { min: 2, max: 50, step: 0.5 });
+        lampFolder.addBinding(this._params, 'watchSpotRadius', { min: 0.5, max: 20, step: 0.5 });
+        lampFolder.addBinding(this._params, 'watchResponse', { min: 0.1, max: 10, step: 0.1 });
         lampFolder.addBinding(this._params, 'reachMargin', { min: 0, max: 2, step: 0.05 });
         lampFolder.addBinding(this._params, 'spillRatio', { min: 1, max: 4, step: 0.05 });
         lampFolder.addBinding(this._params, 'swayAngle', { min: 0, max: 5, step: 0.05 });
@@ -314,9 +353,11 @@ class LampModel {
         lampFolder.addBinding(this._params, 'unstableDropoutRate', { min: 0, max: 10, step: 0.1 });
         lampFolder.addBinding(this._params, 'dropoutLevel', { min: 0, max: 1, step: 0.01 });
         lampFolder.addBinding(this._params, 'sinkDrainRate', { min: 0, max: 5, step: 0.05 });
+        lampFolder.addBinding(this._params, 'ignitionDuration', { min: 0, max: 5, step: 0.1 });
         lampFolder.addBinding(this._params, 'overloadRate', { min: 0, max: 0.5, step: 0.005 });
         lampFolder.addBinding(this._params, 'overloadCooling', { min: 0, max: 1, step: 0.01 });
         lampFolder.addBinding(this._params, 'recoveredCharge', { min: 0, max: 1, step: 0.05 });
+        lampFolder.addBinding(this._params, 'startCharge', { min: 0, max: 1, step: 0.05 });
     }
 
     public get charge(): number {
@@ -381,7 +422,8 @@ class LampModel {
     }
 
     public get spotRadius(): number {
-        return MathUtils.lerp(this._params.nearSpotRadius, this._params.farSpotRadius, this.focus);
+        const { nearSpotRadius, farSpotRadius, watchSpotRadius } = this._params;
+        return MathUtils.lerp(MathUtils.lerp(nearSpotRadius, farSpotRadius, this.focus), watchSpotRadius, this._watch);
     }
 
     public get reach(): number {

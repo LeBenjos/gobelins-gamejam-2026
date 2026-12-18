@@ -1,28 +1,47 @@
+import { InputDevice } from '@/constants/InputDevice';
 import { TutorialPageId } from '@/constants/TutorialPageId';
 import { Action } from '@benjos/cookware';
 import type { FolderApi } from 'tweakpane';
 
 class TutorialModel {
-    private static readonly _SEQUENCE: readonly [TutorialPageId, ...TutorialPageId[]] = [
-        TutorialPageId.PITCH,
-        TutorialPageId.SETUP,
-        TutorialPageId.SCOUT,
-        TutorialPageId.CAPTAIN,
-        TutorialPageId.TOOLS,
-    ];
+    private static readonly _FIRST_PAGE: TutorialPageId = TutorialPageId.PITCH;
+    private static readonly _SEQUENCES: Readonly<Record<InputDevice, readonly TutorialPageId[]>> = {
+        [InputDevice.CONTROLLER]: [
+            TutorialPageId.PITCH,
+            TutorialPageId.SETUP,
+            TutorialPageId.CAPTAIN,
+            TutorialPageId.SCOUT,
+            TutorialPageId.TOOLS,
+        ],
+        [InputDevice.GAMEPAD]: [TutorialPageId.PITCH, TutorialPageId.SETUP, TutorialPageId.SCOUT, TutorialPageId.TOOLS],
+        [InputDevice.KEYBOARD]: [
+            TutorialPageId.PITCH,
+            TutorialPageId.SETUP,
+            TutorialPageId.SCOUT,
+            TutorialPageId.TOOLS,
+        ],
+        [InputDevice.MACHINE]: [
+            TutorialPageId.PITCH,
+            TutorialPageId.CAPTAIN,
+            TutorialPageId.SCOUT,
+            TutorialPageId.TOOLS,
+        ],
+    };
 
-    private _page: TutorialPageId = TutorialModel._SEQUENCE[0];
+    private readonly _shownPages = new Set<TutorialPageId>();
+    private _page: TutorialPageId = TutorialModel._FIRST_PAGE;
     private _pageTime = 0;
     public readonly onPageChange = new Action<[TutorialPageId]>();
     public readonly onComplete = new Action();
 
     public reset(): void {
         this._pageTime = 0;
-        this._setPage(TutorialModel._SEQUENCE[0]);
+        this._shownPages.clear();
+        this._setPage(TutorialModel._FIRST_PAGE);
     }
 
-    public next(): void {
-        const nextPage = TutorialModel._SEQUENCE[TutorialModel._SEQUENCE.indexOf(this._page) + 1];
+    public next(device: InputDevice): void {
+        const nextPage = TutorialModel._SEQUENCES[device].find((page) => !this._shownPages.has(page));
         if (!nextPage) {
             this.onComplete.execute();
             return;
@@ -35,6 +54,7 @@ class TutorialModel {
     }
 
     private _setPage(page: TutorialPageId): void {
+        this._shownPages.add(page);
         if (page === this._page) return;
         this._page = page;
         this._pageTime = 0;

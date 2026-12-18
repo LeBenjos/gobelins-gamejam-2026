@@ -8,6 +8,7 @@ import type HornThreeShader from '@/shaders/threes/HornThreeShader';
 import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
 import type LanternThreeShader from '@/shaders/threes/LanternThreeShader';
 import type NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
+import type SheenThreeShader from '@/shaders/threes/SheenThreeShader';
 import Rng from '@/tools/Rng';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import { BatchedMesh, Box3, Color, Mesh, Object3D, type BufferGeometry, type Matrix4 } from 'three';
@@ -65,6 +66,7 @@ export default class RocksThreeActor extends ThreeActorBase {
     private readonly _noisyFog: NoisyFogThreeShader;
     private readonly _lantern: LanternThreeShader;
     private readonly _lampBeam: LampBeamThreeShader;
+    private readonly _sheen: SheenThreeShader;
     private readonly _variantAspects: Float64Array;
     private readonly _brightness: UniformNode<'float', number> = uniform(RocksThreeActor._DEFAULT_BRIGHTNESS);
     private readonly _waterlineBlend: UniformNode<'float', number> = uniform(RocksThreeActor._DEFAULT_WATERLINE_BLEND);
@@ -85,13 +87,15 @@ export default class RocksThreeActor extends ThreeActorBase {
         horn: HornThreeShader,
         noisyFog: NoisyFogThreeShader,
         lantern: LanternThreeShader,
-        lampBeam: LampBeamThreeShader
+        lampBeam: LampBeamThreeShader,
+        sheen: SheenThreeShader
     ) {
         super();
         this._horn = horn;
         this._noisyFog = noisyFog;
         this._lantern = lantern;
         this._lampBeam = lampBeam;
+        this._sheen = sheen;
         this._variantAspects = this._generateVariantAspects();
         this._material = this._generateMaterial();
         this._mesh = this._generateMesh();
@@ -176,7 +180,8 @@ export default class RocksThreeActor extends ThreeActorBase {
         const aboveWaterline = smoothstep(0, this._waterlineBlend, positionWorld.y);
         const fogLight = this._lampBeam.getLightNode(positionWorld).max(this._lantern.getFalloffNode(positionWorld));
         const brightness = mix(float(1), this._brightness, aboveWaterline.mul(fogLight));
-        material.outputNode = vec4(output.rgb.mul(brightness).add(reveal), output.a);
+        const sheen = this._sheen.getSheenNode(positionWorld);
+        material.outputNode = vec4(output.rgb.mul(brightness).add(reveal).add(sheen), output.a);
         return material;
     }
 

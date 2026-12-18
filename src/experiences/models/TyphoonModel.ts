@@ -41,6 +41,7 @@ class TyphoonModel {
     private _swallowIndex: number | null = null;
     public readonly onGenerate = new Action();
     public readonly onGenerationChange = new Action();
+    public readonly onSwallow = new Action<[number]>();
 
     private static _Read(values: Float64Array, index: number): number {
         const value = values[index];
@@ -82,6 +83,7 @@ class TyphoonModel {
             if (distance >= whirlpoolRadius) continue;
             if (distance <= whirlpoolCoreRadius) {
                 this._swallowIndex = index;
+                this.onSwallow.execute(index);
                 HullModel.wreck();
                 return;
             }

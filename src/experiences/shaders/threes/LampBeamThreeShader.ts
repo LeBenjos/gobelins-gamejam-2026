@@ -3,7 +3,7 @@ import DebugManager from '@/managers/DebugManager';
 import LampModel from '@/models/LampModel';
 import NoiseTextureUtils from '@/utils/NoiseTextureUtils';
 import { Vector2, Vector3, type CanvasTexture } from 'three';
-import { atan, exp, float, renderGroup, smoothstep, step, texture, uniform, vec2 } from 'three/tsl';
+import { atan, exp, float, Fn, If, renderGroup, smoothstep, step, texture, uniform, vec2 } from 'three/tsl';
 import type { Node, UniformNode } from 'three/webgpu';
 
 interface LampBeamParams {
@@ -78,6 +78,7 @@ export default class LampBeamThreeShader {
     private readonly _smudgeScale: UniformNode<'float', number> = uniform(1).setGroup(renderGroup);
     private readonly _smudgeStrength: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
     private readonly _noiseTexture: CanvasTexture;
+    private readonly _shapeNodes = new Map<Node<'vec3'>, Node<'float'>>();
 
     constructor() {
         this._applyParams();
@@ -126,9 +127,24 @@ export default class LampBeamThreeShader {
     }
 
     public getShapeNode(position: Node<'vec3'>): Node<'float'> {
-        const { wobbledRadius } = this._getBeamRadius(position);
-        const insideCone = float(1).sub(smoothstep(float(1).sub(this._softness), 1, wobbledRadius));
-        return insideCone.mul(this._getRangeNode(position));
+        let shape = this._shapeNodes.get(position);
+        if (!shape) {
+            shape = this._generateShapeNode(position);
+            this._shapeNodes.set(position, shape);
+        }
+        return shape;
+    }
+
+    private _generateShapeNode(position: Node<'vec3'>): Node<'float'> {
+        return Fn(() => {
+            const shape = float(0).toVar();
+            If(this._power.greaterThan(0), () => {
+                const { wobbledRadius } = this._getBeamRadius(position);
+                const insideCone = float(1).sub(smoothstep(float(1).sub(this._softness), 1, wobbledRadius));
+                shape.assign(insideCone.mul(this._getRangeNode(position)));
+            });
+            return shape;
+        })();
     }
 
     public getLightMaskNode(position: Node<'vec3'>): Node<'float'> {

@@ -29,6 +29,7 @@ export default class DebugShortcuts {
         { codes: [KeyboardCode.SHIFT_LEFT, KeyboardCode.DIGIT_5], action: 'rocks everywhere' },
         { codes: [KeyboardCode.SHIFT_LEFT, KeyboardCode.DIGIT_6], action: 'kraken everywhere' },
         { codes: [KeyboardCode.SHIFT_LEFT, KeyboardCode.DIGIT_0], action: 'zones of the seed' },
+        { codes: [KeyboardCode.SHIFT_LEFT, KeyboardCode.KEY_P], action: 'boat near the lighthouse' },
     ];
 
     public setupDebug(folder: FolderApi): void {

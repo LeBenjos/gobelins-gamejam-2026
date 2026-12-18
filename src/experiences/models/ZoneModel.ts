@@ -26,6 +26,7 @@ interface ZoneParams {
     forcedZone: ZoneId | null;
     blendWidth: number;
     krakenRadius: number;
+    krakenWatchRadius: number;
     fogRadius: number;
     patches: ZonePatchParams;
     rockDensities: Record<ZoneId, number>;
@@ -40,6 +41,7 @@ class ZoneModel {
         forcedZone: null,
         blendWidth: 40,
         krakenRadius: 300,
+        krakenWatchRadius: 175,
         fogRadius: 600,
         patches: {
             routeCount: 3,
@@ -280,6 +282,7 @@ class ZoneModel {
             if (event.last) this.onGenerationChange.execute();
         });
         generationFolder.addBinding(this._params, 'krakenRadius', { min: 50, max: 800, step: 10 });
+        generationFolder.addBinding(this._params, 'krakenWatchRadius', { min: 0, max: 800, step: 5 });
         generationFolder.addBinding(this._params, 'fogRadius', { min: 50, max: 1400, step: 10 });
         const patchesFolder = generationFolder.addFolder({ title: 'Patches', expanded: false });
         const { patches } = this._params;
@@ -312,6 +315,10 @@ class ZoneModel {
 
     public get krakenRadius(): number {
         return this._params.krakenRadius;
+    }
+
+    public get krakenWatchRadius(): number {
+        return this._params.krakenWatchRadius;
     }
 
     public get fogRadius(): number {

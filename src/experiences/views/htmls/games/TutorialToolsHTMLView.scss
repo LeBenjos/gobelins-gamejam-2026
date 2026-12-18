@@ -17,58 +17,81 @@ body {
             }
 
             .tutorial-tools-sonar {
-                top: toVw(983px);
-                width: toVw(451px);
-                height: toVw(451px);
+                top: toVw(1150px);
+                width: toVw(400px);
+                height: toVw(400px);
             }
 
             .tutorial-tools-sonar-charging {
-                left: toVw(343px);
+                left: toVw(340px);
                 background-image: getAssetUrl('images/sonar-charging.svg');
             }
 
             .tutorial-tools-arrow {
-                top: toVw(925px);
-                left: toVw(750px);
+                top: toVw(1092px);
+                left: toVw(650px);
                 width: toVw(320px);
                 height: toVw(90px);
                 background-image: getAssetUrl('images/arrow-curved.svg');
             }
 
             .tutorial-tools-sonar-active {
-                left: toVw(960px);
+                left: toVw(880px);
                 background-image: getAssetUrl('images/sonar-active.svg');
             }
 
+            .tutorial-tools-press-arrow {
+                top: toVw(1310px);
+                left: toVw(1350px);
+                width: toVw(260px);
+                height: toVw(80px);
+                background-image: getAssetUrl('images/arrow-leftright.svg');
+            }
+
             .tutorial-tools-sonar-button {
-                top: toVw(993px);
-                left: toVw(1334px);
-                width: toVw(1047px);
-                height: toVw(1087px);
+                top: toVw(959px);
+                left: toVw(1290px);
+                width: toVw(754px);
+                height: toVw(783px);
                 background-image: getAssetUrl('images/tools-sonar-button.png');
             }
 
             .tutorial-tools-recalibrate-button {
-                top: toVw(1001px);
-                left: toVw(3602px);
-                width: toVw(1155px);
-                height: toVw(1128px);
+                top: toVw(944px);
+                left: toVw(3337px);
+                width: toVw(832px);
+                height: toVw(812px);
                 background-image: getAssetUrl('images/tools-recalibrate-button.png');
+            }
+
+            .tutorial-tools-glyph {
+                position: absolute;
+                top: toVw(1350px);
+                width: toVw(480px);
+                height: toVw(480px);
+                transform: translate(-50%, -50%);
+            }
+
+            .tutorial-tools-sonar-glyph {
+                left: toVw(1920px);
+            }
+
+            .tutorial-tools-recalibrate-glyph {
+                left: toVw(3870px);
             }
 
             .tutorial-tools-sonar-label,
             .tutorial-tools-recalibrate-label {
+                top: toVw(1860px);
                 text-align: center;
             }
 
             .tutorial-tools-sonar-label {
-                top: toVw(1790px);
-                left: toVw(909px);
+                left: toVw(1250px);
             }
 
             .tutorial-tools-recalibrate-label {
-                top: toVw(1810px);
-                left: toVw(3354px);
+                left: toVw(3870px);
             }
         }
     }

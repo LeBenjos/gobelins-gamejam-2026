@@ -1,0 +1,123 @@
+@use '../../../styles/abstracts/import.scss' as *;
+
+$tutorialPages: PITCH, SETUP, SCOUT, CAPTAIN, TOOLS;
+$boardTransition: 0.5s;
+$pageDelay: $revealStagger * 2;
+$pageSlide: 0.7s;
+$pageTurn: 0.8s;
+$pageLeave: $pageDelay;
+
+@mixin boardHidden {
+    opacity: 0;
+    visibility: hidden;
+}
+
+@mixin pageAway {
+    translate: 100% 60%;
+    rotate: 8deg;
+}
+
+@mixin pageLanding {
+    transition:
+        translate $pageSlide cubic-bezier(0.16, 1, 0.3, 1) $pageDelay,
+        rotate $pageTurn cubic-bezier(0.22, 1, 0.36, 1) $pageDelay,
+        visibility 0s $pageDelay;
+}
+
+@mixin pageLeaving {
+    @include pageAway;
+    visibility: hidden;
+    transition:
+        translate $pageLeave cubic-bezier(0.7, 0, 0.84, 0),
+        rotate $pageLeave cubic-bezier(0.7, 0, 0.84, 0),
+        visibility 0s $pageLeave;
+}
+
+body {
+    > #app,
+    > #root {
+        .tutorial-board {
+            user-select: none;
+
+            .tutorial-board-shade {
+                position: absolute;
+                inset: 0;
+                background: radial-gradient(ellipse at center, rgba($black, 0.35) 0%, rgba($black, 0.6) 100%);
+            }
+
+            .tutorial-panel {
+                position: absolute;
+                inset: 0;
+                background-color: rgba($black, 0.84);
+            }
+
+            .tutorial-frame {
+                position: absolute;
+                inset: toVw(128px) toVw(125px);
+                @include brushBorder($primary, toVw(10px));
+            }
+
+            .tutorial-board-shade,
+            .tutorial-panel,
+            .tutorial-frame {
+                transition:
+                    opacity $boardTransition ease,
+                    visibility $boardTransition;
+            }
+
+            .cta-strip {
+                @include ctaStrip;
+                @include pageLanding;
+
+                @starting-style {
+                    @include pageAway;
+                }
+            }
+
+            .cta-strip-page {
+                transform-origin: right bottom;
+                animation: notes-card-sway 6s ease-in-out infinite alternate;
+                @include pageLanding;
+            }
+
+            &:not(.show) .cta-strip {
+                @include pageLeaving;
+            }
+
+            @each $page in $tutorialPages {
+                &[data-page='#{$page}'] [data-pages]:not([data-pages~='#{$page}']) {
+                    visibility: hidden;
+
+                    &:not(.cta-strip-page) {
+                        opacity: 0;
+                    }
+
+                    &.cta-strip-page {
+                        @include pageLeaving;
+                    }
+                }
+            }
+        }
+
+        &[data-device='CONTROLLER'],
+        &[data-device='MACHINE'] {
+            .tutorial-board[data-page='SETUP'] {
+                .tutorial-panel,
+                .tutorial-frame {
+                    @include boardHidden;
+                }
+
+                .cta-strip {
+                    @include pageLeaving;
+                }
+            }
+        }
+
+        &[data-device='GAMEPAD'],
+        &[data-device='KEYBOARD'] {
+            .tutorial-board[data-page='SETUP'] .tutorial-board-shade {
+                @include boardHidden;
+            }
+        }
+    }
+}

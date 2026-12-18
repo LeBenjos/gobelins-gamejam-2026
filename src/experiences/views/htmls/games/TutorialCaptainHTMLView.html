@@ -1,23 +1,60 @@
 <div class="html-view tutorial-captain">
-    <div class="tutorial-panel"></div>
-    <div class="tutorial-frame"></div>
     <header class="tutorial-header">
-        <p class="tutorial-player">Joueur II</p>
-        <h1 class="tutorial-title">“Le Capitaine”</h1>
-        <p class="tutorial-subtitle">Dirigez le bateau</p>
+        <p class="tutorial-player" data-devices="CONTROLLER">Joueur I</p>
+        <p class="tutorial-player" data-devices="GAMEPAD KEYBOARD">Main gauche</p>
+        <p class="tutorial-player" data-devices="MACHINE">Poste I</p>
+        <h1 class="tutorial-title" data-devices="CONTROLLER">“Le Capitaine”</h1>
+        <h1 class="tutorial-title" data-devices="GAMEPAD KEYBOARD MACHINE">“Diriger le bateau”</h1>
+        <p class="tutorial-subtitle" data-devices="CONTROLLER">Dirigez le bateau</p>
+        <p class="tutorial-subtitle" data-devices="GAMEPAD KEYBOARD MACHINE">Gagnez le phare avant la tempête</p>
     </header>
     <p class="tutorial-label tutorial-captain-faster">Accélérer</p>
     <span class="tutorial-arrow tutorial-captain-arrow-throttle"></span>
-    <p class="tutorial-label tutorial-captain-slower">Désaccélérer</p>
-    <video data-video-id="JOYSTICK_UP_DOWN" class="video tutorial-captain-throttle"></video>
+    <p class="tutorial-label tutorial-captain-slower">Décélérer</p>
+    <video
+        data-video-id="JOYSTICK_UP_DOWN"
+        data-devices="CONTROLLER MACHINE"
+        class="video tutorial-captain-throttle"
+    ></video>
+    <img
+        data-icon-id="GAMEPAD_LS"
+        data-devices="GAMEPAD"
+        class="icon tutorial-captain-stick tutorial-captain-stick-throttle"
+        alt=""
+    />
+    <div class="tutorial-captain-keys tutorial-captain-keys-throttle" data-devices="KEYBOARD">
+        <img data-icon-id="KEY_Z" class="icon tutorial-captain-key" alt="" />
+        <img data-icon-id="KEY_S" class="icon tutorial-captain-key" alt="" />
+    </div>
+    <p
+        class="tutorial-label tutorial-captain-device tutorial-captain-device-throttle"
+        data-devices="CONTROLLER MACHINE"
+    >
+        Joystick 1
+    </p>
     <p class="tutorial-label tutorial-captain-left">Tourner à<br />gauche</p>
     <span class="tutorial-arrow tutorial-captain-arrow-left"></span>
-    <video data-video-id="JOYSTICK_LEFT_RIGHT" class="video tutorial-captain-steer"></video>
+    <video
+        data-video-id="JOYSTICK_LEFT_RIGHT"
+        data-devices="CONTROLLER MACHINE"
+        class="video tutorial-captain-steer"
+    ></video>
+    <img
+        data-icon-id="GAMEPAD_LS"
+        data-devices="GAMEPAD"
+        class="icon tutorial-captain-stick tutorial-captain-stick-steer"
+        alt=""
+    />
+    <div class="tutorial-captain-keys tutorial-captain-keys-steer" data-devices="KEYBOARD">
+        <img data-icon-id="KEY_Q" class="icon tutorial-captain-key" alt="" />
+        <img data-icon-id="KEY_D" class="icon tutorial-captain-key" alt="" />
+    </div>
+    <p class="tutorial-label tutorial-captain-device tutorial-captain-device-steer" data-devices="CONTROLLER">
+        Joystick 2
+    </p>
+    <p class="tutorial-label tutorial-captain-device tutorial-captain-device-steer" data-devices="MACHINE">
+        Joystick 1
+    </p>
     <p class="tutorial-label tutorial-captain-right">Tourner à droite</p>
     <span class="tutorial-arrow tutorial-captain-arrow-right"></span>
-    <div class="cta-strip">
-        <div class="cta-strip-frame">
-            <p class="cta"><img data-icon-id="BUTTON_A" class="icon cta-icon" alt="" />Pour continuer</p>
-        </div>
-    </div>
 </div>

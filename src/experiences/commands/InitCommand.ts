@@ -7,12 +7,15 @@ import DomKeyboardManager from '@/managers/doms/DomKeyboardManager';
 import DomPointerManager from '@/managers/doms/DomPointerManager';
 import DomResizeManager from '@/managers/doms/DomResizeManager';
 import GameManager from '@/managers/GameManager';
+import LedManager from '@/managers/LedManager';
 import GyroDynamoManager from '@/managers/GyroDynamoManager';
+import LeaderboardManager from '@/managers/LeaderboardManager';
 import LoaderManager from '@/managers/LoaderManager';
 import SerialControllerManager from '@/managers/SerialControllerManager';
 import ThreeAssetManager from '@/managers/threes/ThreeAssetManager';
 import GameModel from '@/models/GameModel';
 import AmbienceRegistry from '@/registries/AmbienceRegistry';
+import ControlRegistry from '@/registries/ControlRegistry';
 import DebugSectionRegistry from '@/registries/DebugSectionRegistry';
 import GameOverTextRegistry from '@/registries/GameOverTextRegistry';
 import IconRegistry from '@/registries/IconRegistry';
@@ -52,6 +55,7 @@ class InitCommand {
         ZoneRegistry.init();
         DebugSectionRegistry.init();
         IconRegistry.init();
+        ControlRegistry.init();
         VideoRegistry.init();
         GameOverTextRegistry.init();
     }
@@ -72,10 +76,12 @@ class InitCommand {
         AxisManager.init();
         SerialControllerManager.init();
         GyroDynamoManager.init();
+        LeaderboardManager.init();
 
         AudioManager.init();
 
         GameManager.init();
+        LedManager.init();
 
         ThreeAssetManager.init();
         ThreeRaycasterManager.init();

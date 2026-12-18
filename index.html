@@ -13,10 +13,78 @@
     <body>
         <div id="app">
             <div id="loader">
-                <div id="loading-screen" class="html-view loading-screen show">
-                    <div class="loading-progress"><span class="loading-number">0</span><span>%</span></div>
-                    <div class="loading-bar"></div>
-                    <p class="loading-error" role="alert" hidden>Loading failed</p>
+                <div id="loading-screen" class="html-view loading-screen show" data-step="0">
+                    <div class="loading-glow"></div>
+                    <div class="loading-logo" role="img" aria-label="Le Dernier Passage"></div>
+                    <div class="loading-journey">
+                        <div class="loading-dial">
+                            <svg class="loading-ring" viewBox="0 0 200 200" width="200" height="200" aria-hidden="true">
+                                <defs>
+                                    <filter id="loading-pencil" x="-10%" y="-10%" width="120%" height="120%">
+                                        <feTurbulence
+                                            type="fractalNoise"
+                                            baseFrequency="0.08"
+                                            numOctaves="2"
+                                            seed="4"
+                                            result="wobble"
+                                        />
+                                        <feDisplacementMap
+                                            in="SourceGraphic"
+                                            in2="wobble"
+                                            scale="2.5"
+                                            xChannelSelector="R"
+                                            yChannelSelector="G"
+                                            result="rough"
+                                        />
+                                        <feTurbulence
+                                            type="fractalNoise"
+                                            baseFrequency="1.6"
+                                            numOctaves="1"
+                                            seed="9"
+                                            result="grain"
+                                        />
+                                        <feColorMatrix
+                                            in="grain"
+                                            type="matrix"
+                                            values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 -2.2 1.9"
+                                            result="paper"
+                                        />
+                                        <feComposite in="rough" in2="paper" operator="in" />
+                                    </filter>
+                                </defs>
+                                <path
+                                    class="loading-ring-track"
+                                    pathLength="1"
+                                    d="M101 13C150 12 188 51 187 101C186 150 148 188 98 187C50 186 13 147 14 99C15 51 53 14 104 15"
+                                />
+                                <path
+                                    class="loading-ring-fill"
+                                    pathLength="1"
+                                    d="M100 12C149 11 189 50 188 99C187 149 148 189 99 188C51 187 12 148 13 100C14 52 52 13 103 13"
+                                />
+                            </svg>
+                            <video
+                                class="loading-crank"
+                                src="./assets/videos/crank-rotation.mp4"
+                                muted
+                                loop
+                                autoplay
+                                playsinline
+                                preload="auto"
+                                aria-hidden="true"
+                            ></video>
+                        </div>
+                        <div class="loading-lines" aria-live="polite">
+                            <p class="loading-line" data-step="0">Les feux du phare de Poiskaye se sont éteints.</p>
+                            <p class="loading-line" data-step="1">Une violente tempête approche des côtes.</p>
+                            <p class="loading-line" data-step="2">Rog et Axo larguent les amarres.</p>
+                            <p class="loading-line" data-step="3">Cap sur le phare.</p>
+                        </div>
+                        <p class="loading-percent">0&#8239;%</p>
+                    </div>
+                    <p class="loading-error" role="alert" hidden>
+                        Le chargement a échoué.<br />Rechargez la page pour reprendre la mer.
+                    </p>
                 </div>
             </div>
         </div>

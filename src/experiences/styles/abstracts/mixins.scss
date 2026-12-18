@@ -55,6 +55,10 @@
     text-transform: uppercase;
 }
 
+@mixin reveal($step: 0) {
+    animation: reveal-in $revealDuration $revealEase $step * $revealStagger both;
+}
+
 @mixin brushBorder($color: $borderColor, $thickness: toVw($borderThickness)) {
     &::before {
         content: '';
@@ -83,11 +87,16 @@
     position: absolute;
     right: toVw(-360px);
     bottom: toVw(-140px);
-    padding: toVw(80px) toVw(230px) toVw(100px) toVw(80px);
-    background: getAssetUrl('images/note-background.svg') center / 100% 100% no-repeat;
+    display: grid;
     color: $secondary;
     transform: rotate(-2.5deg);
     transform-origin: right bottom;
+
+    .cta-strip-page {
+        grid-area: 1 / 1;
+        padding: toVw(80px) toVw(230px) toVw(100px) toVw(80px);
+        background: getAssetUrl('images/note-background.svg') center / 100% 100% no-repeat;
+    }
 
     .cta-strip-frame {
         position: relative;
@@ -146,23 +155,92 @@
     margin: toVw(-$y0 * $frameHeight * $scale) 0 0 toVw(-$x0 * $frameWidth * $scale);
 }
 
-@mixin tutorialPage {
-    @include menuTexture;
-    color: $primaryMuted;
-    user-select: none;
-
-    .tutorial-panel {
-        position: absolute;
-        inset: 0;
-        background-color: rgba($black, 0.84);
+@mixin tutorialCaptainControls {
+    .tutorial-captain-faster {
+        top: toVw(1020px);
+        left: toVw(1050px);
     }
 
-    .tutorial-frame {
-        position: absolute;
-        inset: toVw(128px) toVw(125px);
-        @include brushBorder($primary, toVw(10px));
+    .tutorial-captain-arrow-throttle {
+        top: toVw(1200px);
+        left: toVw(1017px);
+        width: toVw(67px);
+        height: toVw(720px);
+        background-image: getAssetUrl('images/arrow-updown.svg');
     }
 
+    .tutorial-captain-slower {
+        top: toVw(1980px);
+        left: toVw(1050px);
+    }
+
+    .tutorial-captain-stick,
+    .tutorial-captain-keys {
+        position: absolute;
+        top: toVw(1575px);
+        transform: translate(-50%, -50%);
+    }
+
+    .tutorial-captain-stick {
+        width: toVw(480px);
+        height: toVw(480px);
+    }
+
+    .tutorial-captain-keys {
+        display: flex;
+        gap: toVw(60px);
+    }
+
+    .tutorial-captain-keys-throttle {
+        flex-direction: column;
+    }
+
+    .tutorial-captain-key {
+        width: toVw(330px);
+        height: toVw(330px);
+    }
+
+    .tutorial-captain-stick-throttle,
+    .tutorial-captain-keys-throttle {
+        left: toVw(1659px);
+    }
+
+    .tutorial-captain-stick-steer,
+    .tutorial-captain-keys-steer {
+        left: toVw(3715px);
+    }
+
+    .tutorial-captain-left {
+        top: toVw(1040px);
+        left: toVw(3160px);
+        text-align: center;
+    }
+
+    .tutorial-captain-arrow-left,
+    .tutorial-captain-arrow-right {
+        width: toVw(312px);
+        height: toVw(96px);
+        background-image: getAssetUrl('images/arrow-leftright.svg');
+    }
+
+    .tutorial-captain-arrow-left {
+        top: toVw(1250px);
+        left: toVw(3040px);
+        transform: scaleX(-1);
+    }
+
+    .tutorial-captain-right {
+        top: toVw(1240px);
+        left: toVw(4410px);
+    }
+
+    .tutorial-captain-arrow-right {
+        top: toVw(1400px);
+        left: toVw(4210px);
+    }
+}
+
+@mixin tutorialLayout {
     .tutorial-header {
         position: absolute;
         top: toVw(230px);
@@ -178,6 +256,7 @@
         margin: 0;
         font-size: toVw(72px);
         text-transform: uppercase;
+        @include reveal(1);
     }
 
     .tutorial-title {
@@ -185,11 +264,13 @@
         @include textGlow;
         margin: 0;
         color: $primary;
+        @include reveal(2);
     }
 
     .tutorial-subtitle {
         @include textPrimary;
         margin: toVw(10px) 0 0;
+        @include reveal(3);
     }
 
     .tutorial-label {
@@ -198,20 +279,20 @@
         margin: 0;
         white-space: nowrap;
         transform: translateX(-50%);
+        @include reveal(4);
     }
 
     .tutorial-arrow {
         position: absolute;
         background: center / contain no-repeat;
     }
+}
 
-    .cta-strip {
-        @include ctaStrip;
-
-        .cta-strip-frame {
-            min-width: toVw(2600px);
-        }
-    }
+@mixin tutorialPage {
+    @include menuTexture;
+    color: $primaryMuted;
+    user-select: none;
+    @include tutorialLayout;
 }
 
 @mixin notesCard {
@@ -263,6 +344,15 @@
         width: toVw(470px);
         height: toVw(844px);
         background: getAssetUrl('images/calibrate.svg') center / contain no-repeat;
+    }
+
+    .notes-card-icon {
+        position: absolute;
+        right: toVw(190px);
+        bottom: toVw(375px);
+        width: toVw(300px);
+        height: toVw(300px);
+        filter: brightness(0.21);
     }
 
     .notes-card-signature {

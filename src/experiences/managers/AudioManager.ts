@@ -2,6 +2,7 @@ import { AmbienceBedId } from '@/constants/AmbienceBedId';
 import { AudioBusId } from '@/constants/AudioBusId';
 import { AudioSnapshotId } from '@/constants/AudioSnapshotId';
 import { GameState } from '@/constants/GameState';
+import { KrakenPhase } from '@/constants/KrakenPhase';
 import { MusicId } from '@/constants/MusicId';
 import type { MusicLayerId } from '@/constants/MusicLayerId';
 import { SoundId } from '@/constants/SoundId';
@@ -16,11 +17,14 @@ import BoatModel from '@/models/BoatModel';
 import GameModel from '@/models/GameModel';
 import HornModel from '@/models/HornModel';
 import HullModel from '@/models/HullModel';
+import KrakenModel from '@/models/KrakenModel';
 import LampModel from '@/models/LampModel';
 import LevelModel from '@/models/LevelModel';
 import LighthouseModel from '@/models/LighthouseModel';
 import RocksModel from '@/models/RocksModel';
 import StormModel from '@/models/StormModel';
+import TentaclesModel, { type Tentacle } from '@/models/TentaclesModel';
+import TyphoonModel from '@/models/TyphoonModel';
 import ViewpointModel from '@/models/ViewpointModel';
 import MusicRegistry from '@/registries/MusicRegistry';
 import SoundRegistry from '@/registries/SoundRegistry';
@@ -30,6 +34,8 @@ import type { FolderApi } from 'tweakpane';
 import AudioAmbience from './audios/AudioAmbience';
 import AudioBoat from './audios/AudioBoat';
 import AudioEmitter from './audios/AudioEmitter';
+import AudioHazards from './audios/AudioHazards';
+import AudioKraken from './audios/AudioKraken';
 import AudioLamp from './audios/AudioLamp';
 import AudioMixer from './audios/AudioMixer';
 import AudioMusic from './audios/AudioMusic';
@@ -100,14 +106,16 @@ class AudioManager {
     private static readonly _MAX_CUTOFF: number = 20000;
     private static readonly _DEBUG_SPATIAL_SIDE_DISTANCE: number = 15;
     private static readonly _DEBUG_SPATIAL_FORWARD_DISTANCE: number = 5;
+    private static readonly _SAILING_STATES: readonly GameState[] = [GameState.SAILING, GameState.ARRIVAL];
+    private static readonly _KRAKEN_STATES: readonly GameState[] = [GameState.SAILING, GameState.GAME_OVER];
     private static readonly _GAME_STATE_MUSIC: Readonly<Record<GameState, MusicId | null>> = {
-        [GameState.MENU]: null,
-        [GameState.CALIBRATION]: null,
-        [GameState.TUTORIAL]: null,
-        [GameState.READY]: null,
+        [GameState.MENU]: MusicId.MUSIC_STRINGS,
+        [GameState.CALIBRATION]: MusicId.MUSIC_SAILING,
+        [GameState.TUTORIAL]: MusicId.MUSIC_STRINGS,
         [GameState.INTRO]: null,
-        [GameState.SAILING]: null,
-        [GameState.REPAIR]: null,
+        [GameState.SAILING]: MusicId.MUSIC_SAILING,
+        [GameState.ARRIVAL]: MusicId.MUSIC_SAILING,
+        [GameState.REPAIR]: MusicId.MUSIC_SAILING,
         [GameState.OUTRO]: null,
         [GameState.GAME_OVER]: null,
     };
@@ -176,6 +184,8 @@ class AudioManager {
     declare private _ambience: AudioAmbience;
     declare private _boat: AudioBoat;
     declare private _lamp: AudioLamp;
+    declare private _hazards: AudioHazards;
+    declare private _kraken: AudioKraken;
 
     public readonly onLoad = new Action();
     public readonly onProgress = new Action();
@@ -190,6 +200,8 @@ class AudioManager {
         this._ambience = this._generateAmbience();
         this._boat = this._generateBoat();
         this._lamp = this._generateLamp();
+        this._hazards = this._generateHazards();
+        this._kraken = this._generateKraken();
         this._declareSounds();
         this._addCallbacks();
         TickerManager.add(this._update);
@@ -243,6 +255,26 @@ class AudioManager {
         );
     }
 
+    private _generateHazards(): AudioHazards {
+        return new AudioHazards(
+            this._context,
+            this._mixer.getBus(SoundRegistry.get(SoundId.STORM_HEARTBEAT).busId),
+            this._getSoundBuffer,
+            this._createEmitter
+        );
+    }
+
+    private _generateKraken(): AudioKraken {
+        return new AudioKraken(
+            this._context,
+            this._mixer.getBus(SoundRegistry.get(SoundId.KRAKEN_PRESENCE).busId),
+            this._getSoundBuffer,
+            this._createEmitter,
+            this._playWithOptions,
+            this._playAt
+        );
+    }
+
     private _declareSounds(): void {
         for (const [id, sound] of SoundRegistry.sounds) this._declareSound(id, sound.path);
         for (const [id, music] of MusicRegistry.musics) {
@@ -266,6 +298,15 @@ class AudioManager {
         RocksModel.onBoatCollide.add(this._onImpact);
         HullModel.onHit.add(this._onImpact);
         HullModel.onBreak.add(this._onHullBreak);
+        LampModel.onOverload.add(this._onLampOverload);
+        LampModel.onRecover.add(this._onLampRecover);
+        TyphoonModel.onSwallow.add(this._onWhirlpoolSwallow);
+        TentaclesModel.onSlam.add(this._onTentacleSlam);
+        TentaclesModel.onWrap.add(this._onTentacleWrap);
+        KrakenModel.onPhaseChange.add(this._onKrakenPhaseChange);
+        KrakenModel.onEyeBeat.add(this._onKrakenBeat);
+        KrakenModel.onEyeOpen.add(this._onKrakenEyeOpen);
+        KrakenModel.onEyeClose.add(this._onKrakenEyeClose);
     }
 
     private _removeCallbacks(): void {
@@ -277,6 +318,15 @@ class AudioManager {
         RocksModel.onBoatCollide.remove(this._onImpact);
         HullModel.onHit.remove(this._onImpact);
         HullModel.onBreak.remove(this._onHullBreak);
+        LampModel.onOverload.remove(this._onLampOverload);
+        LampModel.onRecover.remove(this._onLampRecover);
+        TyphoonModel.onSwallow.remove(this._onWhirlpoolSwallow);
+        TentaclesModel.onSlam.remove(this._onTentacleSlam);
+        TentaclesModel.onWrap.remove(this._onTentacleWrap);
+        KrakenModel.onPhaseChange.remove(this._onKrakenPhaseChange);
+        KrakenModel.onEyeBeat.remove(this._onKrakenBeat);
+        KrakenModel.onEyeOpen.remove(this._onKrakenEyeOpen);
+        KrakenModel.onEyeClose.remove(this._onKrakenEyeClose);
     }
 
     private readonly _onUserInput = (): void => {
@@ -307,6 +357,42 @@ class AudioManager {
     private readonly _onHullBreak = (): void => {
         this.play(SoundId.SINK, { delay: this._params.sinkDelay });
         this._sinkDuck = 1;
+    };
+
+    private readonly _onLampOverload = (): void => {
+        this.playAt(SoundId.LAMP_OVERLOAD, LampModel.pivotX, LampModel.pivotHeight, LampModel.pivotZ);
+    };
+
+    private readonly _onLampRecover = (): void => {
+        this.playAt(SoundId.LAMP_RECALIBRATED, LampModel.pivotX, LampModel.pivotHeight, LampModel.pivotZ);
+    };
+
+    private readonly _onWhirlpoolSwallow = (index: number): void => {
+        this.playAt(SoundId.WHIRLPOOL_SWALLOW, TyphoonModel.getWhirlpoolX(index), 0, TyphoonModel.getWhirlpoolZ(index));
+    };
+
+    private readonly _onTentacleSlam = (tentacle: Readonly<Tentacle>): void => {
+        this._kraken.playSlam(tentacle);
+    };
+
+    private readonly _onTentacleWrap = (): void => {
+        this._kraken.playRoar();
+    };
+
+    private readonly _onKrakenPhaseChange = (phase: KrakenPhase): void => {
+        this._kraken.playPhase(phase);
+    };
+
+    private readonly _onKrakenBeat = (beat: number): void => {
+        this._kraken.playEyeBeat(beat);
+    };
+
+    private readonly _onKrakenEyeOpen = (): void => {
+        this._kraken.playEyeOpen();
+    };
+
+    private readonly _onKrakenEyeClose = (): void => {
+        this._kraken.playEyeClose();
     };
 
     public beginLoad(): void {
@@ -358,6 +444,14 @@ class AudioManager {
         this._voices.playAt(buffer, this._mixer.getBus(sound.busId), sound, x, y, z);
         this._duckFor(sound.duckAmount, buffer);
     }
+
+    private readonly _playAt = (id: SoundId, x: number, y: number, z: number): void => {
+        this.playAt(id, x, y, z);
+    };
+
+    private readonly _createEmitter = (id: SoundId): AudioEmitter => {
+        return this.createEmitter(id);
+    };
 
     public createEmitter(id: SoundId): AudioEmitter {
         const sound = SoundRegistry.get(id);
@@ -448,9 +542,13 @@ class AudioManager {
         }
     }
 
+    private _isBoatSailing(): boolean {
+        return AudioManager._SAILING_STATES.includes(GameModel.state);
+    }
+
     private _getEngineLevel(): number {
         if (!GameManager.isRunning) return 0;
-        if (GameModel.state === GameState.SAILING) return 1;
+        if (this._isBoatSailing()) return 1;
         if (GameModel.state === GameState.CALIBRATION) return this._params.calibrationEngineLevel;
         return 0;
     }
@@ -459,9 +557,20 @@ class AudioManager {
         const debugSnapshot = this._debugParams.snapshot;
         if (debugSnapshot !== AudioDebugSnapshot.AUTO) return debugSnapshot;
         if (!GameManager.isRunning) return AudioSnapshotId.DEFAULT;
+        if (GameModel.isInCutscene) return AudioSnapshotId.CUTSCENE;
         if (GameModel.state === GameState.GAME_OVER) return AudioSnapshotId.GAME_OVER;
         if (GameModel.state === GameState.SAILING && LampModel.charge <= 0) return AudioSnapshotId.LAMP_OFF;
+        if (GameModel.state === GameState.SAILING && KrakenModel.phase === KrakenPhase.WATCH)
+            return AudioSnapshotId.KRAKEN_WATCH;
         return AudioSnapshotId.DEFAULT;
+    }
+
+    private _areWhalesHeard(): boolean {
+        return GameManager.isRunning && this._isBoatSailing() && KrakenModel.phase === KrakenPhase.DORMANT;
+    }
+
+    private _isKrakenHeard(): boolean {
+        return GameManager.isRunning && AudioManager._KRAKEN_STATES.includes(GameModel.state);
     }
 
     private _updateAmbience(dt: number): void {
@@ -472,8 +581,7 @@ class AudioManager {
         const level = this._getBedLevel() * (1 - params.sinkDuck * this._sinkDuck);
         this._ambience.setBedLevel(AmbienceBedId.WAVES, level * (params.wavesBase + params.wavesStorm * this._bedMix));
         this._ambience.setBedLevel(AmbienceBedId.RAIN, level * (params.rainBase + params.rainStorm * this._bedMix));
-        const isSailing = GameManager.isRunning && GameModel.state === GameState.SAILING;
-        this._ambience.update(dt, isSailing);
+        this._ambience.update(dt, this._areWhalesHeard());
     }
 
     private readonly _update = (dt: number): void => {
@@ -484,8 +592,10 @@ class AudioManager {
         this._mixer.setSnapshot(this._getSnapshotId());
         this._music.update(this._getMusicId(), this._intensity);
         this._updateAmbience(dt);
-        this._boat.update(dt, this._getEngineLevel(), isSailing);
+        this._boat.update(dt, this._getEngineLevel(), GameManager.isRunning && this._isBoatSailing());
         this._lamp.update(dt, GyroDynamoManager.dynamoSpeed, isSailing);
+        this._hazards.update(dt, isSailing);
+        this._kraken.update(dt, this._isKrakenHeard());
     };
 
     public stopAll(): void {
@@ -518,6 +628,8 @@ class AudioManager {
         this._ambience.setupDebug(debugFolder);
         this._boat.setupDebug(debugFolder);
         this._lamp.setupDebug(debugFolder);
+        this._hazards.setupDebug(debugFolder);
+        this._kraken.setupDebug(debugFolder);
         this._voices.setupDebug(debugFolder);
     }
 

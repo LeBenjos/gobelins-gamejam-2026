@@ -11,6 +11,7 @@ import LighthouseModel from '@/models/LighthouseModel';
 import ZoneModel from '@/models/ZoneModel';
 import LighthouseLightThreeShader from '@/shaders/threes/LighthouseLightThreeShader';
 import type NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
+import type SheenThreeShader from '@/shaders/threes/SheenThreeShader';
 import ThreeGltfActorBase from '@/views/threes/bases/actors/ThreeGltfActorBase';
 import {
     AdditiveBlending,
@@ -105,6 +106,7 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
     };
 
     private readonly _noisyFog: NoisyFogThreeShader;
+    private readonly _sheen: SheenThreeShader;
     private readonly _light: LighthouseLightThreeShader;
     private readonly _towerMaterial: ToonThreeMaterial;
     private readonly _tower: Mesh;
@@ -119,6 +121,7 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
     private readonly _beamMistScale: UniformNode<'float', number>;
     private readonly _stormLightColor: Color = new Color(LighthouseThreeActor._STORM_LIGHT_COLOR);
     private readonly _litLightColor: Color = new Color(LighthouseThreeActor._LIT_LIGHT_COLOR);
+    private readonly _lightColor: Color = new Color(LighthouseThreeActor._STORM_LIGHT_COLOR);
     private readonly _haloMaterial: SpriteNodeMaterial;
     private readonly _halo: Sprite;
     private readonly _fogZoneParams: FogZoneParams = { ...LighthouseThreeActor._DEFAULT_FOG_ZONE_PARAMS };
@@ -128,12 +131,13 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
     private readonly _beamPivot: Group;
     private readonly _beams: Mesh[];
     private readonly _beamSpinBehavior: SpinThreeBehavior;
-    private _isLit = false;
+    private _litWeight = 0;
     private _power = 1;
 
-    constructor(noisyFog: NoisyFogThreeShader) {
+    constructor(noisyFog: NoisyFogThreeShader, sheen: SheenThreeShader) {
         super(AssetId.THREE_GLTF_LIGHTHOUSE);
         this._noisyFog = noisyFog;
+        this._sheen = sheen;
         this._light = this._generateLight();
         this._towerMaterial = this._generateTowerMaterial();
         this._tower = this._generateTower();
@@ -167,12 +171,14 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
 
     public override reset(): void {
         super.reset();
+        this._setBeamsVisible(true);
+        this._halo.visible = true;
     }
 
     private _applyLightColor(): void {
-        this._isLit = GameModel.isLighthouseLit;
+        this._litWeight = GameModel.lighthouseLitWeight;
         this._power = GameModel.lighthousePower;
-        const color = this._isLit ? this._litLightColor : this._stormLightColor;
+        const color = this._lightColor.lerpColors(this._stormLightColor, this._litLightColor, this._litWeight);
         this._light.color.copy(color).multiplyScalar(this._power);
         this._projectorMaterial.color.copy(color).multiplyScalar(this._power);
         this._haloMaterial.color.copy(color);
@@ -187,7 +193,10 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
         const material = new ToonThreeMaterial(LighthouseThreeActor._DEFAULT_TOWER_MATERIAL_PARAMETERS);
         const light = material.getBandedLightNode(this._light.getLightNode(positionWorld, normalWorld));
         const lit = diffuseColor.rgb.mul(light).mul(this._light.intensity);
-        const glow = lit.add(this._light.getRimNode(positionWorld, normalWorld)).mul(this._light.getRevealNode());
+        const glow = lit
+            .add(this._light.getRimNode(positionWorld, normalWorld))
+            .add(this._sheen.getSheenNode(positionWorld))
+            .mul(this._light.getRevealNode());
         material.outputNode = vec4(output.rgb.add(glow), output.a);
         return material;
     }
@@ -199,7 +208,10 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
     }
 
     private _generateRockMaterial(): ToonThreeMaterial {
-        return new ToonThreeMaterial(LighthouseThreeActor._DEFAULT_ROCK_MATERIAL_PARAMETERS);
+        const material = new ToonThreeMaterial(LighthouseThreeActor._DEFAULT_ROCK_MATERIAL_PARAMETERS);
+        const sheen = this._sheen.getSheenNode(positionWorld).mul(this._light.getRevealNode());
+        material.outputNode = vec4(output.rgb.add(sheen), output.a);
+        return material;
     }
 
     private _generateRock(): Mesh {
@@ -310,14 +322,23 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
         const { beamVisibility, beamCoreVisibility, haloVisibility } = this._fogZoneParams;
         const { intensity, coreStrength } = this._beamParams;
         const fogWeight = ZoneModel.getBoatWeight(ZoneId.FOG);
-        this._beamMaterial.intensity.value = this._power * intensity * MathUtils.lerp(1, beamVisibility, fogWeight);
+        const beamIntensity = this._power * intensity * MathUtils.lerp(1, beamVisibility, fogWeight);
+        const haloOpacity = this._power * MathUtils.lerp(1, haloVisibility, fogWeight);
+        this._beamMaterial.intensity.value = beamIntensity;
         this._beamMaterial.coreStrength.value = coreStrength * MathUtils.lerp(1, beamCoreVisibility, fogWeight);
-        this._haloMaterial.opacity = this._power * MathUtils.lerp(1, haloVisibility, fogWeight);
+        this._haloMaterial.opacity = haloOpacity;
+        this._setBeamsVisible(beamIntensity > 0);
+        this._halo.visible = haloOpacity > 0;
+    }
+
+    private _setBeamsVisible(isVisible: boolean): void {
+        for (const beam of this._beams) beam.visible = isVisible;
     }
 
     public override update(dt: number): void {
         super.update(dt);
-        const hasLightChanged = GameModel.isLighthouseLit !== this._isLit || GameModel.lighthousePower !== this._power;
+        const hasLightChanged =
+            GameModel.lighthouseLitWeight !== this._litWeight || GameModel.lighthousePower !== this._power;
         if (hasLightChanged) this._applyLightColor();
         this._applyVisibility();
     }

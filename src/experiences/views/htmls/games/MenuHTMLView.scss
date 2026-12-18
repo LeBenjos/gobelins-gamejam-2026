@@ -1,5 +1,7 @@
 @use '../../../styles/abstracts/import.scss' as *;
 
+$ctaDelay: 4.2s;
+
 body {
     > #app,
     > #root {
@@ -14,15 +16,6 @@ body {
                 background: radial-gradient(ellipse at center, transparent 30%, rgba($black, 0.55) 100%);
             }
 
-            .menu-logo {
-                position: absolute;
-                top: 50%;
-                left: 50%;
-                width: toVw(1700px);
-                height: auto;
-                transform: translate(-50%, -50%);
-            }
-
             .menu-cta {
                 @include textCta;
                 position: absolute;
@@ -34,39 +27,16 @@ body {
                 gap: toVw(40px);
                 width: 100%;
                 margin: 0;
-                opacity: 0;
+                animation:
+                    reveal-in $revealDuration $revealEase $ctaDelay both,
+                    menu-cta-pulse 1.6s ease-in-out $ctaDelay + $revealDuration infinite alternate;
             }
 
             .menu-cta-icon {
                 width: 1.2em;
                 height: 1.2em;
             }
-
-            &.show {
-                .menu-logo {
-                    animation: menu-logo-in 2s ease-out both;
-                }
-
-                .menu-cta {
-                    animation:
-                        menu-cta-in 0.8s ease-out 1.2s forwards,
-                        menu-cta-pulse 1.6s ease-in-out 2s infinite alternate;
-                }
-            }
         }
-    }
-}
-
-@keyframes menu-logo-in {
-    from {
-        opacity: 0;
-        filter: blur(toVw(12px));
-    }
-}
-
-@keyframes menu-cta-in {
-    to {
-        opacity: 1;
     }
 }
 

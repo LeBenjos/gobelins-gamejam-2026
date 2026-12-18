@@ -11,6 +11,8 @@ interface MusicTrackLayer {
     readonly gain: GainNode;
     readonly source: AudioBufferSourceNode;
     appliedTarget: number;
+    isAppearing: boolean;
+    nextToggleTime: number;
 }
 
 interface MusicTrack {
@@ -23,6 +25,13 @@ interface MusicTrack {
     startTime: number;
 }
 
+interface AudioMusicParams {
+    minRestLoops: number;
+    maxRestLoops: number;
+    minAppearLoops: number;
+    maxAppearLoops: number;
+}
+
 export default class AudioMusic {
     private static readonly _CURVE_LENGTH: number = 64;
     private static readonly _SCHEDULE_AHEAD: number = 0.05;
@@ -32,6 +41,15 @@ export default class AudioMusic {
     private static readonly _NO_MUSIC: string = 'NONE';
     private static readonly _FADE_IN_CURVE: Float32Array = AudioMusic._CreateCurve(true);
     private static readonly _FADE_OUT_CURVE: Float32Array = AudioMusic._CreateCurve(false);
+    private static readonly _LOOP_EPSILON: number = 0.001;
+    private static readonly _DEFAULT_PARAMS: AudioMusicParams = {
+        minRestLoops: 2,
+        maxRestLoops: 4,
+        minAppearLoops: 1,
+        maxAppearLoops: 2,
+    };
+
+    private readonly _params: AudioMusicParams = { ...AudioMusic._DEFAULT_PARAMS };
 
     private readonly _context: AudioContext;
     private readonly _getBuffer: MusicGetBuffer;
@@ -91,8 +109,10 @@ export default class AudioMusic {
         const incoming = this._tracks[0] === outgoing ? this._tracks[1] : this._tracks[0];
         const startTime = outgoing ? this._getSwitchTime(outgoing) : this._getEarliestTime();
         const fadeDuration = Math.max(music.fadeDuration, AudioMusic._MIN_FADE_DURATION);
+        const buffer = this._getBuffer(targetId);
+        const offset = outgoing?.music?.isBarSynced ? (startTime - outgoing.startTime) % buffer.duration : 0;
 
-        this._start(incoming, targetId, music, startTime, fadeDuration);
+        this._start(incoming, targetId, music, buffer, startTime, offset, fadeDuration);
         if (outgoing) this._fadeOut(outgoing, startTime, fadeDuration);
         this._currentTrack = incoming;
         this._transitionEndTime = startTime + fadeDuration;
@@ -114,22 +134,24 @@ export default class AudioMusic {
         track: MusicTrack,
         musicId: MusicId,
         music: Readonly<MusicData>,
+        buffer: AudioBuffer,
         startTime: number,
+        offset: number,
         fadeDuration: number
     ): void {
         if (track.source) track.source.disconnect();
         const source = this._context.createBufferSource();
-        source.buffer = this._getBuffer(musicId);
+        source.buffer = buffer;
         source.loop = true;
         source.connect(track.fade);
         track.volume.gain.value = music.volume;
         this._scheduleFade(track, AudioMusic._FADE_IN_CURVE, startTime, fadeDuration);
-        source.start(startTime);
-        this._startLayers(track, music, startTime);
+        source.start(startTime, offset);
         track.source = source;
         track.musicId = musicId;
         track.music = music;
-        track.startTime = startTime;
+        track.startTime = startTime - offset;
+        this._startLayers(track, music, startTime, offset);
     }
 
     private _fadeOutNow(track: MusicTrack): void {
@@ -147,20 +169,55 @@ export default class AudioMusic {
         track.musicId = null;
     }
 
-    private _startLayers(track: MusicTrack, music: Readonly<MusicData>, startTime: number): void {
+    private _startLayers(track: MusicTrack, music: Readonly<MusicData>, startTime: number, offset: number): void {
         this._clearLayers(track);
         for (const data of music.layers) {
-            const target = this._getLayerTarget(data);
-            const gain = this._context.createGain();
-            gain.gain.value = target;
-            gain.connect(track.fade);
             const source = this._context.createBufferSource();
             source.buffer = this._getBuffer(data.id);
             source.loop = true;
-            source.connect(gain);
-            source.start(startTime);
-            track.layers.push({ data, gain, source, appliedTarget: target });
+            const layer: MusicTrackLayer = {
+                data,
+                gain: this._context.createGain(),
+                source,
+                appliedTarget: 0,
+                isAppearing: false,
+                nextToggleTime: this._getLoopTime(track, startTime, this._getRestLoops()),
+            };
+            layer.appliedTarget = this._getLayerTarget(layer);
+            layer.gain.gain.value = layer.appliedTarget;
+            layer.gain.connect(track.fade);
+            source.connect(layer.gain);
+            source.start(startTime, offset);
+            track.layers.push(layer);
         }
+    }
+
+    private _getLoopTime(track: MusicTrack, fromTime: number, loopCount: number): number {
+        const loopDuration = track.source?.buffer?.duration ?? 0;
+        if (loopDuration <= 0) return Infinity;
+        const loopIndex = Math.ceil((fromTime - track.startTime) / loopDuration - AudioMusic._LOOP_EPSILON);
+        return track.startTime + (loopIndex + loopCount) * loopDuration;
+    }
+
+    private _getRestLoops(): number {
+        return MathUtils.randInt(
+            this._params.minRestLoops,
+            Math.max(this._params.minRestLoops, this._params.maxRestLoops)
+        );
+    }
+
+    private _getAppearLoops(): number {
+        return MathUtils.randInt(
+            this._params.minAppearLoops,
+            Math.max(this._params.minAppearLoops, this._params.maxAppearLoops)
+        );
+    }
+
+    private _updateAppearance(track: MusicTrack, layer: MusicTrackLayer, now: number): void {
+        if (now < layer.nextToggleTime) return;
+        layer.isAppearing = !layer.isAppearing;
+        const loopCount = layer.isAppearing ? this._getAppearLoops() : this._getRestLoops();
+        layer.nextToggleTime = this._getLoopTime(track, layer.nextToggleTime, loopCount);
     }
 
     private _clearLayers(track: MusicTrack): void {
@@ -174,7 +231,8 @@ export default class AudioMusic {
     private _updateLayers(track: MusicTrack): void {
         const now = this._context.currentTime;
         for (const layer of track.layers) {
-            const target = this._getLayerTarget(layer.data);
+            if (layer.data.isOccasional) this._updateAppearance(track, layer, now);
+            const target = this._getLayerTarget(layer);
             if (Math.abs(target - layer.appliedTarget) <= AudioMusic._LAYER_TARGET_EPSILON) continue;
             layer.gain.gain.cancelScheduledValues(now);
             layer.gain.gain.setTargetAtTime(target, now, AudioMusic._LAYER_SMOOTHING_TIME);
@@ -182,8 +240,9 @@ export default class AudioMusic {
         }
     }
 
-    private _getLayerTarget(data: Readonly<MusicLayerData>): number {
-        const { minIntensity, maxIntensity, volume } = data;
+    private _getLayerTarget(layer: MusicTrackLayer): number {
+        if (layer.data.isOccasional && !layer.isAppearing) return 0;
+        const { minIntensity, maxIntensity, volume } = layer.data;
         if (maxIntensity <= minIntensity) return this._intensity >= minIntensity ? volume : 0;
         return volume * MathUtils.smoothstep(this._intensity, minIntensity, maxIntensity);
     }
@@ -201,6 +260,11 @@ export default class AudioMusic {
         musicFolder.addBinding(this, 'currentName', { readonly: true });
         musicFolder.addBinding(this, 'targetName', { readonly: true });
         musicFolder.addBinding(this, 'intensity', { readonly: true, format: (value: number) => value.toFixed(2) });
+        musicFolder.addBinding(this, 'occasionalLayers', { readonly: true });
+        musicFolder.addBinding(this._params, 'minRestLoops', { min: 0, max: 16, step: 1 });
+        musicFolder.addBinding(this._params, 'maxRestLoops', { min: 0, max: 16, step: 1 });
+        musicFolder.addBinding(this._params, 'minAppearLoops', { min: 1, max: 16, step: 1 });
+        musicFolder.addBinding(this._params, 'maxAppearLoops', { min: 1, max: 16, step: 1 });
     }
 
     public get currentId(): MusicId | null {
@@ -217,5 +281,16 @@ export default class AudioMusic {
 
     public get targetName(): string {
         return this._targetId ?? AudioMusic._NO_MUSIC;
+    }
+
+    public get occasionalLayers(): string {
+        const layers = this._currentTrack?.layers;
+        if (!layers) return AudioMusic._NO_MUSIC;
+        let text = '';
+        for (const layer of layers) {
+            if (!layer.data.isOccasional) continue;
+            text += `${layer.data.id}: ${layer.isAppearing ? 'on' : 'off'} `;
+        }
+        return text || AudioMusic._NO_MUSIC;
     }
 }

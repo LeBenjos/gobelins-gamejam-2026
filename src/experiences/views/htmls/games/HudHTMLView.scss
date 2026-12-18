@@ -3,6 +3,7 @@
 $hudInset: toVw(140px);
 $hudTransition: 0.5s ease;
 $hullCellSize: toVw(67px);
+$hullCellGap: toVw(25px);
 $lampBarWidth: toVw(1002px);
 $lampBarHeight: toVw(60px);
 $lampBarRadius: toVw(10px);
@@ -16,6 +17,13 @@ $hornPingStartScale: 0.1485;
 $hornPulseDuration: 0.8s;
 $hornSweepDuration: 3s;
 $hornPingDuration: 1.5s;
+$hornDimOpacity: 0.35;
+$hornBlastScale: 1.5;
+$hornBlastDuration: 0.7s;
+$hornDrainDuration: 0.6s;
+$hornDrainEase: cubic-bezier(0.65, 0, 0.35, 1);
+$hornSettleDuration: 0.9s;
+$hornSettleEase: cubic-bezier(0.22, 1, 0.36, 1);
 
 @mixin dangerText {
     color: $tertiary;
@@ -72,9 +80,18 @@ body {
             }
 
             .hud-hull-cells {
+                position: relative;
                 display: flex;
-                gap: toVw(25px);
+                gap: $hullCellGap;
                 font-size: $hullCellSize;
+            }
+
+            .hud-hull-shard {
+                position: absolute;
+                top: 0;
+                left: calc(var(--index) * (1em + #{$hullCellGap}));
+                opacity: 0;
+                pointer-events: none;
             }
 
             .hud-storm {
@@ -146,7 +163,8 @@ body {
                 height: $hornSize;
 
                 &.is-ready {
-                    .hud-horn-dot {
+                    .hud-horn-dot,
+                    .hud-horn-arc {
                         animation: none;
                     }
 
@@ -169,7 +187,9 @@ body {
 
             .hud-horn-dot {
                 fill: $primary;
-                animation: hud-horn-pulse $hornPulseDuration ease-in-out infinite alternate;
+                animation:
+                    hud-horn-dim $hornSettleDuration $hornSettleEase,
+                    hud-horn-pulse $hornPulseDuration ease-in-out $hornSettleDuration infinite alternate;
             }
 
             .hud-horn-ring {
@@ -182,7 +202,9 @@ body {
                 stroke-width: $hornConeWidth;
                 transform-box: view-box;
                 transform-origin: $hornCenter;
-                animation: hud-horn-pulse $hornPulseDuration ease-in-out infinite alternate;
+                animation:
+                    hud-horn-settle $hornSettleDuration $hornSettleEase,
+                    hud-horn-pulse $hornPulseDuration ease-in-out $hornSettleDuration infinite alternate;
             }
 
             .hud-horn-ping {
@@ -191,6 +213,7 @@ body {
                 opacity: 0;
                 transform-box: view-box;
                 transform-origin: $hornCenter;
+                animation: hud-horn-blast $hornBlastDuration ease-out;
             }
 
             .hud-horn-track {
@@ -204,6 +227,7 @@ body {
                 stroke-width: $hornRingWidth;
                 stroke-dasharray: $hornArcLength;
                 stroke-dashoffset: calc((1 - var(--readiness, 1)) * #{$hornArcLength});
+                animation: hud-horn-drain $hornDrainDuration $hornDrainEase;
             }
 
             .hud-note {
@@ -244,7 +268,7 @@ body {
 
 @keyframes hud-horn-pulse {
     from {
-        opacity: 0.35;
+        opacity: $hornDimOpacity;
     }
 
     to {
@@ -267,5 +291,45 @@ body {
     to {
         opacity: 0;
         transform: scale(1);
+    }
+}
+
+@keyframes hud-horn-dim {
+    from {
+        opacity: 1;
+    }
+
+    to {
+        opacity: $hornDimOpacity;
+    }
+}
+
+@keyframes hud-horn-settle {
+    from {
+        opacity: 1;
+        transform: rotate(calc(var(--cone-turn, 0) * 1turn));
+    }
+
+    to {
+        opacity: $hornDimOpacity;
+        transform: rotate(1turn);
+    }
+}
+
+@keyframes hud-horn-blast {
+    from {
+        opacity: 0.9;
+        transform: scale(1);
+    }
+
+    to {
+        opacity: 0;
+        transform: scale($hornBlastScale);
+    }
+}
+
+@keyframes hud-horn-drain {
+    from {
+        stroke-dashoffset: 0;
     }
 }

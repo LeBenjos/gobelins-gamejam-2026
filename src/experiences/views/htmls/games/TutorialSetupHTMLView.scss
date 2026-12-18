@@ -8,12 +8,6 @@ body {
             color: $primary;
             user-select: none;
 
-            .tutorial-setup-shade {
-                position: absolute;
-                inset: 0;
-                background: radial-gradient(ellipse at center, rgba($black, 0.35) 0%, rgba($black, 0.6) 100%);
-            }
-
             .tutorial-setup-text {
                 @include textPrimaryParagraph;
                 position: absolute;
@@ -22,14 +16,23 @@ body {
                 width: 100%;
                 margin: 0;
                 color: $primaryMuted;
+                @include reveal(1);
+            }
+
+            .tutorial-setup-solo {
+                position: absolute;
+                inset: 0;
+                color: $primaryMuted;
+                @include tutorialLayout;
+                @include tutorialCaptainControls;
             }
 
             .tutorial-setup-illustration {
                 position: absolute;
                 top: toVw(740px);
                 left: 50%;
-                width: toVw(4510px);
-                aspect-ratio: 2000 / 713;
+                width: toVw(2729px);
+                aspect-ratio: 1210 / 713;
                 background: getAssetUrl('images/setup-controller.webp') center / contain no-repeat;
                 transform: translateX(-50%);
             }
@@ -46,6 +49,7 @@ body {
                 width: 100%;
                 margin: 0;
                 font-size: toVw(130px);
+                @include reveal(5);
             }
 
             .tutorial-setup-cta-icon {
