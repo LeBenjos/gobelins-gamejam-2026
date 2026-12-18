@@ -22,6 +22,7 @@ body {
                 width: 100%;
                 margin: 0;
                 color: $primaryMuted;
+                @include reveal(1);
             }
 
             .tutorial-setup-solo {
@@ -54,6 +55,7 @@ body {
                 width: 100%;
                 margin: 0;
                 font-size: toVw(130px);
+                @include reveal(5);
             }
 
             .tutorial-setup-cta-icon {

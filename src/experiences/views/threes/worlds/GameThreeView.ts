@@ -15,7 +15,7 @@ import type ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import ThreeViewBase from '@/views/threes/bases/ThreeViewBase';
 import { AssetUtils } from '@benjos/cookware';
 import { KeyboardCode } from '@benjos/spices';
-import type { Scene } from 'three';
+import { SRGBColorSpace, type Scene } from 'three';
 import AtmosphereThreeActor from './actors/AtmosphereThreeActor';
 import BoatThreeActor from './actors/BoatThreeActor';
 import BoatSinkFoamThreeActor from './actors/BoatSinkFoamThreeActor';
@@ -28,6 +28,7 @@ import HitboxesThreeActor from './actors/HitboxesThreeActor';
 import LighthouseMistThreeActor from './actors/LighthouseMistThreeActor';
 import LighthouseThreeActor from './actors/LighthouseThreeActor';
 import LightningThreeActor from './actors/LightningThreeActor';
+import LogoThreeActor from './actors/LogoThreeActor';
 import MistVeilsThreeActor from './actors/MistVeilsThreeActor';
 import RainThreeActor from './actors/RainThreeActor';
 import RockFoamThreeActor from './actors/RockFoamThreeActor';
@@ -77,6 +78,9 @@ export default class GameThreeView extends ThreeViewBase {
         ThreeAssetManager.addGltf(AssetId.THREE_GLTF_BOAT, AssetUtils.GetPath('gltfs/boat.glb'));
         ThreeAssetManager.addGltf(AssetId.THREE_GLTF_LIGHTHOUSE, AssetUtils.GetPath('gltfs/lighthouse.glb'));
         ThreeAssetManager.addGltf(AssetId.THREE_GLTF_ROCKS, AssetUtils.GetPath('gltfs/rocks.glb'));
+        ThreeAssetManager.addTexture(AssetId.THREE_TEXTURE_LOGO, AssetUtils.GetPath('images/logo.webp'), {
+            colorSpace: SRGBColorSpace,
+        });
     }
 
     public override init(): void {
@@ -189,6 +193,7 @@ export default class GameThreeView extends ThreeViewBase {
             new MistVeilsThreeActor(atmosphere.noisyFog, atmosphere.lampBeam, boat.lampShadow),
             new LighthouseThreeActor(atmosphere.noisyFog),
             new LighthouseMistThreeActor(atmosphere.noisyFog),
+            new LogoThreeActor(atmosphere.noisyFog),
             rocks,
             new RockFoamThreeActor(foam, rocks),
             new BoatWakeThreeActor(waves, foam),

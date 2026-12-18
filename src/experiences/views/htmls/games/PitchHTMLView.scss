@@ -26,12 +26,14 @@ body {
                 @include textPrimaryTitle;
                 @include textGlow;
                 margin: 0;
+                @include reveal(1);
             }
 
             .pitch-paragraph {
                 @include textPrimaryParagraph;
                 margin: toVw(40px) 0 0;
                 opacity: 0.9;
+                @include reveal(3);
             }
 
             .cta-strip {

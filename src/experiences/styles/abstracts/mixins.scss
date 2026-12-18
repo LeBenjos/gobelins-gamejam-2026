@@ -55,6 +55,10 @@
     text-transform: uppercase;
 }
 
+@mixin reveal($step: 0) {
+    animation: reveal-in $revealDuration $revealEase $step * $revealStagger both;
+}
+
 @mixin brushBorder($color: $borderColor, $thickness: toVw($borderThickness)) {
     &::before {
         content: '';
@@ -247,6 +251,7 @@
         margin: 0;
         font-size: toVw(72px);
         text-transform: uppercase;
+        @include reveal(1);
     }
 
     .tutorial-title {
@@ -254,11 +259,13 @@
         @include textGlow;
         margin: 0;
         color: $primary;
+        @include reveal(2);
     }
 
     .tutorial-subtitle {
         @include textPrimary;
         margin: toVw(10px) 0 0;
+        @include reveal(3);
     }
 
     .tutorial-label {
@@ -267,6 +274,7 @@
         margin: 0;
         white-space: nowrap;
         transform: translateX(-50%);
+        @include reveal(4);
     }
 
     .tutorial-arrow {

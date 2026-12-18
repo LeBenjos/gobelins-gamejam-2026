@@ -28,6 +28,7 @@ class DebugSectionRegistry {
             folderTitles: [
                 'Screen',
                 'Screen colors (all screens)',
+                'Logo',
                 'Lighthouse',
                 'Lighthouse glow',
                 'Mist around the lighthouse',

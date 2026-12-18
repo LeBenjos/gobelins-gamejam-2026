@@ -3,6 +3,7 @@ export const AssetId = {
     THREE_GLTF_BOAT: 'THREE_GLTF_BOAT',
     THREE_GLTF_LIGHTHOUSE: 'THREE_GLTF_LIGHTHOUSE',
     THREE_GLTF_ROCKS: 'THREE_GLTF_ROCKS',
+    THREE_TEXTURE_LOGO: 'THREE_TEXTURE_LOGO',
 } as const;
 
 export type AssetId = (typeof AssetId)[keyof typeof AssetId];
