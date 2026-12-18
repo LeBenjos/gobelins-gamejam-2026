@@ -24,6 +24,14 @@ body {
                 color: $primaryMuted;
             }
 
+            .tutorial-setup-solo {
+                position: absolute;
+                inset: 0;
+                color: $primaryMuted;
+                @include tutorialLayout;
+                @include tutorialCaptainControls;
+            }
+
             .tutorial-setup-illustration {
                 position: absolute;
                 top: toVw(740px);

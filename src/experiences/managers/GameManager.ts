@@ -293,7 +293,7 @@ class GameManager {
 
     private _useTutorialButton(buttonKey: AxisButtonKey): void {
         if (TutorialModel.pageTime < this._params.menuInputDelay) return;
-        if (buttonKey === GameManager._CONTINUE_BUTTON_KEY) TutorialModel.next();
+        if (buttonKey === GameManager._CONTINUE_BUTTON_KEY) TutorialModel.next(GyroDynamoManager.device);
         if (this._isSkipButton(buttonKey)) TutorialModel.skip();
     }
 

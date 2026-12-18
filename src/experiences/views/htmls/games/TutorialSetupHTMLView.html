@@ -1,12 +1,51 @@
 <div class="html-view tutorial-setup">
     <div class="tutorial-setup-shade"></div>
-    <p class="tutorial-setup-text">
+    <p class="tutorial-setup-text" data-devices="CONTROLLER">
         Installez la manivelle face à la borne, puis branchez-la.<br />
         Alignez les écrous comme sur le dessin,<br />
         entre eux et perpendiculairement à la borne.
     </p>
-    <span class="tutorial-setup-illustration"></span>
-    <p class="tutorial-setup-cta">
-        <img data-icon-id="BUTTON_A" class="icon tutorial-setup-cta-icon" alt="" />Tout est prêt à bord&nbsp;?
+    <p class="tutorial-setup-text" data-devices="MACHINE">
+        Branchez la manivelle face à la borne pour tenir la lampe en main.<br />
+        Sans elle, jouez seul ou à deux sur les deux postes&nbsp;:<br />
+        le joystick 1 pour le bateau, le joystick 2 pour la lampe.
+    </p>
+    <span class="tutorial-setup-illustration" data-devices="CONTROLLER MACHINE"></span>
+    <div class="tutorial-setup-solo" data-devices="GAMEPAD KEYBOARD">
+        <header class="tutorial-header">
+            <p class="tutorial-player">Main gauche</p>
+            <h1 class="tutorial-title">“Diriger le bateau”</h1>
+            <p class="tutorial-subtitle">Gagnez le phare avant la tempête</p>
+        </header>
+        <p class="tutorial-label tutorial-captain-faster">Accélérer</p>
+        <span class="tutorial-arrow tutorial-captain-arrow-throttle"></span>
+        <p class="tutorial-label tutorial-captain-slower">Décélérer</p>
+        <img
+            data-icon-id="GAMEPAD_LS"
+            data-devices="GAMEPAD"
+            class="icon tutorial-captain-stick tutorial-captain-stick-throttle"
+            alt=""
+        />
+        <div class="tutorial-captain-keys tutorial-captain-keys-throttle" data-devices="KEYBOARD">
+            <img data-icon-id="KEY_Z" class="icon tutorial-captain-key" alt="" />
+            <img data-icon-id="KEY_S" class="icon tutorial-captain-key" alt="" />
+        </div>
+        <p class="tutorial-label tutorial-captain-left">Tourner à<br />gauche</p>
+        <span class="tutorial-arrow tutorial-captain-arrow-left"></span>
+        <img
+            data-icon-id="GAMEPAD_LS"
+            data-devices="GAMEPAD"
+            class="icon tutorial-captain-stick tutorial-captain-stick-steer"
+            alt=""
+        />
+        <div class="tutorial-captain-keys tutorial-captain-keys-steer" data-devices="KEYBOARD">
+            <img data-icon-id="KEY_Q" class="icon tutorial-captain-key" alt="" />
+            <img data-icon-id="KEY_D" class="icon tutorial-captain-key" alt="" />
+        </div>
+        <p class="tutorial-label tutorial-captain-right">Tourner à droite</p>
+        <span class="tutorial-arrow tutorial-captain-arrow-right"></span>
+    </div>
+    <p class="tutorial-setup-cta" data-devices="CONTROLLER MACHINE">
+        <span data-control-id="CONTINUE" class="control tutorial-setup-cta-icon"></span>Tout est prêt à bord&nbsp;?
     </p>
 </div>

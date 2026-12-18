@@ -9,32 +9,56 @@ body {
             .tutorial-scout-crank {
                 @include videoContentBox(2584, 2176, (0.298, 0.278, 0.657, 0.809), 1230px);
                 top: toVw(770px);
-                left: toVw(900px);
+                left: toVw(3270px);
             }
 
             .tutorial-scout-tilt {
                 @include videoContentBox(1488, 1488, (0.165, 0.121, 0.916, 0.997), 1340px);
                 top: toVw(780px);
-                left: toVw(3140px);
+                left: toVw(770px);
+            }
+
+            .tutorial-scout-joystick {
+                @include videoContentBox(1446, 1446, (0.204, 0.225, 0.789, 0.789), 900px);
+                top: toVw(950px);
+                left: toVw(863px);
+            }
+
+            .tutorial-scout-glyph {
+                position: absolute;
+                top: toVw(1400px);
+                width: toVw(520px);
+                height: toVw(520px);
+                transform: translate(-50%, -50%);
+            }
+
+            .tutorial-scout-recharge {
+                left: toVw(3700px);
+            }
+
+            .tutorial-scout-aim {
+                left: toVw(1330px);
             }
 
             .tutorial-scout-crank-label,
-            .tutorial-scout-tilt-label,
-            .tutorial-scout-and {
+            .tutorial-scout-tilt-label {
                 top: toVw(2110px);
             }
 
             .tutorial-scout-crank-label {
-                left: toVw(1330px);
-            }
-
-            .tutorial-scout-and {
-                top: toVw(2190px);
-                left: 50%;
+                left: toVw(3700px);
             }
 
             .tutorial-scout-tilt-label {
-                left: toVw(3700px);
+                left: toVw(1330px);
+            }
+
+            .tutorial-scout-slash {
+                top: toVw(1108px);
+                left: toVw(2393px);
+                width: toVw(244px);
+                height: toVw(584px);
+                background-image: getAssetUrl('images/slash.svg');
             }
         }
     }

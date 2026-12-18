@@ -1,6 +1,6 @@
 # UI: Le Dernier Passage
 
-How to build the game's interface (menus, tutorial, HUD, notes cards, end screens), for anyone (human or Claude) working on it. The generic HTML view recipes (add a view, layers, clicks, fonts) are in `readme.md`; this file adds the project's own UI tools and rules. Status as of 16 December 2026.
+How to build the game's interface (menus, tutorial, HUD, notes cards, end screens), for anyone (human or Claude) working on it. The generic HTML view recipes (add a view, layers, clicks, fonts) are in `readme.md`; this file adds the project's own UI tools and rules. Status as of 17 December 2026.
 
 ## Use what exists
 
@@ -52,7 +52,9 @@ One mixin per text style of the mockups, sizes already through `toVw()`:
 | `textNotesParagraph`   | notes p     | IM Fell English italic  | 86          |
 | `textCta`              | cta         | Crimson Text, uppercase | 100         |
 
-`textGlow` adds the soft halo of the big titles. Secondary text of the tutorial is `$primaryMuted` (`$primary` at 70 %). Two layout mixins are shared by the onboarding screens: `ctaStrip` (the tilted torn-paper strip `images/note-background.svg`, mostly off screen in the bottom right corner, holding `.cta-strip-frame` and its `.cta` lines, with dark-inked `.cta-icon`s, the frame open on its right side) and `tutorialPage` (dark panel, chalk frame, "Joueur" header, labels, the strip). `menuTexture` lays the dusty film texture `images/menu-texture.webp` over a whole view (`::after` at 50 %, on top of the transparency the image already carries); the menu, pitch, setup, tutorial and game over views use it, not the HUD, calibration or repair notes.
+`textGlow` adds the soft halo of the big titles. Secondary text of the tutorial is `$primaryMuted` (`$primary` at 70 %). Two layout mixins are shared by the onboarding screens: `ctaStrip` (the tilted strip mostly off screen in the bottom right corner: logbook pages torn out, `.cta-strip-page` on `images/note-background.svg`, stacked in the same place and as large as the largest, each holding `.cta-strip-frame` and its `.cta` lines, with dark-inked `.cta-icon`s, the frame open on its right side) and `tutorialPage` ("Joueur" header, labels; the dark panel, chalk frame and strip belong to `TutorialBoardHTMLView`). `menuTexture` lays the dusty film texture `images/menu-texture.webp` over a whole view (`::after` at 50 %, on top of the transparency the image already carries); the menu, pitch, setup, tutorial and game over views use it, not the HUD, calibration or repair notes.
+
+**Appearing texts:** `reveal($step)` makes a text come out of a lifting fog, in place (blurred, washed-out and milky, then sharp: `reveal-in` in `commons/reveal.scss`, no movement), `$step × $revealStagger` (0.15 s) after its view is shown, over `$revealDuration` (1.8 s). Steps give the reading order of a screen: header 1, title 2, subtitle 3, labels 4. The strip's `.cta` lines have none: their ink comes with the page they are written on. Put it on the element itself, not under `.show`: views are in the DOM only while shown, so it replays at each show and does not jump when the view leaves before the end. The menu logo is not an HTML element: it is `LogoThreeActor`, a quad of the menu scene drawn at `distance` (20) in front of the camera, so the lighthouse mist and the rain pass over it and the lightning lights it. Its texture is `images/logo.webp` (`AssetId.THREE_TEXTURE_LOGO`). It condenses out of the fog when the game enters `MENU`, after `revealDelay` (1.1 s, once the loader has faded out) and over `revealDuration` (4.5 s): the fog's own drifting noise (`NoisyFogThreeShader.getNoiseNode`) first gathers a grey, blurred, warped cloud in its shape, then the letters sharpen and whiten; a few wisps keep drifting over it (`veil`). Leaving the menu, it melts back into the fog over `vanishDuration` (0.8 s). Tune it in the debug panel, section Menu, folder Logo (`replay` plays it again). `MenuHTMLView` keeps only the "Commencer" call to action, timed after the logo (`$ctaDelay`).
 
 ```scss
 .tutorial-title {
@@ -81,10 +83,10 @@ Both arguments are optional: `$color` (default `$borderColor`, dark ink for pape
 
 ## Icons: `IconHTMLComponent`
 
-Small images used in the UI: the arcade buttons and the hull cells. In a view's markup, an `<img>` with `data-icon-id` is filled in by `HTMLViewBase` when the view is created:
+Small images used in the UI: the arcade buttons, the keys and gamepad buttons of the other setups, and the hull cells. In a view's markup, an `<img>` with `data-icon-id` is filled in by `HTMLViewBase` when the view is created:
 
 ```html
-<p class="cta"><img data-icon-id="BUTTON_A" class="icon" alt="" /> Pour continuer</p>
+<p class="cta"><img data-icon-id="BUTTON_A" class="icon" alt="" /> Continuer</p>
 ```
 
 In code, for an icon created or changed at runtime:
@@ -102,11 +104,48 @@ cell.setIconId(IconId.CELL_FILL_DYING);
 | `CELL_EMPTY`      | `cell-empty.svg`              | hull cell, lost               |
 | `CELL_FILL`       | `cell-fill.svg`               | hull cell, full (glow in CSS) |
 | `CELL_FILL_DYING` | `cell-fill-dying.svg`         | hull cell, last one, red      |
+| `GAMEPAD_B`       | `gamepad-b.svg`               | gamepad button B              |
+| `GAMEPAD_LS`      | `gamepad-ls.svg`              | gamepad left stick            |
+| `GAMEPAD_RS`      | `gamepad-rs.svg`              | gamepad right stick           |
+| `GAMEPAD_RT`      | `gamepad-rt.svg`              | gamepad right trigger         |
+| `KEY_A` … `KEY_Z` | `key-a.svg` … `key-z.svg`     | keyboard keys (AZERTY labels) |
+| `KEY_ENTER`       | `key-enter.svg`               | keyboard Enter key            |
+| `KEY_SPACE`       | `key-space.svg`               | keyboard space bar            |
+| `MOUSE`           | `mouse.svg`                   | mouse                         |
+| `MOUSE_LEFT`      | `mouse-left.svg`              | mouse, left button pressed    |
 
 - An icon is `1em` square: size it with `font-size` (it follows the text around it) or `width` / `height`.
 - **Add an icon:** the SVG in `public/assets/icons/` (kebab-case name), its id in `constants/IconId.ts`, one line in `registries/IconRegistry.ts`. An unknown id throws.
 - Keep the icons of one family on the same canvas size (the hull cells are 67 × 67), or they will not line up. A drop shadow in the SVG widens its canvas: put it in CSS instead, as `IconHTMLComponent.scss` does for `CELL_FILL`.
+- The keys and gamepad buttons follow `BUTTON_A` and `BUTTON_X`: a solid shape in `$primary` (a circle for a button, a rounded square for a key, a ring for a stick) with a lowercase letter cut out, in the Axis lettering: `a`, `x` and `s` are the machine's own letters (`input-*.svg` in the `gobelins-axis/axis-tools` repository, which also has `i` and a home button), and the others are drawn on the same 63 px grid with the same blocks (half circles meeting in points, thin slits). The keyboard's `a` is the machine's `a` in a key, and its `e` is drawn to match it (a disc cut from its centre out to the right by a slot with a round end, the mirror of the `a`'s slit, with no square corner). The gamepad's A is `BUTTON_A` itself. The letters are paths, not a font.
 - Only icons go through the registry. Other images (backgrounds, the lamp energy bar frame `images/progress-full.svg`, 1002 × 60 like the bar in the mockups) are plain assets in `public/assets/images/`, read with `getAssetUrl()` in SCSS or `AssetUtils.GetPath()` in code.
+
+## Input setups
+
+The screens show the controls of the setup in use (`GyroDynamoManager.device`, an `InputDevice`): `CONTROLLER` (the machine with the gyro-dynamo controller), `MACHINE` (the machine alone, one or two players), `KEYBOARD` (keyboard and mouse) and `GAMEPAD` (one USB gamepad); on a computer it follows the last device touched. `HTMLEngine` writes it on the views' container as `data-device`, and only when it changes. In `#debug`, `forcedDevice` (Gyro Dynamo folder) shows another setup's screens and flow from the dev computer; it stays in the URL (`?device=machine`), so it survives a reload.
+
+- **Text or drawing for some setups only:** give the element `data-devices` with the setups it is for, separated by spaces; it is hidden for the others (`styles/commons/devices.scss`). Write one element per variant, side by side.
+
+```html
+<span data-devices="CONTROLLER">Appuyez sur le bouton rouge du socle.</span>
+<span data-devices="KEYBOARD">Appuyez sur E.</span>
+<video data-video-id="CRANK_TILT" data-devices="CONTROLLER" class="video"></video>
+<img data-icon-id="MOUSE" data-devices="KEYBOARD" class="icon" alt="" />
+```
+
+- **A button that differs by setup:** a `<span>` with `data-control-id` is filled in by `HTMLViewBase` with one icon per setup, from `ControlRegistry`. Size it like an icon, with the view's class.
+
+```html
+<p class="cta"><span data-control-id="CONTINUE" class="control cta-icon"></span>Continuer</p>
+```
+
+| `ControlId` | Machine (both) | Keyboard    | Gamepad     |
+| ----------- | -------------- | ----------- | ----------- |
+| `CONTINUE`  | `BUTTON_A`     | `KEY_ENTER` | `BUTTON_A`  |
+| `SKIP`      | `BUTTON_X`     | `KEY_SPACE` | `GAMEPAD_B` |
+
+- **Add a control:** its id in `constants/ControlId.ts`, its icon for each setup in `registries/ControlRegistry.ts`.
+- The keyboard is labelled in AZERTY (`W` is the key at Z's place in QWERTY); Enter continues, like `W`, the gamepad like an Xbox one (A, B, RT).
 
 ## Videos: `VideoHTMLComponent`
 
@@ -140,7 +179,9 @@ video.setVideoId(VideoId.CRANK_ROTATION);
 
 ## Onboarding flow
 
-`GameModel` walks `MENU` → `TUTORIAL` → `CALIBRATION` → `SAILING`. `TutorialModel` holds the page (`TutorialPageId`: `PITCH`, `SETUP`, `SCOUT`, `CAPTAIN`, `TOOLS`) and emits `onPageChange`, then `onComplete` after the last page or a skip. `GameManager` turns A (continue) and X (skip) from either gamepad into `TutorialModel.next()` / `skip()`, after `menuInputDelay` on each page, and recalibrates the gyroscope when the tutorial ends. `GameThreeView` shows `MenuHTMLView` for the title, then one view per page (`PitchHTMLView`, `TutorialSetupHTMLView`, `TutorialScoutHTMLView`, `TutorialCaptainHTMLView`, `TutorialToolsHTMLView`), all on `UI_2` so they crossfade. The setup page, before "Joueur I", has no panel or strip: the instructions to place and plug the crank and to line its nuts up with each other, square to the machine (pressing the red button comes later, on the calibration screen), the drawing `images/setup-controller.webp` (plugging the crank into the machine, then its nuts lined up toward it, red arrows drawn in), and a centred "(A) Tout est prêt à bord ?". The tools page ("Outils de bord") shows the horn sonar charging then ready with the same animated `images/sonar-charging.svg` and `sonar-active.svg` as the HUD reference, and the photos of the arcade machine's side button and the base's red button (`images/tools-sonar-button.png`, `tools-recalibrate-button.png`), their red arrows drawn in.
+`GameModel` walks `MENU` → `TUTORIAL` → `CALIBRATION` → `SAILING`. `TutorialModel` holds the page (`TutorialPageId`: `PITCH`, `SETUP`, `SCOUT`, `CAPTAIN`, `TOOLS`) and emits `onPageChange`, then `onComplete` after the last page or a skip. Each setup has its own order of pages (`_SEQUENCES`) and `next(device)` shows the first page of it not shown yet, so a setup that changes mid-tutorial never goes back: the controller has them all, `CAPTAIN` (Joueur I) before `SCOUT` (Joueur II); a computer (the keyboard or a gamepad) has no `CAPTAIN`, since its setup page already shows the boat's controls; the machine alone has no `SETUP`, with nothing to install (its text there only shows if the controller is unplugged while the page is open), and shows `CAPTAIN` (Poste I) before `SCOUT` (Poste II) too. `GameManager` turns A (continue) and X (skip) from either gamepad into `TutorialModel.next()` / `skip()` (off the machine, W skips too: it is Space on the keyboard), after `menuInputDelay` on each page, and recalibrates the gyroscope when the tutorial ends. `GameThreeView` shows `MenuHTMLView` for the title, then one view per page (`PitchHTMLView`, `TutorialSetupHTMLView`, `TutorialScoutHTMLView`, `TutorialCaptainHTMLView`, `TutorialToolsHTMLView`), all on `UI_3` so they crossfade, holding only what changes from a page to the next. Under them, on `UI_2`, `TutorialBoardHTMLView` stays shown through the whole tutorial: the pitch and setup shade, the dark panel and chalk frame, and the strip. It follows `TutorialModel.page` (`data-page` on its root) and each of its parts lists the pages it appears on (`data-pages`), so only what differs changes. The strip is made of logbook pages torn out: a page slides in from the bottom right corner and settles, as the calibration notes do, second in a screen's reading order (after `$pageDelay`, the reveal's step 2, over 0.7 s), and sways like them (`notes-card-sway`); the strip slides back into the corner while the machine's setup page shows no strip and when the tutorial ends. A page holds one set of lines ("Continuer" and "Passer le tutoriel" up to the captain page, "Continuer" alone on the tools page, the last one in every setup): only when the lines change is the previous page pulled back into the corner, quickly, before the next one is laid the same way. The setup page, before the captain's page, has no panel or strip: the instructions to place and plug the crank and to line its nuts up with each other, square to the machine (pressing the red button comes later, on the calibration screen), the drawing `images/setup-controller.webp` (plugging the crank into the machine, then its nuts lined up toward it, red arrows drawn in), and a centred "(A) Tout est prêt à bord ?". The tools page ("Outils de bord") shows the horn sonar charging then ready with the same animated `images/sonar-charging.svg` and `sonar-active.svg` as the HUD reference, and the photos of the arcade machine's side button and the base's red button (`images/tools-sonar-button.png`, `tools-recalibrate-button.png`), their red arrows drawn in. Each tool reads left to right on one line with its text below, the two columns mirrored around the lighthouse: charging ⤻ ready → the horn's button (the side button photo's red arrow takes the place of the drawn one), then the recalibrate button. The scout page shows aiming on the left and recharging on the right, split by a drawn slash (`images/slash.svg`: the shaft of `arrow-updown.svg`, tilted, so it shares the arrows' brush).
+
+Each page follows the setup in use (see Input setups). With the controller, the pages are as above and the captain page names the joystick of each move. On the machine alone, one player or two play, one per station (poste): the setup page is skipped (if the controller is unplugged while it is open, it asks to plug the crank back to hold the lamp in hand and says that without it one or two play on the two stations), the scout page reads "Poste II", "“Éclairer le chemin”", "Révélez les dangers sans épuiser la lampe" and the captain page "Poste I", "“Diriger le bateau”", "Gagnez le phare avant la tempête", and the pitch "“Deux postes. Un seul destin”" ("Seul ou à deux…"): no text names a role, counts the players or speaks of hands; the overline names the station (its joystick), the title the action and the subtitle the goal. On a computer the same pages read "Main droite" and "Main gauche" and the pitch "“Un marin. Deux mains”", since one player plays alone. On the machine alone, the scout's crank and tilt become button A and joystick 2, and the horn's side button becomes button A of joystick 1. On a computer, where one player plays alone, the setup page takes the look of the other tutorial pages (panel, frame, "Main gauche", "“Diriger le bateau”", "Gagnez le phare avant la tempête", and the strip with continue and skip) and shows the boat's controls laid out as on the captain page (Z S or the left stick to speed up and slow down on the left, Q D or the left stick to turn on the right, shared through the `tutorialLayout` and `tutorialCaptainControls` mixins) instead of the crank, and the videos and photos that do not apply give way to the key or button icon in the same place: mouse and left click, gamepad right stick and RT, Z S and Q D or the left stick, A (the key, or the gamepad's button) for the horn, E or the right stick (or the machine's X) to recalibrate.
 
 ## In game
 
@@ -155,12 +196,12 @@ video.setVideoId(VideoId.CRANK_ROTATION);
 
 ## Notes cards
 
-A torn grey paper note ("– Notes retrouvées à bord"), partly off the top right corner of the screen, that glides in from that corner and settles without overshooting, sways gently, then glides back out. Two exist: the calibration screen (`CalibrationHTMLView`, "Calibrez la lentille") and the lamp overload in the HUD ("Trop de lumière…", shown while `LampModel.isOverloaded`). Like the calibration note, its text turns into a pulsing "Recalibrage de la lentille… Ne bougez plus la manette." while the lentille recalibrates (`is-calibrating`), and keeps it while the note leaves.
+A torn grey paper note ("– Notes retrouvées à bord"), partly off the top right corner of the screen, that glides in from that corner and settles without overshooting, sways gently, then glides back out. Two exist: the calibration screen (`CalibrationHTMLView`, "Calibrez la lentille") and the lamp overload in the HUD ("Trop de lumière…", shown while `LampModel.isOverloaded`). Like the calibration note, its text turns into a pulsing "Recalibrage de la lentille…" while the lentille recalibrates (`is-calibrating`), followed by "Ne bougez plus la manivelle." with the controller only (the crank is "la manivelle" in every text, as on the setup page), and keeps it while the note leaves.
 
 - Markup: a `.notes-card` holding `.notes-card-paper`, `.notes-card-frame`, `.notes-card-title`, `.notes-card-text`, `.notes-card-photo` and `.notes-card-signature`.
 - Style: `@include notesCard` on the card (layout, paper `$notesPaper`, frame, texts, off screen by default), `notesCardShown` for the shown state, `notesCardHidden` for the way out (`$notesCardTransition`). The glide animates `translate` and `rotate` separately (the turn lasts a little longer than the slide, with no overshoot) and the sway animates `transform`, which adds to them without a jump. The keyframes are in `styles/commons/notes.scss`.
 - The way out needs its own state: in a view that only toggles the card (the HUD), switch between `is-shown` and `is-hidden`, never back to no class. A card that leaves with its view (calibration) keys off the view's `show` class and delays the view's fade by `$notesCardTransition`, so the card is out before the view goes.
-- The drawing is `images/calibrate.svg` (the base and its red button circled, already inked in `$secondary` and red for the paper), shown in both notes. The overload note has one text for every device; the calibration note keeps a sentence per device.
+- The drawing is `images/calibrate.svg` (the base and its red button circled, already inked in `$secondary` and red for the paper), shown in both notes with the controller only. Without it, the key or button that recalibrates takes its place (`.notes-card-icon`: E, the right stick or X, inked in `$secondary` with a brightness filter), right-aligned above the signature, since a player alone has never seen the base. Both notes keep a sentence per setup (`data-devices`).
 
 ## Screens in the mockups
 
@@ -170,9 +211,9 @@ Where each screen of the mockups goes, as decided for the UI work. All of them e
 | -------------------------------------- | ------------- | --------------------------------------------------------------------------- |
 | HUD (Coque, Tempête, Lampe, Corne)     | `UI_1`        | hull cell icons, `textPrimary`, lamp bar frame, inline sonar SVG            |
 | Title, pitch, tutorial                 | `UI_2`        | `textPrimaryTitle`, `textPrimaryParagraph`, videos, `brushBorder($primary)` |
-| Game over                              | `UI_2`        | `textPrimaryTitle`, `textPrimaryParagraph`, `textCta` + `BUTTON_A`          |
+| Game over                              | `UI_2`        | `textPrimaryTitle`, `textPrimaryParagraph`, `textCta` + `CONTINUE`          |
 | Notes card ("Notes retrouvées à bord") | in its screen | `notesCard`, `notesCardShown`, `notesCardHidden`                            |
-| "(A) pour continuer" strip             | in its screen | `textCta`, `BUTTON_A` / `BUTTON_X`                                          |
+| "(A) pour continuer" strip             | in its screen | `textCta`, `CONTINUE` / `SKIP` controls                                     |
 
 The HUD does not stay under the game over screen.
 
