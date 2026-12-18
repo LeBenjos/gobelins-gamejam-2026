@@ -267,14 +267,20 @@ export default class WaterThreeMaterial extends MeshStandardNodeMaterial {
     }
 
     private _generateFoamNode(foamMap: Texture): Node<'float'> {
-        const drift = vec2(0, this._waves.timeNode.mul(this._look.foamDriftSpeed));
-        const seaBreakup = texture(foamMap, this._gridXZ.mul(this._look.foamTilesPerMeter).add(drift)).r;
-        const band = this._generateWhirlpoolBandNode();
-        const breakup = mix(seaBreakup, this._generateWhirlpoolBreakupNode(foamMap, band), this._whirlpoolArea);
-        const fold = vertexStage(this._waveSurface.fold)
-            .add(breakup.sub(0.5).mul(this._look.foamBreakup))
-            .add(this._generateWhirlpoolFoamNode(band, breakup));
-        return smoothstep(this._foamThreshold, this._foamThreshold.add(this._look.foamSoftness), fold);
+        return Fn(() => {
+            const drift = vec2(0, this._waves.timeNode.mul(this._look.foamDriftSpeed));
+            const breakup = texture(foamMap, this._gridXZ.mul(this._look.foamTilesPerMeter).add(drift)).r.toVar();
+            const whirlpoolFoam = float(0).toVar();
+            If(this._waves.whirlpoolNode.w.greaterThan(0), () => {
+                const band = this._generateWhirlpoolBandNode();
+                breakup.assign(mix(breakup, this._generateWhirlpoolBreakupNode(foamMap, band), this._whirlpoolArea));
+                whirlpoolFoam.assign(this._generateWhirlpoolFoamNode(band, breakup));
+            });
+            const fold = vertexStage(this._waveSurface.fold)
+                .add(breakup.sub(0.5).mul(this._look.foamBreakup))
+                .add(whirlpoolFoam);
+            return smoothstep(this._foamThreshold, this._foamThreshold.add(this._look.foamSoftness), fold);
+        })();
     }
 
     private _generateWhirlpoolAreaNode(): Node<'float'> {

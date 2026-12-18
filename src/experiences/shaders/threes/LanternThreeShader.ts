@@ -29,6 +29,7 @@ export default class LanternThreeShader {
     private readonly _radius: UniformNode<'float', number> = uniform(1).setGroup(renderGroup);
     private readonly _intensity: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
     private readonly _falloffPower: UniformNode<'float', number> = uniform(2).setGroup(renderGroup);
+    private readonly _falloffNodes = new Map<Node<'vec3'>, Node<'float'>>();
 
     constructor() {
         this._applyParams();
@@ -40,6 +41,15 @@ export default class LanternThreeShader {
     }
 
     public getFalloffNode(position: Node<'vec3'>): Node<'float'> {
+        let falloff = this._falloffNodes.get(position);
+        if (!falloff) {
+            falloff = this._generateFalloffNode(position);
+            this._falloffNodes.set(position, falloff);
+        }
+        return falloff;
+    }
+
+    private _generateFalloffNode(position: Node<'vec3'>): Node<'float'> {
         const distance = position.xz.distance(this._position.xz);
         return float(1)
             .sub(smoothstep(0, this._radius, distance))

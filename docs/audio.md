@@ -173,9 +173,35 @@ Two 4-bar loops at 90 BPM, made in GarageBand: strings (`music-strings.wav`) and
 
 The intro, outro and game over have no music. Going from the menu music to the sailing music crossfades over 3 s on a bar, and the strings carry on from the same point in their loop: they only get quieter.
 
-### 4.5 Not there yet
+### 4.6 The Kraken
 
-The Kraken's sounds (the document describes them as synthesized recipes, to be replaced by files) wait for the Kraken itself. The template tracks stay as an example of layers driven by intensity, playable from the debug panel.
+`AudioKraken` follows the Kraken and its tentacles every frame, while sailing and during the game over, where its death sequence plays; `AudioManager` hands it the Kraken's events. Tuned in `#debug` → **Audio** → **Kraken**.
+
+| Sound                       | When                                                                                                                                                                                                                  |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Presence (loop)             | A sub rumble that breathes every 4 s, at the boat's weight in the Kraken ring (it fades in at its edge), louder once the eye watches. Fades over about 4 s.                                                           |
+| Groan                       | When the Kraken wakes (the boat enters the ring), and again, deeper (rate 0.8), when the eye starts to watch. Ducks the music and ambience by 35 %.                                                                   |
+| Emergence (3 variants, 3D)  | When a tentacle breaks the surface, where it comes out: a water eruption with bubbles and falling spray.                                                                                                              |
+| Streaming water (loop, 3D)  | On each tentacle above the water, at the share of it out of the water: water pouring off it, drips and the creak of its flesh.                                                                                        |
+| Wind-up (3D)                | When a tentacle rears back to strike, on its body: its flesh stretching, the water pouring off it, a rising breath. It warns the crew 2.25 s before the slam.                                                         |
+| Whip (3D)                   | When it lashes down, at its tip: the air torn in 0.45 s, ending on the impact.                                                                                                                                        |
+| Slam (3 variants, 3D)       | When it hits the water (`TentaclesModel.onSlam`), where it lands: a wet slap, a sub boom and a splash. Ducks by 40 %. A hit on the boat adds the rock impact.                                                         |
+| Submersion (2 variants, 3D) | When a tentacle goes back under: suction and glugs.                                                                                                                                                                   |
+| Eye heartbeat               | On each of the eye's three warning beats (`onEyeBeat`), louder each time (0.7, 0.85, 1).                                                                                                                              |
+| Eye opening                 | When the eye opens (`onEyeOpen`): a wet unsticking and a deep growl. Ducks by 40 %.                                                                                                                                   |
+| Gaze (loop)                 | While the eye is open, at its openness: a low beating cluster and a thin ringing. It rises up to 25 % in pitch as the boat speeds up toward the speed that wakes the eye (`KrakenModel.speedLimit`): the cue to stop. |
+| Eye closing                 | When the eye closes (`onEyeClose`): a squelch and a long exhale with bubbles, the relief.                                                                                                                             |
+| Roar                        | When the Kraken takes the boat (`TentaclesModel.onWrap`, on any wreck in the ring), 0.2 s after the sinking blast. Ducks by 60 %.                                                                                     |
+| Grip (3D)                   | When each of the three arms strikes the boat: a whip, a slap and the wood crushing.                                                                                                                                   |
+| Crushed hull                | While the arms hold the boat, until it is 60 % under: the hull creaks, slowed down (rate 0.55 to 0.75), every 0.35 to 0.8 s, from either side.                                                                        |
+
+While the eye watches, the `KRAKEN_WATCH` snapshot lowers the music and ambience (section 5.6), and the whale songs stop as soon as the boat enters the ring.
+
+These sounds are made by `assets_source/build_kraken_sounds.py` (Python, standard library only, and `ffmpeg`): filtered noise for the water, the air and the flesh, sub thumps, and sounds of the bank slowed down for the voice (whale songs for the groan, the eye opening and the roar, thunder for the rumbles, the rock impact and hull creaks for the grip). Nothing in them slides in pitch through a narrow filter or bubbles in pure tones: that is what makes a sound cartoonish (a stretched rubber band, a bloop). Run it again after changing a recipe (`python3 assets_source/build_kraken_sounds.py`): it rewrites the `kraken_*` files. To replace one with a recording, overwrite its file keeping the same name.
+
+### 4.7 Not there yet
+
+The template tracks stay as an example of layers driven by intensity, playable from the debug panel.
 
 ## 5. Everyday recipes
 
@@ -473,11 +499,12 @@ That's all. The behavior creates the sound when the world is shown, moves it wit
 
 A **snapshot** changes the whole mix at once: the master filter (how muffled everything is) and each bus's level. It fades in over its own duration.
 
-| Snapshot    | When                             | What it does                                                       | Feeling                             |
-| ----------- | -------------------------------- | ------------------------------------------------------------------ | ----------------------------------- |
-| `DEFAULT`   | normal play                      | nothing changed                                                    | —                                   |
-| `LAMP_OFF`  | while sailing with an empty lamp | everything muffled to 1200 Hz, music down to 70 %, fast (0.3 s)    | "I can't see, everything closes in" |
-| `GAME_OVER` | when the boat sinks              | muffled to 1200 Hz, music lowered, slowly (3 s): blast heard first | "sinking under the water"           |
+| Snapshot       | When                             | What it does                                                       | Feeling                             |
+| -------------- | -------------------------------- | ------------------------------------------------------------------ | ----------------------------------- |
+| `DEFAULT`      | normal play                      | nothing changed                                                    | —                                   |
+| `LAMP_OFF`     | while sailing with an empty lamp | everything muffled to 1200 Hz, music down to 70 %, fast (0.3 s)    | "I can't see, everything closes in" |
+| `GAME_OVER`    | when the boat sinks              | muffled to 1200 Hz, music lowered, slowly (3 s): blast heard first | "sinking under the water"           |
+| `KRAKEN_WATCH` | while the Kraken's eye watches   | music down to 40 %, ambience to 60 %, slowly (2.5 s)               | "the sea holds its breath"          |
 
 🛠 **Devs:** to add one (say `FOG`):
 
@@ -504,7 +531,7 @@ music:  ██████████▄▁▁▁▁▁▁▁▁▁▁▁▁▂
 - they stay down for the length of the sound;
 - they come back over 0.8 s.
 
-No sound of the bank ducks today: the sinking lowers the beds by itself (75 %, back over 6 s). Use it sparingly: if every sound ducks, the music keeps pumping up and down, which is tiring. Keep it for the few sounds that must be heard no matter what.
+Only the Kraken's groan, slams, eye opening and roar duck (35 to 60 %); the sinking lowers the beds by itself (75 %, back over 6 s). Use it sparingly: if every sound ducks, the music keeps pumping up and down, which is tiring. Keep it for the few sounds that must be heard no matter what.
 
 ---
 
@@ -560,7 +587,7 @@ For sound designers and composers.
 - **Avoid `.mp3` for loops that must not click.** MP3 adds a tiny silence at the start of the file, which makes a gap at every loop: that is why the engine and squeak loops are WAV. Long beds (waves 60 s, rain 22 s) and the crank and coast loops stay MP3, as in the sound design. It's fine for one-shot sounds. (Before shipping a web build, check `.ogg` files play in Safari; the arcade machine runs Chrome, where `.ogg` is fine.)
 - **Leave headroom.** Peak around -3 dB rather than 0 dB: many sounds will play at once.
 - **Music:** give the devs the exact **BPM** and **beats per bar** of each track.
-- **Names:** the sound bank's rule, `family_description[_boucle | _NN]`: `amb_` ambience, `bat_` boat, `proj_` searchlight (and `kraken_` later), `_boucle` for a loop, `_01`, `_02`… for variants. Music: `music-fog.ogg`, `music-fog-drums.ogg`.
+- **Names:** the sound bank's rule, `family_description[_boucle | _NN]`: `amb_` ambience, `bat_` boat, `proj_` searchlight, `obs_` obstacles, `kraken_` the Kraken, `_boucle` for a loop, `_01`, `_02`… for variants. Music: `music-fog.ogg`, `music-fog-drums.ogg`.
 - **Size:** everything loads at startup, so a 3-minute stereo `.wav` (~30 MB) is heavy. Prefer `.ogg` for anything long.
 
 The `template-*.wav` music files are **generated placeholders**, there only to test the music player. To replace any sound, overwrite its file keeping the same name, or change its file name in the registry.
@@ -600,6 +627,7 @@ src/experiences/
 │       ├── AudioBoat.ts         engine (4 loops mixed by speed) and hull creaks
 │       ├── AudioLamp.ts         crank, coast, squeak loops and the low-charge alarm
 │       ├── AudioHazards.ts      3D loops on tornadoes, whirlpools, ghost ships, the fog bell; the heartbeat
+│       ├── AudioKraken.ts       the Kraken: presence and gaze loops, a 3D loop per tentacle, its one-shots
 │       ├── AudioLoop.ts         one looping sound with a smoothed gain and playback rate
 │       ├── AudioVariants.ts     picks one of several sounds, never twice in a row
 │       ├── AudioVoices.ts       24 voices for one-shots: stereo (pan, rate, low-pass, delay) or 3D route, priority

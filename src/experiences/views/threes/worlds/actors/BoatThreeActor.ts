@@ -16,6 +16,7 @@ import BoatModel from '@/models/BoatModel';
 import LampModel from '@/models/LampModel';
 import type LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
 import type LanternThreeShader from '@/shaders/threes/LanternThreeShader';
+import type SheenThreeShader from '@/shaders/threes/SheenThreeShader';
 import type Waves from '@/tools/Waves';
 import GeometryUtils, { type GeometryHalves } from '@/utils/GeometryUtils';
 import ThreeGltfActorBase from '@/views/threes/bases/actors/ThreeGltfActorBase';
@@ -37,7 +38,7 @@ import {
     type MeshBasicMaterialParameters,
     type MeshStandardMaterialParameters,
 } from 'three';
-import { diffuseColor, normalWorld, positionWorld, shadow } from 'three/tsl';
+import { diffuseColor, Fn, If, normalWorld, output, positionWorld, shadow, vec3, vec4 } from 'three/tsl';
 import { type Node, type ShadowNode } from 'three/webgpu';
 import { DebugSectionId } from '@/constants/DebugSectionId';
 import DebugManager from '@/managers/DebugManager';
@@ -110,6 +111,7 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
     private readonly _waves: Waves;
     private readonly _lampBeamShader: LampBeamThreeShader;
     private readonly _lantern: LanternThreeShader;
+    private readonly _sheen: SheenThreeShader;
     private readonly _sinkGroup: Group;
     private readonly _floatGroup: Group;
     private readonly _wholeGroup: Group;
@@ -143,11 +145,17 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
     private readonly _lampAimBehavior: LampAimThreeBehavior;
     private readonly _lampPowerBehavior: LampPowerThreeBehavior;
 
-    constructor(waves: Waves, lampBeamShader: LampBeamThreeShader, lantern: LanternThreeShader) {
+    constructor(
+        waves: Waves,
+        lampBeamShader: LampBeamThreeShader,
+        lantern: LanternThreeShader,
+        sheen: SheenThreeShader
+    ) {
         super(AssetId.THREE_GLTF_BOAT);
         this._waves = waves;
         this._lampBeamShader = lampBeamShader;
         this._lantern = lantern;
+        this._sheen = sheen;
         this._sinkGroup = this._generateSinkGroup();
         this._floatGroup = this._generateFloatGroup();
         this._wholeGroup = this._generateWholeGroup();
@@ -211,6 +219,7 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
         const material = new ToonThreeMaterial(parameters);
         const lanternLight = this._lantern.getLightNode(positionWorld, normalWorld);
         material.emissiveNode = diffuseColor.rgb.mul(material.getBandedLightNode(lanternLight));
+        material.outputNode = vec4(output.rgb.add(this._sheen.getSheenNode(positionWorld)), output.a);
         return material;
     }
 
@@ -305,7 +314,13 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
     private _generateLampShadow(): ShadowNode {
         const lampShadow = shadow(this._lampLight, this._lampLight.shadow);
         const occlusion = lampShadow as unknown as Node<'vec3'>;
-        this._lampLight.shadow.shadowNode = occlusion.mul(this._lampBeamShader.getLightMaskNode(positionWorld));
+        this._lampLight.shadow.shadowNode = Fn(() => {
+            const light = vec3(0).toVar();
+            If(this._lampBeamShader.power.greaterThan(0), () => {
+                light.assign(occlusion.mul(this._lampBeamShader.getLightMaskNode(positionWorld)));
+            });
+            return light;
+        })();
         return lampShadow;
     }
 

@@ -37,7 +37,6 @@ interface AudioHazardsParams {
 
 export default class AudioHazards {
     private static readonly _WHIRLPOOL_EMITTER_COUNT: number = 2;
-    private static readonly _SILENT: number = 0.001;
     private static readonly _DEFAULT_PARAMS: AudioHazardsParams = {
         tornadoLevel: 1,
         tornadoHeight: 4,
@@ -69,16 +68,6 @@ export default class AudioHazards {
     private readonly _nearestDistances: number[] = [];
     private _fogBell: AudioEmitter | null = null;
     private _fogBellAngle = Math.random() * Math.PI * 2;
-
-    private static _Drive(emitter: AudioEmitter, volume: number, x: number, y: number, z: number): void {
-        if (volume <= AudioHazards._SILENT) {
-            if (emitter.isPlaying) emitter.stop();
-            return;
-        }
-        emitter.setPosition(x, y, z);
-        emitter.setVolume(volume);
-        if (!emitter.isPlaying) emitter.start();
-    }
 
     constructor(
         context: AudioContext,
@@ -116,11 +105,11 @@ export default class AudioHazards {
     }
 
     private _silence(): void {
-        for (const emitter of this._tornadoWinds) AudioHazards._Drive(emitter, 0, 0, 0, 0);
-        for (const emitter of this._whirlpoolChurns) AudioHazards._Drive(emitter, 0, 0, 0, 0);
-        for (const emitter of this._ghostWhispers) AudioHazards._Drive(emitter, 0, 0, 0, 0);
-        for (const emitter of this._ghostBurns) AudioHazards._Drive(emitter, 0, 0, 0, 0);
-        if (this._fogBell) AudioHazards._Drive(this._fogBell, 0, 0, 0, 0);
+        for (const emitter of this._tornadoWinds) emitter.drive(0, 0, 0, 0);
+        for (const emitter of this._whirlpoolChurns) emitter.drive(0, 0, 0, 0);
+        for (const emitter of this._ghostWhispers) emitter.drive(0, 0, 0, 0);
+        for (const emitter of this._ghostBurns) emitter.drive(0, 0, 0, 0);
+        if (this._fogBell) this._fogBell.drive(0, 0, 0, 0);
         this._heartbeat.update(0, 1);
     }
 
@@ -132,7 +121,7 @@ export default class AudioHazards {
             const emitter = this._tornadoWinds[index];
             if (!tornado || !emitter) continue;
             const volume = tornado.phase === TornadoPhase.IDLE ? 0 : tornado.presence * tornadoLevel;
-            AudioHazards._Drive(emitter, volume, tornado.x, tornadoHeight, tornado.z);
+            emitter.drive(volume, tornado.x, tornadoHeight, tornado.z);
         }
     }
 
@@ -145,15 +134,14 @@ export default class AudioHazards {
             const distance = this._nearestDistances[slot] ?? Infinity;
             if (!emitter) continue;
             if (index < 0) {
-                AudioHazards._Drive(emitter, 0, 0, 0, 0);
+                emitter.drive(0, 0, 0, 0);
                 continue;
             }
             const hearing =
                 whirlpoolFadeWidth > 0
                     ? MathUtils.clamp((whirlpoolHearDistance - distance) / whirlpoolFadeWidth, 0, 1)
                     : 1;
-            AudioHazards._Drive(
-                emitter,
+            emitter.drive(
                 hearing * whirlpoolLevel,
                 TyphoonModel.getWhirlpoolX(index),
                 0,
@@ -198,8 +186,8 @@ export default class AudioHazards {
             const isIdle = ghost.phase === GhostPhase.IDLE;
             const whisperVolume = isIdle ? 0 : ghost.presence * (1 - ghost.exposure) * ghostWhisperLevel;
             const burnVolume = isIdle ? 0 : ghost.presence * ghost.exposure ** ghostBurnExponent * ghostBurnLevel;
-            AudioHazards._Drive(whispers, whisperVolume, ghost.x, ghostHeight, ghost.z);
-            AudioHazards._Drive(burn, burnVolume, ghost.x, ghostHeight, ghost.z);
+            whispers.drive(whisperVolume, ghost.x, ghostHeight, ghost.z);
+            burn.drive(burnVolume, ghost.x, ghostHeight, ghost.z);
         }
     }
 
@@ -207,8 +195,7 @@ export default class AudioHazards {
         if (!this._fogBell) return;
         const { fogBellLevel, fogBellDistance, fogBellHeight, fogBellOrbitSpeed } = this._params;
         this._fogBellAngle += MathUtils.degToRad(fogBellOrbitSpeed) * dt;
-        AudioHazards._Drive(
-            this._fogBell,
+        this._fogBell.drive(
             ZoneModel.getBoatWeight(ZoneId.FOG) * fogBellLevel,
             BoatModel.x + Math.sin(this._fogBellAngle) * fogBellDistance,
             fogBellHeight,

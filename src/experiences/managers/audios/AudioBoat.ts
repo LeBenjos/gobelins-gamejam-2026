@@ -76,7 +76,7 @@ export default class AudioBoat {
         speedRate: 0.3,
         accelerationRate: 0,
     };
-    private static readonly _CREAK_IDS: readonly SoundId[] = [
+    public static readonly CREAKS: readonly SoundId[] = [
         SoundId.HULL_CREAK_1,
         SoundId.HULL_CREAK_2,
         SoundId.HULL_CREAK_3,
@@ -137,7 +137,7 @@ export default class AudioBoat {
         this._slow = new AudioLoop(context, output, AudioBoat._SLOW.soundId, getBuffer);
         this._fast = new AudioLoop(context, output, AudioBoat._FAST.soundId, getBuffer);
         this._deceleration = new AudioLoop(context, output, AudioBoat._DECELERATION.soundId, getBuffer);
-        this._creaks = new AudioVariants(AudioBoat._CREAK_IDS);
+        this._creaks = new AudioVariants(AudioBoat.CREAKS);
     }
 
     public update(dt: number, engineLevel: number, isSailing: boolean): void {

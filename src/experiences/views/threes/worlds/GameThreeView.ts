@@ -35,6 +35,10 @@ import RockFoamThreeActor from './actors/RockFoamThreeActor';
 import RocksThreeActor from './actors/RocksThreeActor';
 import RoutesThreeActor from './actors/RoutesThreeActor';
 import SkyThreeActor from './actors/SkyThreeActor';
+import KrakenEyeThreeActor from '@/views/threes/worlds/actors/KrakenEyeThreeActor';
+import TentacleFoamThreeActor from '@/views/threes/worlds/actors/TentacleFoamThreeActor';
+import TentacleSprayThreeActor from '@/views/threes/worlds/actors/TentacleSprayThreeActor';
+import TentaclesThreeActor from '@/views/threes/worlds/actors/TentaclesThreeActor';
 import TornadoesThreeActor from './actors/TornadoesThreeActor';
 import WaterThreeActor from './actors/WaterThreeActor';
 import ZonesThreeActor from './actors/ZonesThreeActor';
@@ -81,6 +85,7 @@ export default class GameThreeView extends ThreeViewBase {
         ThreeAssetManager.addGltf(AssetId.THREE_GLTF_BOAT, AssetUtils.GetPath('gltfs/boat.glb'));
         ThreeAssetManager.addGltf(AssetId.THREE_GLTF_LIGHTHOUSE, AssetUtils.GetPath('gltfs/lighthouse.glb'));
         ThreeAssetManager.addGltf(AssetId.THREE_GLTF_ROCKS, AssetUtils.GetPath('gltfs/rocks.glb'));
+        ThreeAssetManager.addGltf(AssetId.THREE_GLTF_TENTACLE, AssetUtils.GetPath('gltfs/tentacle.glb'));
         ThreeAssetManager.addTexture(AssetId.THREE_TEXTURE_LOGO, AssetUtils.GetPath('images/logo.webp'), {
             colorSpace: SRGBColorSpace,
         });
@@ -173,9 +178,10 @@ export default class GameThreeView extends ThreeViewBase {
             atmosphere.horn,
             atmosphere.noisyFog,
             atmosphere.lantern,
-            atmosphere.lampBeam
+            atmosphere.lampBeam,
+            atmosphere.sheen
         );
-        const boat = new BoatThreeActor(waves, atmosphere.lampBeam, atmosphere.lantern);
+        const boat = new BoatThreeActor(waves, atmosphere.lampBeam, atmosphere.lantern, atmosphere.sheen);
         const foam = new FoamThreeShader(waves, atmosphere.noisyFog, atmosphere.lampBeam, atmosphere.lantern);
         const rain = new RainThreeActor(waves, atmosphere.noisyFog, atmosphere.lampBeam, atmosphere.lantern);
         const actors: ThreeActorBase[] = [
@@ -193,8 +199,15 @@ export default class GameThreeView extends ThreeViewBase {
             ),
             new GhostsThreeActor(atmosphere.noisyFog, atmosphere.lampBeam, atmosphere.horn),
             new TornadoesThreeActor(atmosphere.noisyFog, atmosphere.lampBeam, atmosphere.horn),
+            new TentaclesThreeActor(
+                atmosphere.horn,
+                atmosphere.noisyFog,
+                atmosphere.lantern,
+                atmosphere.lampBeam,
+                atmosphere.sheen
+            ),
             new MistVeilsThreeActor(atmosphere.noisyFog, atmosphere.lampBeam, boat.lampShadow),
-            new LighthouseThreeActor(atmosphere.noisyFog),
+            new LighthouseThreeActor(atmosphere.noisyFog, atmosphere.sheen),
             new LighthouseMistThreeActor(atmosphere.noisyFog),
             new LogoThreeActor(atmosphere.noisyFog),
             rocks,
@@ -203,6 +216,9 @@ export default class GameThreeView extends ThreeViewBase {
             new BoatHullFoamThreeActor(foam),
             new BoatSinkFoamThreeActor(foam),
             new BoatSprayThreeActor(waves, foam),
+            new KrakenEyeThreeActor(atmosphere.noisyFog, foam),
+            new TentacleFoamThreeActor(foam),
+            new TentacleSprayThreeActor(waves, foam),
             boat,
             rain,
         ];

@@ -7,6 +7,7 @@ import LampBeamThreeShader from '@/shaders/threes/LampBeamThreeShader';
 import GhostLightsThreeShader from '@/shaders/threes/GhostLightsThreeShader';
 import LanternThreeShader from '@/shaders/threes/LanternThreeShader';
 import NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
+import SheenThreeShader from '@/shaders/threes/SheenThreeShader';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import { DirectionalLight, Group, HemisphereLight, type Scene } from 'three';
 import type { FolderApi } from 'tweakpane';
@@ -38,6 +39,7 @@ export default class AtmosphereThreeActor extends ThreeActorBase {
     private readonly _ghostLights: GhostLightsThreeShader;
     private readonly _noisyFog: NoisyFogThreeShader;
     private readonly _horn: HornThreeShader;
+    private readonly _sheen: SheenThreeShader;
     private readonly _light: HemisphereLight;
     private _debugLights: Group | null = null;
 
@@ -49,6 +51,7 @@ export default class AtmosphereThreeActor extends ThreeActorBase {
         this._ghostLights = this._generateGhostLights();
         this._noisyFog = this._generateNoisyFog();
         this._horn = this._generateHorn();
+        this._sheen = this._generateSheen();
         this._light = this._generateLight();
     }
 
@@ -70,6 +73,10 @@ export default class AtmosphereThreeActor extends ThreeActorBase {
 
     private _generateHorn(): HornThreeShader {
         return new HornThreeShader();
+    }
+
+    private _generateSheen(): SheenThreeShader {
+        return new SheenThreeShader(this._lampBeam, this._noisyFog);
     }
 
     private _generateLight(): HemisphereLight {
@@ -127,6 +134,7 @@ export default class AtmosphereThreeActor extends ThreeActorBase {
         this._noisyFog.update(TickerManager.elapsedTime);
         this._light.intensity = this._params.lightIntensity + StormModel.flash * this._params.flashIntensity;
         this._horn.update();
+        this._sheen.update();
     }
 
     public override dispose(): void {
@@ -153,6 +161,7 @@ export default class AtmosphereThreeActor extends ThreeActorBase {
         this._lantern.setupDebug();
         this._ghostLights.setupDebug();
         this._horn.setupDebug();
+        this._sheen.setupDebug();
     }
 
     private _setupSkyLightDebug(): void {
@@ -185,5 +194,9 @@ export default class AtmosphereThreeActor extends ThreeActorBase {
 
     public get horn(): HornThreeShader {
         return this._horn;
+    }
+
+    public get sheen(): SheenThreeShader {
+        return this._sheen;
     }
 }

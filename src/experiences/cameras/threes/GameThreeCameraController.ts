@@ -1,12 +1,15 @@
 import { CameraId } from '@/constants/CameraId';
 import { DebugSectionId } from '@/constants/DebugSectionId';
 import { GameState } from '@/constants/GameState';
+import { KrakenPhase } from '@/constants/KrakenPhase';
 import { ThreeCameraType } from '@/constants/ThreeCameraType';
 import DebugManager from '@/managers/DebugManager';
 import BoatModel from '@/models/BoatModel';
 import GameModel from '@/models/GameModel';
 import HullModel from '@/models/HullModel';
+import KrakenModel from '@/models/KrakenModel';
 import LighthouseModel from '@/models/LighthouseModel';
+import TentaclesModel from '@/models/TentaclesModel';
 import TyphoonModel from '@/models/TyphoonModel';
 import ViewpointModel from '@/models/ViewpointModel';
 import AngleUtils from '@/utils/AngleUtils';
@@ -59,6 +62,13 @@ interface GameCameraParams {
     hitShakeAmplitude: number;
     gameOverShakeDuration: number;
     gameOverShakeAmplitude: number;
+    tentacleLookHeight: number;
+    krakenLookResponse: number;
+    topHeight: number;
+    topBack: number;
+    topResponse: number;
+    seizeScale: number;
+    seizeDuration: number;
 }
 
 export default class GameThreeCameraController extends ThreeCameraControllerBase {
@@ -137,11 +147,20 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
         hitShakeAmplitude: 0.15,
         gameOverShakeDuration: 0.4,
         gameOverShakeAmplitude: 0.35,
+        tentacleLookHeight: 3,
+        krakenLookResponse: 1.5,
+        topHeight: 38,
+        topBack: 2.5,
+        topResponse: 1.2,
+        seizeScale: 0.5,
+        seizeDuration: 3,
     };
 
     private readonly _params: GameCameraParams = { ...GameThreeCameraController._DEFAULT_PARAMS };
     private readonly _lookAtPosition = new Vector3();
     private readonly _followLookPosition = new Vector3();
+    private readonly _topPosition = new Vector3();
+    private readonly _topLookPosition = new Vector3();
     private _followX = 0;
     private _followZ = 0;
     private _followHeading = 0;
@@ -151,6 +170,8 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
     private _shakeTime = 0;
     private _shakeDuration = 0;
     private _shakeAmplitude = 0;
+    private _krakenLook = 0;
+    private _topView = 0;
 
     constructor() {
         super(CameraId.THREE_GAME, GameThreeCameraController._CAMERA_OPTIONS);
@@ -205,6 +226,7 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
         this._followZ = ViewpointModel.z;
         this._followHeading = ViewpointModel.heading;
         this._driftTime = 0;
+        this._topView = 0;
         this._orbitAngle = this._getDriftAngle();
         this._aimFollowAngle();
         this._shakeDuration = 0;
@@ -334,12 +356,59 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
             this._followZ + Math.cos(angle) * cameraDistance
         );
         this._aimOrbitLook();
-        this._followLookPosition.set(this._followX + forwardX * lookAhead, 0, this._followZ + forwardZ * lookAhead);
+        this._followLookPosition.set(
+            this._followX + forwardX * lookAhead,
+            this._krakenLook,
+            this._followZ + forwardZ * lookAhead
+        );
         this._aimLighthouseApproach(approach, arrival);
         this._lookAtPosition.lerp(this._followLookPosition, lookWeight);
+        this._applyTopView();
         this._camera.position.setScalar(0);
         this._camera.lookAt(this._lookAtPosition);
         this._camera.rotateZ(roll * MathUtils.DEG2RAD);
+    }
+
+    private _updateKrakenLook(dt: number): void {
+        const target = GameModel.state === GameState.SAILING ? this._getKrakenLookHeight() : 0;
+        this._krakenLook = MathUtils.damp(this._krakenLook, target, this._params.krakenLookResponse, dt);
+    }
+
+    private _getKrakenLookHeight(): number {
+        return TentaclesModel.activeCount > 0 ? this._params.tentacleLookHeight : 0;
+    }
+
+    private _updateTopView(dt: number): void {
+        const target = this._isSeenFromAbove() ? 1 : 0;
+        this._topView = MathUtils.damp(this._topView, target, this._params.topResponse, dt);
+    }
+
+    private _isSeenFromAbove(): boolean {
+        if (GameModel.state === GameState.GAME_OVER) return KrakenModel.hasSeized;
+        return GameModel.state === GameState.SAILING && KrakenModel.phase === KrakenPhase.WATCH;
+    }
+
+    private _getTopScale(): number {
+        if (GameModel.state !== GameState.GAME_OVER) return 1;
+        const { seizeScale, seizeDuration } = this._params;
+        return MathUtils.lerp(1, seizeScale, MathUtils.smootherstep(GameModel.stateTime, 0, seizeDuration));
+    }
+
+    private _applyTopView(): void {
+        const weight = MathUtils.smootherstep(this._topView, 0, 1);
+        if (weight <= 0) return;
+        const { topHeight, topBack } = this._params;
+        const scale = this._getTopScale();
+        const lead = KrakenModel.eyeAhead * scale;
+        const forwardX = Math.sin(this._followHeading);
+        const forwardZ = Math.cos(this._followHeading);
+        const lookX = this._followX + forwardX * lead;
+        const lookZ = this._followZ + forwardZ * lead;
+        const back = topBack * scale;
+        this._topPosition.set(lookX - forwardX * back, topHeight * scale, lookZ - forwardZ * back);
+        this._topLookPosition.set(lookX, 0, lookZ);
+        this._container.position.lerp(this._topPosition, weight);
+        this._lookAtPosition.lerp(this._topLookPosition, weight);
     }
 
     private _getArrival(): number {
@@ -394,6 +463,8 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
         this._followHeading = MathUtils.damp(this._followHeading, ViewpointModel.heading, headingResponse, dt);
         const followWeight = this._getFollowWeight();
         this._driftTime += dt;
+        this._updateKrakenLook(dt);
+        this._updateTopView(dt);
         this._updateOrbitAngle();
         this._place(followWeight);
         this._applyShake(dt);
@@ -481,6 +552,17 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
         detailsFolder.addBinding(this._params, 'whirlpoolLookHeight', { min: -15, max: 5, step: 0.1 });
     }
 
+    private _setupKrakenDebug(): void {
+        const folder = DebugManager.getSectionFolder(DebugSectionId.KRAKEN, 'Camera');
+        folder.addBinding(this._params, 'tentacleLookHeight', { min: 0, max: 15, step: 0.1 });
+        folder.addBinding(this._params, 'krakenLookResponse', { min: 0.1, max: 10, step: 0.1 });
+        folder.addBinding(this._params, 'topHeight', { min: 5, max: 80, step: 0.5 });
+        folder.addBinding(this._params, 'topBack', { min: 0.1, max: 30, step: 0.1 });
+        folder.addBinding(this._params, 'topResponse', { min: 0.1, max: 10, step: 0.1 });
+        folder.addBinding(this._params, 'seizeScale', { min: 0.1, max: 1, step: 0.01 });
+        folder.addBinding(this._params, 'seizeDuration', { min: 0.1, max: 10, step: 0.1 });
+    }
+
     public setupDebug(_folder: FolderApi): void {
         this._setupMenuDebug();
         this._setupDepartureDebug();
@@ -489,5 +571,6 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
         this._setupHitDebug();
         this._setupWreckDebug();
         this._setupArrivalDebug();
+        this._setupKrakenDebug();
     }
 }

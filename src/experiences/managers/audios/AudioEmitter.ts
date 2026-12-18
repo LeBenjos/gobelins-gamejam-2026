@@ -4,6 +4,7 @@ import type { SpatialNodes } from './AudioSpatial';
 
 export default class AudioEmitter {
     private static readonly _FADE_TIME: number = 0.08;
+    private static readonly _SILENT: number = 0.001;
 
     private readonly _context: AudioContext;
     private readonly _spatial: AudioSpatial;
@@ -61,6 +62,16 @@ export default class AudioEmitter {
         this._fadeTo(0);
         this._source.stop(this._context.currentTime + AudioEmitter._FADE_TIME * 5);
         this._source = null;
+    }
+
+    public drive(volume: number, x: number, y: number, z: number): void {
+        if (volume <= AudioEmitter._SILENT) {
+            this.stop();
+            return;
+        }
+        this.setPosition(x, y, z);
+        this.setVolume(volume);
+        this.start();
     }
 
     public setPosition(x: number, y: number, z: number): void {

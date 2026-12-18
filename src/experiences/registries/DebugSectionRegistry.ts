@@ -1,3 +1,4 @@
+import { DebugStartId } from '@/constants/DebugStartId';
 import { DebugSectionId } from '@/constants/DebugSectionId';
 import { GameState } from '@/constants/GameState';
 import { ZoneId } from '@/constants/ZoneId';
@@ -9,7 +10,7 @@ export interface DebugSection {
     zone: ZoneId | null;
     isWreck: boolean;
     isHeld: boolean;
-    isNearLighthouse: boolean;
+    start: DebugStartId | null;
     folderTitles: readonly string[];
 }
 
@@ -24,7 +25,7 @@ class DebugSectionRegistry {
             zone: null,
             isWreck: false,
             isHeld: false,
-            isNearLighthouse: false,
+            start: null,
             folderTitles: [
                 'Screen',
                 'Screen colors (all screens)',
@@ -44,7 +45,7 @@ class DebugSectionRegistry {
             zone: null,
             isWreck: false,
             isHeld: true,
-            isNearLighthouse: false,
+            start: null,
             folderTitles: [],
         });
         this._add(DebugSectionId.CALIBRATION, {
@@ -54,7 +55,7 @@ class DebugSectionRegistry {
             zone: null,
             isWreck: false,
             isHeld: false,
-            isNearLighthouse: false,
+            start: null,
             folderTitles: ['Screen', 'Camera'],
         });
         this._add(DebugSectionId.SEA, {
@@ -64,7 +65,7 @@ class DebugSectionRegistry {
             zone: ZoneId.NEUTRAL,
             isWreck: false,
             isHeld: false,
-            isNearLighthouse: false,
+            start: null,
             folderTitles: [
                 'Screen',
                 'Sea',
@@ -80,6 +81,7 @@ class DebugSectionRegistry {
                 'Boat',
                 'Lamp',
                 'Deck lantern',
+                'Sheen',
                 'Wake',
                 'Hull foam',
                 'Spray',
@@ -95,7 +97,7 @@ class DebugSectionRegistry {
             zone: ZoneId.ROCKS,
             isWreck: false,
             isHeld: false,
-            isNearLighthouse: false,
+            start: null,
             folderTitles: ['Rocks', 'Foam around rocks', 'Hit on a rock'],
         });
         this._add(DebugSectionId.FOG, {
@@ -105,7 +107,7 @@ class DebugSectionRegistry {
             zone: ZoneId.FOG,
             isWreck: false,
             isHeld: false,
-            isNearLighthouse: false,
+            start: null,
             folderTitles: ['Fog', 'Mist veils', 'Lighthouse', 'Lamp'],
         });
         this._add(DebugSectionId.TYPHOON, {
@@ -115,7 +117,7 @@ class DebugSectionRegistry {
             zone: ZoneId.TYPHOON,
             isWreck: false,
             isHeld: false,
-            isNearLighthouse: false,
+            start: null,
             folderTitles: ['Whirlpools', 'Tornadoes', 'Lightning'],
         });
         this._add(DebugSectionId.GHOSTS, {
@@ -125,7 +127,7 @@ class DebugSectionRegistry {
             zone: ZoneId.GHOSTS,
             isWreck: false,
             isHeld: false,
-            isNearLighthouse: false,
+            start: null,
             folderTitles: ['Ghost ships', 'Smoke', 'Glow on the water'],
         });
         this._add(DebugSectionId.SHIPWRECK, {
@@ -135,7 +137,7 @@ class DebugSectionRegistry {
             zone: ZoneId.NEUTRAL,
             isWreck: true,
             isHeld: true,
-            isNearLighthouse: false,
+            start: null,
             folderTitles: ['Screen', 'Boat breaking', 'Debris and dust', 'Foam around the wreck', 'Camera'],
         });
         this._add(DebugSectionId.ARRIVAL, {
@@ -145,7 +147,7 @@ class DebugSectionRegistry {
             zone: null,
             isWreck: false,
             isHeld: false,
-            isNearLighthouse: true,
+            start: DebugStartId.LIGHTHOUSE,
             folderTitles: ['Camera'],
         });
         this._add(DebugSectionId.OUTRO, {
@@ -155,7 +157,7 @@ class DebugSectionRegistry {
             zone: null,
             isWreck: false,
             isHeld: true,
-            isNearLighthouse: false,
+            start: null,
             folderTitles: [],
         });
         this._add(DebugSectionId.REPAIR, {
@@ -165,8 +167,18 @@ class DebugSectionRegistry {
             zone: null,
             isWreck: false,
             isHeld: true,
-            isNearLighthouse: false,
+            start: null,
             folderTitles: ['Screen'],
+        });
+        this._add(DebugSectionId.KRAKEN, {
+            title: '13 · Kraken',
+            hint: 'The boat starts just outside the Kraken ring (300 m from the lighthouse), heading for it: sail ahead. Up to halfway (175 m), tentacles rise from the sea, rear back and slam down where the boat is heading: steer or change speed to get out of the way. At halfway, the rocks end and the camera looks down from above the boat at the eye under the water: three beats, then it opens; pull back to the minimum speed before it opens, or the tentacles drag the boat under. Meanwhile ghost ships close in around the boat: burn them away with the beam. The game starts here again on reload (?start=kraken) until another Show.',
+            state: GameState.SAILING,
+            zone: null,
+            isWreck: false,
+            isHeld: false,
+            start: DebugStartId.KRAKEN,
+            folderTitles: ['Camera', 'Tentacles', 'Tentacle foam', 'Tentacle spray', 'Kraken eye'],
         });
     }
 

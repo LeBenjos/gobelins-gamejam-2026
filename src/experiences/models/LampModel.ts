@@ -243,6 +243,7 @@ class LampModel {
     }
 
     public sink(dt: number, yaw: number, pitch: number): void {
+        this._isKeptCharged = false;
         this._charge = Math.max(0, this._charge - this._params.sinkDrainRate * dt);
         this.update(dt, yaw, pitch, 0, false);
     }
