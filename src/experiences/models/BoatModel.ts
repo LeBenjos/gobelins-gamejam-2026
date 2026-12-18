@@ -324,6 +324,10 @@ class BoatModel {
     public get maxSpeed(): number {
         return this._params.maxSpeed;
     }
+
+    public get minSpeed(): number {
+        return this._params.minSpeed;
+    }
 }
 
 export default new BoatModel();

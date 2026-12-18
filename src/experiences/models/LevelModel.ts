@@ -43,6 +43,7 @@ interface LevelParams {
     pathTurn: number;
     startClearRadius: number;
     lighthouseClearRadius: number;
+    watchClearMargin: number;
     rocksPerCell: number;
     rockGap: number;
     reef: ReefParams;
@@ -77,6 +78,7 @@ class LevelModel {
         pathTurn: 2.5,
         startClearRadius: 15,
         lighthouseClearRadius: 50,
+        watchClearMargin: 20,
         rocksPerCell: 28,
         rockGap: 0.2,
         reef: {
@@ -223,11 +225,10 @@ class LevelModel {
     }
 
     private _isRockAllowed(x: number, z: number, reach: number): boolean {
-        const { lighthouseClearRadius, startClearRadius } = this._params;
+        const { lighthouseClearRadius, watchClearMargin, startClearRadius } = this._params;
+        const clearRadius = Math.max(lighthouseClearRadius, ZoneModel.krakenWatchRadius + watchClearMargin);
         const distanceToLighthouse = Math.hypot(x - LighthouseModel.x, z - LighthouseModel.z);
-        if (distanceToLighthouse > LevelModel._RADIUS || distanceToLighthouse < lighthouseClearRadius + reach) {
-            return false;
-        }
+        if (distanceToLighthouse > LevelModel._RADIUS || distanceToLighthouse < clearRadius + reach) return false;
         if (Math.hypot(x - this.startX, z - this.startZ) < startClearRadius + reach) return false;
         return this._getDistanceToPath(x, z) >= this._getCorridorHalfWidth(x, z) + reach;
     }
@@ -413,6 +414,7 @@ class LevelModel {
         generationFolder.addBinding(this._params, 'pathTurn', { min: 0, max: 10, step: 0.1 });
         generationFolder.addBinding(this._params, 'startClearRadius', { min: 0, max: 50, step: 1 });
         generationFolder.addBinding(this._params, 'lighthouseClearRadius', { min: 0, max: 150, step: 1 });
+        generationFolder.addBinding(this._params, 'watchClearMargin', { min: 0, max: 100, step: 1 });
         generationFolder.addBinding(this._params, 'rocksPerCell', { min: 0, max: 60, step: 1 });
         generationFolder.addBinding(this._params, 'rockGap', { min: -2, max: 5, step: 0.1 });
         const reefFolder = generationFolder.addFolder({ title: 'Reef', expanded: false });

@@ -1,7 +1,9 @@
 import { GhostPhase } from '@/constants/GhostPhase';
+import { KrakenPhase } from '@/constants/KrakenPhase';
 import { ZoneId } from '@/constants/ZoneId';
 import BoatModel from '@/models/BoatModel';
 import HullModel from '@/models/HullModel';
+import KrakenModel from '@/models/KrakenModel';
 import LampModel from '@/models/LampModel';
 import ZoneModel from '@/models/ZoneModel';
 import AngleUtils from '@/utils/AngleUtils';
@@ -30,6 +32,9 @@ interface GhostsParams {
     minSpawnDistance: number;
     maxSpawnDistance: number;
     spawnAngle: number;
+    watchMinSpawnDistance: number;
+    watchMaxSpawnDistance: number;
+    watchSpawnAngle: number;
     spacing: number;
     appearDuration: number;
     huntSpeed: number;
@@ -62,6 +67,9 @@ class GhostsModel {
         minSpawnDistance: 40,
         maxSpawnDistance: 60,
         spawnAngle: 45,
+        watchMinSpawnDistance: 16,
+        watchMaxSpawnDistance: 20,
+        watchSpawnAngle: 90,
         spacing: 5,
         appearDuration: 2,
         huntSpeed: 2.2,
@@ -101,7 +109,7 @@ class GhostsModel {
 
     private _updateSpawn(dt: number): void {
         const { firstSpawnDelay, minSpawnInterval, maxSpawnInterval, minGroupSize, maxGroupSize } = this._params;
-        if (ZoneModel.currentZone !== ZoneId.GHOSTS) {
+        if (!this._isHaunted()) {
             this._spawnTime = firstSpawnDelay;
             return;
         }
@@ -115,6 +123,10 @@ class GhostsModel {
             if (!ghost) return;
             this._spawn(ghost);
         }
+    }
+
+    private _isHaunted(): boolean {
+        return ZoneModel.currentZone === ZoneId.GHOSTS || KrakenModel.phase === KrakenPhase.WATCH;
     }
 
     private _spawn(ghost: Ghost): void {
@@ -132,8 +144,13 @@ class GhostsModel {
 
     private _placeAhead(ghost: Ghost): void {
         const { minSpawnDistance, maxSpawnDistance, spawnAngle } = this._params;
-        const bearing = BoatModel.heading + MathUtils.degToRad(MathUtils.randFloatSpread(2 * spawnAngle));
-        const distance = MathUtils.randFloat(minSpawnDistance, maxSpawnDistance);
+        const { watchMinSpawnDistance, watchMaxSpawnDistance, watchSpawnAngle } = this._params;
+        const isWatched = KrakenModel.phase === KrakenPhase.WATCH;
+        const angle = isWatched ? watchSpawnAngle : spawnAngle;
+        const bearing = BoatModel.heading + MathUtils.degToRad(MathUtils.randFloatSpread(2 * angle));
+        const distance = isWatched
+            ? MathUtils.randFloat(watchMinSpawnDistance, watchMaxSpawnDistance)
+            : MathUtils.randFloat(minSpawnDistance, maxSpawnDistance);
         ghost.x = BoatModel.x + Math.sin(bearing) * distance;
         ghost.z = BoatModel.z + Math.cos(bearing) * distance;
     }
@@ -277,6 +294,9 @@ class GhostsModel {
         ghostsFolder.addBinding(this._params, 'minSpawnDistance', { min: 5, max: 150, step: 1 });
         ghostsFolder.addBinding(this._params, 'maxSpawnDistance', { min: 5, max: 150, step: 1 });
         ghostsFolder.addBinding(this._params, 'spawnAngle', { min: 0, max: 180, step: 1 });
+        ghostsFolder.addBinding(this._params, 'watchMinSpawnDistance', { min: 5, max: 150, step: 1 });
+        ghostsFolder.addBinding(this._params, 'watchMaxSpawnDistance', { min: 5, max: 150, step: 1 });
+        ghostsFolder.addBinding(this._params, 'watchSpawnAngle', { min: 0, max: 180, step: 1 });
         ghostsFolder.addBinding(this._params, 'spacing', { min: 0, max: 20, step: 0.5 });
         ghostsFolder.addBinding(this._params, 'appearDuration', { min: 0.1, max: 10, step: 0.1 });
         ghostsFolder.addBinding(this._params, 'huntSpeed', { min: 0, max: 10, step: 0.1 });

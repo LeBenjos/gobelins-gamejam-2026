@@ -6,6 +6,7 @@ import TickerManager from '@/managers/TickerManager';
 import GameModel from '@/models/GameModel';
 import HornModel from '@/models/HornModel';
 import HullModel from '@/models/HullModel';
+import KrakenModel from '@/models/KrakenModel';
 import LampModel from '@/models/LampModel';
 import LighthouseModel from '@/models/LighthouseModel';
 import StormModel from '@/models/StormModel';
@@ -31,6 +32,7 @@ interface LedParams {
     overloadBlinkRate: number;
     criticalGain: number;
     criticalRate: number;
+    krakenEyeGain: number;
     hitDuration: number;
     gameOverFade: number;
     rainInterval: number;
@@ -81,6 +83,7 @@ class LedManager {
         overloadBlinkRate: 1.25,
         criticalGain: 0.4,
         criticalRate: 1,
+        krakenEyeGain: 1,
         hitDuration: 0.6,
         gameOverFade: 3,
         rainInterval: 0.1,
@@ -199,6 +202,12 @@ class LedManager {
         this._addEvent(lightColor, LampModel.overload * heatGain);
         this._addOverload();
         this._addCritical();
+        this._addKrakenEye();
+    }
+
+    private _addKrakenEye(): void {
+        const glare = Math.max(KrakenModel.eyeOpenness, KrakenModel.eyePulse);
+        this._addEvent(this._params.dangerColor, glare * this._params.krakenEyeGain);
     }
 
     private _addOverload(): void {
@@ -351,6 +360,7 @@ class LedManager {
         folder.addBinding(this._params, 'overloadBlinkRate', { min: 0.5, max: 10, step: 0.1 });
         folder.addBinding(this._params, 'criticalGain', { min: 0, max: 2, step: 0.01 });
         folder.addBinding(this._params, 'criticalRate', { min: 0.2, max: 4, step: 0.05 });
+        folder.addBinding(this._params, 'krakenEyeGain', { min: 0, max: 2, step: 0.01 });
         folder.addBinding(this._params, 'hitDuration', { min: 0.1, max: 3, step: 0.05 });
         folder.addBinding(this._params, 'gameOverFade', { min: 0.5, max: 10, step: 0.1 });
     }

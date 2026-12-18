@@ -16,11 +16,13 @@ import BoatModel from '@/models/BoatModel';
 import GameModel from '@/models/GameModel';
 import HornModel from '@/models/HornModel';
 import HullModel from '@/models/HullModel';
+import KrakenModel from '@/models/KrakenModel';
 import LampModel from '@/models/LampModel';
 import LevelModel from '@/models/LevelModel';
 import LighthouseModel from '@/models/LighthouseModel';
 import RocksModel from '@/models/RocksModel';
 import StormModel from '@/models/StormModel';
+import TentaclesModel, { type Tentacle } from '@/models/TentaclesModel';
 import TyphoonModel from '@/models/TyphoonModel';
 import ViewpointModel from '@/models/ViewpointModel';
 import MusicRegistry from '@/registries/MusicRegistry';
@@ -90,6 +92,9 @@ interface AudioManagerParams {
     thunderBase: number;
     thunderStorm: number;
     impactMinInterval: number;
+    krakenBeatRate: number;
+    krakenBeatCutoff: number;
+    krakenGrowlRate: number;
     calibrationEngineLevel: number;
     progressWeight: number;
     damageWeight: number;
@@ -114,6 +119,7 @@ class AudioManager {
         [GameState.OUTRO]: null,
         [GameState.GAME_OVER]: null,
     };
+    private static readonly _SLAM_REACH: number = 0.5;
     private static readonly _THUNDER_IDS: readonly SoundId[] = [
         SoundId.THUNDER_1,
         SoundId.THUNDER_2,
@@ -142,6 +148,9 @@ class AudioManager {
         thunderBase: 0.55,
         thunderStorm: 0.45,
         impactMinInterval: 0.3,
+        krakenBeatRate: 0.5,
+        krakenBeatCutoff: 500,
+        krakenGrowlRate: 0.6,
         calibrationEngineLevel: 0.5,
         progressWeight: 0.7,
         damageWeight: 1,
@@ -283,6 +292,9 @@ class AudioManager {
         LampModel.onOverload.add(this._onLampOverload);
         LampModel.onRecover.add(this._onLampRecover);
         TyphoonModel.onSwallow.add(this._onWhirlpoolSwallow);
+        TentaclesModel.onSlam.add(this._onTentacleSlam);
+        KrakenModel.onEyeBeat.add(this._onKrakenBeat);
+        KrakenModel.onEyeOpen.add(this._onKrakenEyeOpen);
     }
 
     private _removeCallbacks(): void {
@@ -297,6 +309,9 @@ class AudioManager {
         LampModel.onOverload.remove(this._onLampOverload);
         LampModel.onRecover.remove(this._onLampRecover);
         TyphoonModel.onSwallow.remove(this._onWhirlpoolSwallow);
+        TentaclesModel.onSlam.remove(this._onTentacleSlam);
+        KrakenModel.onEyeBeat.remove(this._onKrakenBeat);
+        KrakenModel.onEyeOpen.remove(this._onKrakenEyeOpen);
     }
 
     private readonly _onUserInput = (): void => {
@@ -339,6 +354,22 @@ class AudioManager {
 
     private readonly _onWhirlpoolSwallow = (index: number): void => {
         this.playAt(SoundId.WHIRLPOOL_SWALLOW, TyphoonModel.getWhirlpoolX(index), 0, TyphoonModel.getWhirlpoolZ(index));
+    };
+
+    private readonly _onTentacleSlam = (tentacle: Readonly<Tentacle>): void => {
+        const reach = tentacle.length * AudioManager._SLAM_REACH;
+        const x = tentacle.x + Math.sin(tentacle.heading) * reach;
+        const z = tentacle.z + Math.cos(tentacle.heading) * reach;
+        this.playAt(SoundId.WHIRLPOOL_SWALLOW, x, 0, z);
+    };
+
+    private readonly _onKrakenBeat = (): void => {
+        const { krakenBeatRate, krakenBeatCutoff } = this._params;
+        this.play(this._thunders.next(), { rate: krakenBeatRate, cutoff: krakenBeatCutoff });
+    };
+
+    private readonly _onKrakenEyeOpen = (): void => {
+        this.play(SoundId.WHALE_2, { rate: this._params.krakenGrowlRate });
     };
 
     public beginLoad(): void {
@@ -590,6 +621,9 @@ class AudioManager {
         weatherFolder.addBinding(this._params, 'thunderBase', { min: 0, max: 2, step: 0.01 });
         weatherFolder.addBinding(this._params, 'thunderStorm', { min: 0, max: 2, step: 0.01 });
         weatherFolder.addBinding(this._params, 'calibrationEngineLevel', { min: 0, max: 1, step: 0.01 });
+        weatherFolder.addBinding(this._params, 'krakenBeatRate', { min: 0.25, max: 2, step: 0.01 });
+        weatherFolder.addBinding(this._params, 'krakenBeatCutoff', { min: 100, max: 20000, step: 10 });
+        weatherFolder.addBinding(this._params, 'krakenGrowlRate', { min: 0.25, max: 2, step: 0.01 });
     }
 
     public get intensity(): number {

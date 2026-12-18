@@ -1,6 +1,7 @@
 import { AxisButtonKey } from '@/constants/AxisButtonKey';
 import { AxisGamepadId } from '@/constants/AxisGamepadId';
 import { DebugSectionId } from '@/constants/DebugSectionId';
+import { DebugStartId } from '@/constants/DebugStartId';
 import { GameState } from '@/constants/GameState';
 import { InputDevice } from '@/constants/InputDevice';
 import { RecordStep } from '@/constants/RecordStep';
@@ -16,12 +17,14 @@ import GameModel from '@/models/GameModel';
 import GhostsModel from '@/models/GhostsModel';
 import HornModel from '@/models/HornModel';
 import HullModel from '@/models/HullModel';
+import KrakenModel from '@/models/KrakenModel';
 import LampModel from '@/models/LampModel';
 import LevelModel, { type LevelPoint } from '@/models/LevelModel';
 import LighthouseModel from '@/models/LighthouseModel';
 import RecordModel, { type RecordRow } from '@/models/RecordModel';
 import RocksModel from '@/models/RocksModel';
 import StormModel from '@/models/StormModel';
+import TentaclesModel from '@/models/TentaclesModel';
 import TornadoesModel from '@/models/TornadoesModel';
 import TutorialModel from '@/models/TutorialModel';
 import TyphoonModel from '@/models/TyphoonModel';
@@ -47,8 +50,14 @@ class GameManager {
     private static readonly _SEED_RANGE: number = 2 ** 32;
     private static readonly _ZONE_SEARCH_PARAM: string = 'zone';
     private static readonly _START_SEARCH_PARAM: string = 'start';
-    private static readonly _ARRIVAL_START_LEAD: number = 20;
-    private static readonly _LIGHTHOUSE_START: string = 'lighthouse';
+    private static readonly _START_LEAD: number = 20;
+    private static readonly _START_SECTION_IDS: ReadonlyMap<DebugStartId, DebugSectionId> = new Map<
+        DebugStartId,
+        DebugSectionId
+    >([
+        [DebugStartId.LIGHTHOUSE, DebugSectionId.ARRIVAL],
+        [DebugStartId.KRAKEN, DebugSectionId.KRAKEN],
+    ]);
     private static readonly _FORCED_ZONE_SHORTCUTS: readonly ForcedZoneShortcut[] = [
         { keys: [KeyboardCode.SHIFT_LEFT, KeyboardCode.DIGIT_0], zone: null },
         { keys: [KeyboardCode.SHIFT_LEFT, KeyboardCode.DIGIT_1], zone: ZoneId.NEUTRAL },
@@ -100,7 +109,7 @@ class GameManager {
 
     public start(): void {
         this._resetModels(this._getRunSeed(), GameState.MENU);
-        if (DebugManager.isActive && this._readUrlStart()) this._onDebugSectionShow(DebugSectionId.ARRIVAL);
+        if (DebugManager.isActive) this._showUrlStart();
         this._isRunning = true;
     }
 
@@ -124,17 +133,18 @@ class GameManager {
         return zone;
     }
 
-    private _readUrlStart(): boolean {
+    private _showUrlStart(): void {
         const value = new URLSearchParams(window.location.search).get(GameManager._START_SEARCH_PARAM);
-        if (value === null) return false;
-        if (value !== GameManager._LIGHTHOUSE_START)
-            throw new Error(`[GameManager]: the start '${value}' does not exist`);
-        return true;
+        if (value === null) return;
+        const start = Object.values(DebugStartId).find((id) => id === value.toUpperCase());
+        const sectionId = start ? GameManager._START_SECTION_IDS.get(start) : undefined;
+        if (!sectionId) throw new Error(`[GameManager]: the start '${value}' does not exist`);
+        this._onDebugSectionShow(sectionId);
     }
 
-    private _writeUrlStart(isNearLighthouse: boolean): void {
+    private _writeUrlStart(start: DebugStartId | null): void {
         const url = new URL(window.location.href);
-        if (isNearLighthouse) url.searchParams.set(GameManager._START_SEARCH_PARAM, GameManager._LIGHTHOUSE_START);
+        if (start) url.searchParams.set(GameManager._START_SEARCH_PARAM, start.toLowerCase());
         else url.searchParams.delete(GameManager._START_SEARCH_PARAM);
         window.history.replaceState(null, '', url);
     }
@@ -165,6 +175,8 @@ class GameManager {
         HornModel.reset();
         GhostsModel.reset();
         TornadoesModel.reset();
+        KrakenModel.reset();
+        TentaclesModel.reset();
         TutorialModel.reset();
         RecordModel.reset();
         GameModel.reset(state);
@@ -230,6 +242,8 @@ class GameManager {
         );
         GhostsModel.update(dt);
         TornadoesModel.update(dt);
+        KrakenModel.update(dt);
+        TentaclesModel.update(dt);
     }
 
     private _hasController(): boolean {
@@ -248,6 +262,8 @@ class GameManager {
         LighthouseModel.update();
         GhostsModel.dismiss(dt);
         TornadoesModel.dismiss(dt);
+        KrakenModel.dismiss(dt);
+        TentaclesModel.dismiss(dt);
     }
 
     private _dockBoat(dt: number): void {
@@ -269,12 +285,15 @@ class GameManager {
         LampModel.sink(dt, GyroDynamoManager.yaw, GyroDynamoManager.pitch);
         GhostsModel.dismiss(dt);
         TornadoesModel.dismiss(dt);
+        KrakenModel.drag(dt);
+        TentaclesModel.drag(dt);
         if (this._isHoldingScreen) return;
         if (GameModel.stateTime >= this._params.gameOverDuration) this._resetModels(this._getRunSeed(), GameState.MENU);
     }
 
-    private _moveBoatNearLighthouse(): void {
-        const distance = LighthouseModel.approachRadius + GameManager._ARRIVAL_START_LEAD;
+    private _moveBoatTo(start: DebugStartId): void {
+        const radius = start === DebugStartId.KRAKEN ? ZoneModel.krakenRadius : LighthouseModel.approachRadius;
+        const distance = radius + GameManager._START_LEAD;
         LevelModel.getPathPoint(LevelModel.radius - distance, this._arrivalPoint);
         const { x, z } = this._arrivalPoint;
         BoatModel.reset(x, z, Math.atan2(LighthouseModel.x - x, LighthouseModel.z - z));
@@ -305,15 +324,15 @@ class GameManager {
     };
 
     private _approachLighthouse(): void {
-        if (GameModel.state === GameState.SAILING) this._moveBoatNearLighthouse();
+        if (GameModel.state === GameState.SAILING) this._moveBoatTo(DebugStartId.LIGHTHOUSE);
     }
 
     private readonly _onDebugSectionShow = (sectionId: DebugSectionId): void => {
-        const { state, zone, isWreck, isHeld, isNearLighthouse } = DebugSectionRegistry.get(sectionId);
+        const { state, zone, isWreck, isHeld, start } = DebugSectionRegistry.get(sectionId);
         ZoneModel.setForcedZone(zone);
         this._resetModels(LevelModel.seed, state);
-        if (isNearLighthouse) this._moveBoatNearLighthouse();
-        this._writeUrlStart(isNearLighthouse);
+        if (start) this._moveBoatTo(start);
+        this._writeUrlStart(start);
         if (state === GameState.SAILING) this._protectRun();
         if (isWreck) HullModel.wreck();
         this._isHoldingScreen = isHeld;
@@ -493,6 +512,8 @@ class GameManager {
         TyphoonModel.setupDebug(debugFolder);
         GhostsModel.setupDebug(debugFolder);
         TornadoesModel.setupDebug(debugFolder);
+        KrakenModel.setupDebug(debugFolder);
+        TentaclesModel.setupDebug(debugFolder);
         ZoneModel.setupDebug(debugFolder);
         HornModel.setupDebug(debugFolder);
         LampModel.setupDebug(debugFolder);

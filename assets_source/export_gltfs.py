@@ -25,6 +25,9 @@ ROCK_VOXELS = 10
 ROCK_DEBRIS_SHARE = 0.35
 ROCK_BASE_SINK = 3
 WELD_DISTANCE = 1e-4
+TENTACLE_FRAME = 1
+TENTACLE_TRIANGLES = 6000
+TENTACLE_SLICES = 10
 
 
 def get_object(name):
@@ -392,6 +395,46 @@ def copy_rock(name):
     return copy
 
 
+def get_tentacle_frame(points):
+    center = points.mean(0)
+    _, _, axes = np.linalg.svd(points - center, full_matrices=False)
+    along = (points - center) @ axes[0]
+    across = (points - center) @ axes[1:].T
+    slice_size = np.ptp(along) / TENTACLE_SLICES
+    base = along < along.min() + slice_size
+    tip = along > along.max() - slice_size
+    if np.ptp(across[base], 0).max() < np.ptp(across[tip], 0).max():
+        along, axes[0] = -along, -axes[0]
+        base = along < along.min() + slice_size
+    sucker_side = np.zeros(2)
+    for start in np.arange(along.min(), along.max(), slice_size):
+        piece = across[(along >= start) & (along < start + slice_size)]
+        if len(piece) > 0:
+            sucker_side += piece.mean(0) - (piece.min(0) + piece.max(0)) / 2
+    sucker_direction = Vector(axes[1:].T @ sucker_side).normalized()
+    up = Vector(axes[0])
+    y_axis = -sucker_direction
+    x_axis = y_axis.cross(up)
+    world_from_asset = Matrix((x_axis, y_axis, up)).transposed().to_4x4()
+    base_across = across[base].min(0) + np.ptp(across[base], 0) / 2
+    world_from_asset.translation = Vector(center + axes[0] * along.min() + axes[1:].T @ base_across)
+    return world_from_asset.inverted()
+
+
+def copy_tentacle(name):
+    source = get_object(name)
+    bpy.context.scene.frame_set(TENTACLE_FRAME)
+    evaluated = source.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    copy = bpy.data.objects.new(name, bpy.data.meshes.new_from_object(evaluated))
+    copy.data.transform(source.matrix_world)
+    copy.data.transform(get_tentacle_frame(get_coordinates(copy.data)))
+    decimate = copy.modifiers.new('Decimate', 'DECIMATE')
+    decimate.ratio = TENTACLE_TRIANGLES / get_triangle_count(copy.data)
+    apply_modifier(copy, decimate)
+    copy.data.shade_smooth()
+    return copy
+
+
 def export(file_name, copies, extras=False):
     for blender_object in bpy.data.objects:
         blender_object.select_set(False)
@@ -453,3 +496,5 @@ export(
 
 rock_names = sorted(blender_object.name for blender_object in get_object('Rochers1').users_collection[0].objects)
 export('rocks.glb', [copy_rock(name) for name in rock_names], extras=True)
+
+export('tentacle.glb', [copy_tentacle('Tentacule')])
