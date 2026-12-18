@@ -122,9 +122,8 @@ class KrakenModel {
     }
 
     private _watchBoat(): void {
-        const { reactionTime, speedMargin } = this._params;
-        if (this._hasSeized || this._eyeTime < reactionTime) return;
-        if (BoatModel.speed > BoatModel.minSpeed + speedMargin) this._seize();
+        if (this._hasSeized || this._eyeTime < this._params.reactionTime) return;
+        if (BoatModel.speed > this.speedLimit) this._seize();
     }
 
     private _seize(): void {
@@ -256,6 +255,10 @@ class KrakenModel {
 
     public get eyeZ(): number {
         return this._eyeZ;
+    }
+
+    public get speedLimit(): number {
+        return BoatModel.minSpeed + this._params.speedMargin;
     }
 
     public get eyeAhead(): number {

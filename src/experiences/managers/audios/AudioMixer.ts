@@ -77,6 +77,14 @@ export default class AudioMixer {
             uiGain: 1,
             fadeDuration: 1,
         },
+        [AudioSnapshotId.KRAKEN_WATCH]: {
+            cutoff: 20000,
+            musicGain: 0.4,
+            ambienceGain: 0.6,
+            sfxGain: 1,
+            uiGain: 1,
+            fadeDuration: 2.5,
+        },
     };
 
     private readonly _params: AudioMixerParams = { ...AudioMixer._DEFAULT_PARAMS };
