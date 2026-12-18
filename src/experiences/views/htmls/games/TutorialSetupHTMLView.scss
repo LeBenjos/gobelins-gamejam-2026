@@ -28,8 +28,8 @@ body {
                 position: absolute;
                 top: toVw(740px);
                 left: 50%;
-                width: toVw(4510px);
-                aspect-ratio: 2000 / 713;
+                width: toVw(2729px);
+                aspect-ratio: 1210 / 713;
                 background: getAssetUrl('images/setup-controller.webp') center / contain no-repeat;
                 transform: translateX(-50%);
             }
