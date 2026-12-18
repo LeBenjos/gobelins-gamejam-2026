@@ -1,7 +1,9 @@
 import { GameState } from '@/constants/GameState';
+import { KrakenPhase } from '@/constants/KrakenPhase';
 import { ZoneId } from '@/constants/ZoneId';
 import BoatModel from '@/models/BoatModel';
 import GameModel from '@/models/GameModel';
+import KrakenModel from '@/models/KrakenModel';
 import StormModel from '@/models/StormModel';
 import ZoneModel from '@/models/ZoneModel';
 import AngleUtils from '@/utils/AngleUtils';
@@ -22,6 +24,9 @@ interface LampParams {
     distanceResponse: number;
     nearSpotRadius: number;
     farSpotRadius: number;
+    watchTargetDistance: number;
+    watchSpotRadius: number;
+    watchResponse: number;
     reachMargin: number;
     spillRatio: number;
     swayAngle: number;
@@ -77,6 +82,9 @@ class LampModel {
         distanceResponse: 3,
         nearSpotRadius: 6,
         farSpotRadius: 6,
+        watchTargetDistance: 14,
+        watchSpotRadius: 8,
+        watchResponse: 2,
         reachMargin: 0.4,
         spillRatio: 1.8,
         swayAngle: 0.7,
@@ -112,6 +120,7 @@ class LampModel {
     private _angle = 0;
     private _distance = 0;
     private _isAimed = false;
+    private _watch = 0;
     private _overload = 0;
     private _isOverloaded = false;
     private _isKeptCharged = false;
@@ -128,6 +137,7 @@ class LampModel {
     public reset(): void {
         this._charge = this._params.startCharge;
         this._isAimed = false;
+        this._watch = 0;
         this._overload = 0;
         this._isOverloaded = false;
         this._isKeptCharged = false;
@@ -205,13 +215,19 @@ class LampModel {
     }
 
     private _getAimDistance(pitch: number): number {
-        const { minPitch, maxPitch, minTargetDistance } = this._params;
+        const { minPitch, maxPitch, minTargetDistance, watchTargetDistance } = this._params;
         const pitchRatio = MathUtils.clamp(
             (pitch - minPitch * MathUtils.DEG2RAD) / ((maxPitch - minPitch) * MathUtils.DEG2RAD),
             0,
             1
         );
-        return MathUtils.lerp(minTargetDistance, this._getMaxTargetDistance(), pitchRatio);
+        const distance = MathUtils.lerp(minTargetDistance, this._getMaxTargetDistance(), pitchRatio);
+        return MathUtils.lerp(distance, watchTargetDistance, this._watch);
+    }
+
+    private _updateWatch(dt: number): void {
+        const target = KrakenModel.phase === KrakenPhase.WATCH ? 1 : 0;
+        this._watch = MathUtils.damp(this._watch, target, this._params.watchResponse, dt);
     }
 
     private _getRelativeAngle(angle: number): number {
@@ -252,6 +268,7 @@ class LampModel {
         this.updateCharge(dt, crankSpeed);
         this._updateRecalibration(isCalibrating);
         this._updatePivot();
+        this._updateWatch(dt);
         this._updateAim(dt, yaw, pitch);
         this._updateSway(dt, crankSpeed);
         this._updateFlicker(dt);
@@ -314,6 +331,9 @@ class LampModel {
         lampFolder.addBinding(this._params, 'distanceResponse', { min: 0.5, max: 30, step: 0.5 });
         lampFolder.addBinding(this._params, 'nearSpotRadius', { min: 0.5, max: 20, step: 0.5 });
         lampFolder.addBinding(this._params, 'farSpotRadius', { min: 0.5, max: 20, step: 0.5 });
+        lampFolder.addBinding(this._params, 'watchTargetDistance', { min: 2, max: 50, step: 0.5 });
+        lampFolder.addBinding(this._params, 'watchSpotRadius', { min: 0.5, max: 20, step: 0.5 });
+        lampFolder.addBinding(this._params, 'watchResponse', { min: 0.1, max: 10, step: 0.1 });
         lampFolder.addBinding(this._params, 'reachMargin', { min: 0, max: 2, step: 0.05 });
         lampFolder.addBinding(this._params, 'spillRatio', { min: 1, max: 4, step: 0.05 });
         lampFolder.addBinding(this._params, 'swayAngle', { min: 0, max: 5, step: 0.05 });
@@ -402,7 +422,8 @@ class LampModel {
     }
 
     public get spotRadius(): number {
-        return MathUtils.lerp(this._params.nearSpotRadius, this._params.farSpotRadius, this.focus);
+        const { nearSpotRadius, farSpotRadius, watchSpotRadius } = this._params;
+        return MathUtils.lerp(MathUtils.lerp(nearSpotRadius, farSpotRadius, this.focus), watchSpotRadius, this._watch);
     }
 
     public get reach(): number {

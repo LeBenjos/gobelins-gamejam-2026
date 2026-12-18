@@ -32,8 +32,10 @@ interface GhostsParams {
     minSpawnDistance: number;
     maxSpawnDistance: number;
     spawnAngle: number;
-    watchMinSpawnDistance: number;
-    watchMaxSpawnDistance: number;
+    watchViewAhead: number;
+    watchViewSide: number;
+    watchMinSpawnMargin: number;
+    watchMaxSpawnMargin: number;
     watchSpawnAngle: number;
     spacing: number;
     appearDuration: number;
@@ -49,6 +51,7 @@ interface GhostsParams {
     beamTolerance: number;
     minLampPower: number;
     dissolveDuration: number;
+    watchDissolveDuration: number;
     exposureRecovery: number;
     exposureSlowdown: number;
 }
@@ -67,8 +70,10 @@ class GhostsModel {
         minSpawnDistance: 40,
         maxSpawnDistance: 60,
         spawnAngle: 45,
-        watchMinSpawnDistance: 16,
-        watchMaxSpawnDistance: 20,
+        watchViewAhead: 18,
+        watchViewSide: 22,
+        watchMinSpawnMargin: 3,
+        watchMaxSpawnMargin: 5,
         watchSpawnAngle: 90,
         spacing: 5,
         appearDuration: 2,
@@ -84,6 +89,7 @@ class GhostsModel {
         beamTolerance: 3,
         minLampPower: 0.3,
         dissolveDuration: 2.5,
+        watchDissolveDuration: 1.2,
         exposureRecovery: 0.5,
         exposureSlowdown: 0.8,
     };
@@ -143,16 +149,25 @@ class GhostsModel {
     }
 
     private _placeAhead(ghost: Ghost): void {
-        const { minSpawnDistance, maxSpawnDistance, spawnAngle } = this._params;
-        const { watchMinSpawnDistance, watchMaxSpawnDistance, watchSpawnAngle } = this._params;
+        const { minSpawnDistance, maxSpawnDistance, spawnAngle, watchSpawnAngle } = this._params;
         const isWatched = KrakenModel.phase === KrakenPhase.WATCH;
         const angle = isWatched ? watchSpawnAngle : spawnAngle;
-        const bearing = BoatModel.heading + MathUtils.degToRad(MathUtils.randFloatSpread(2 * angle));
+        const relativeBearing = MathUtils.degToRad(MathUtils.randFloatSpread(2 * angle));
+        const bearing = BoatModel.heading + relativeBearing;
         const distance = isWatched
-            ? MathUtils.randFloat(watchMinSpawnDistance, watchMaxSpawnDistance)
+            ? this._getOffViewDistance(relativeBearing)
             : MathUtils.randFloat(minSpawnDistance, maxSpawnDistance);
         ghost.x = BoatModel.x + Math.sin(bearing) * distance;
         ghost.z = BoatModel.z + Math.cos(bearing) * distance;
+    }
+
+    private _getOffViewDistance(relativeBearing: number): number {
+        const { watchViewAhead, watchViewSide, watchMinSpawnMargin, watchMaxSpawnMargin } = this._params;
+        const side = Math.abs(Math.sin(relativeBearing));
+        const ahead = Math.cos(relativeBearing);
+        const toSide = side > 0 ? watchViewSide / side : Infinity;
+        const toTop = ahead > 0 ? watchViewAhead / ahead : Infinity;
+        return Math.min(toSide, toTop) + MathUtils.randFloat(watchMinSpawnMargin, watchMaxSpawnMargin);
     }
 
     private _isCrowded(ghost: Ghost): boolean {
@@ -186,10 +201,16 @@ class GhostsModel {
 
     private _updateExposure(ghost: Ghost, dt: number): void {
         if (ghost.phase === GhostPhase.VANISH) return;
-        const { dissolveDuration, exposureRecovery } = this._params;
-        const change = this._isLit(ghost) ? ghost.presence / dissolveDuration : -exposureRecovery;
+        const change = this._isLit(ghost)
+            ? ghost.presence / this._getDissolveDuration()
+            : -this._params.exposureRecovery;
         ghost.exposure = MathUtils.clamp(ghost.exposure + change * dt, 0, 1);
         if (ghost.exposure >= 1) this._setPhase(ghost, GhostPhase.VANISH);
+    }
+
+    private _getDissolveDuration(): number {
+        const { dissolveDuration, watchDissolveDuration } = this._params;
+        return KrakenModel.phase === KrakenPhase.WATCH ? watchDissolveDuration : dissolveDuration;
     }
 
     private _isOutOfLampReach(ghost: Ghost): boolean {
@@ -294,8 +315,10 @@ class GhostsModel {
         ghostsFolder.addBinding(this._params, 'minSpawnDistance', { min: 5, max: 150, step: 1 });
         ghostsFolder.addBinding(this._params, 'maxSpawnDistance', { min: 5, max: 150, step: 1 });
         ghostsFolder.addBinding(this._params, 'spawnAngle', { min: 0, max: 180, step: 1 });
-        ghostsFolder.addBinding(this._params, 'watchMinSpawnDistance', { min: 5, max: 150, step: 1 });
-        ghostsFolder.addBinding(this._params, 'watchMaxSpawnDistance', { min: 5, max: 150, step: 1 });
+        ghostsFolder.addBinding(this._params, 'watchViewAhead', { min: 5, max: 100, step: 0.5 });
+        ghostsFolder.addBinding(this._params, 'watchViewSide', { min: 5, max: 100, step: 0.5 });
+        ghostsFolder.addBinding(this._params, 'watchMinSpawnMargin', { min: 0, max: 20, step: 0.5 });
+        ghostsFolder.addBinding(this._params, 'watchMaxSpawnMargin', { min: 0, max: 20, step: 0.5 });
         ghostsFolder.addBinding(this._params, 'watchSpawnAngle', { min: 0, max: 180, step: 1 });
         ghostsFolder.addBinding(this._params, 'spacing', { min: 0, max: 20, step: 0.5 });
         ghostsFolder.addBinding(this._params, 'appearDuration', { min: 0.1, max: 10, step: 0.1 });
@@ -311,6 +334,7 @@ class GhostsModel {
         ghostsFolder.addBinding(this._params, 'beamTolerance', { min: 0, max: 30, step: 0.5 });
         ghostsFolder.addBinding(this._params, 'minLampPower', { min: 0, max: 1, step: 0.01 });
         ghostsFolder.addBinding(this._params, 'dissolveDuration', { min: 0.1, max: 10, step: 0.1 });
+        ghostsFolder.addBinding(this._params, 'watchDissolveDuration', { min: 0.1, max: 10, step: 0.1 });
         ghostsFolder.addBinding(this._params, 'exposureRecovery', { min: 0, max: 5, step: 0.05 });
         ghostsFolder.addBinding(this._params, 'exposureSlowdown', { min: 0, max: 1, step: 0.05 });
     }
