@@ -11,6 +11,7 @@ import LighthouseModel from '@/models/LighthouseModel';
 import ZoneModel from '@/models/ZoneModel';
 import LighthouseLightThreeShader from '@/shaders/threes/LighthouseLightThreeShader';
 import type NoisyFogThreeShader from '@/shaders/threes/NoisyFogThreeShader';
+import type SheenThreeShader from '@/shaders/threes/SheenThreeShader';
 import ThreeGltfActorBase from '@/views/threes/bases/actors/ThreeGltfActorBase';
 import {
     AdditiveBlending,
@@ -105,6 +106,7 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
     };
 
     private readonly _noisyFog: NoisyFogThreeShader;
+    private readonly _sheen: SheenThreeShader;
     private readonly _light: LighthouseLightThreeShader;
     private readonly _towerMaterial: ToonThreeMaterial;
     private readonly _tower: Mesh;
@@ -132,9 +134,10 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
     private _litWeight = 0;
     private _power = 1;
 
-    constructor(noisyFog: NoisyFogThreeShader) {
+    constructor(noisyFog: NoisyFogThreeShader, sheen: SheenThreeShader) {
         super(AssetId.THREE_GLTF_LIGHTHOUSE);
         this._noisyFog = noisyFog;
+        this._sheen = sheen;
         this._light = this._generateLight();
         this._towerMaterial = this._generateTowerMaterial();
         this._tower = this._generateTower();
@@ -190,7 +193,10 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
         const material = new ToonThreeMaterial(LighthouseThreeActor._DEFAULT_TOWER_MATERIAL_PARAMETERS);
         const light = material.getBandedLightNode(this._light.getLightNode(positionWorld, normalWorld));
         const lit = diffuseColor.rgb.mul(light).mul(this._light.intensity);
-        const glow = lit.add(this._light.getRimNode(positionWorld, normalWorld)).mul(this._light.getRevealNode());
+        const glow = lit
+            .add(this._light.getRimNode(positionWorld, normalWorld))
+            .add(this._sheen.getSheenNode(positionWorld))
+            .mul(this._light.getRevealNode());
         material.outputNode = vec4(output.rgb.add(glow), output.a);
         return material;
     }
@@ -202,7 +208,10 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
     }
 
     private _generateRockMaterial(): ToonThreeMaterial {
-        return new ToonThreeMaterial(LighthouseThreeActor._DEFAULT_ROCK_MATERIAL_PARAMETERS);
+        const material = new ToonThreeMaterial(LighthouseThreeActor._DEFAULT_ROCK_MATERIAL_PARAMETERS);
+        const sheen = this._sheen.getSheenNode(positionWorld).mul(this._light.getRevealNode());
+        material.outputNode = vec4(output.rgb.add(sheen), output.a);
+        return material;
     }
 
     private _generateRock(): Mesh {

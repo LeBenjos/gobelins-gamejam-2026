@@ -173,9 +173,10 @@ export default class GameThreeView extends ThreeViewBase {
             atmosphere.horn,
             atmosphere.noisyFog,
             atmosphere.lantern,
-            atmosphere.lampBeam
+            atmosphere.lampBeam,
+            atmosphere.sheen
         );
-        const boat = new BoatThreeActor(waves, atmosphere.lampBeam, atmosphere.lantern);
+        const boat = new BoatThreeActor(waves, atmosphere.lampBeam, atmosphere.lantern, atmosphere.sheen);
         const foam = new FoamThreeShader(waves, atmosphere.noisyFog, atmosphere.lampBeam, atmosphere.lantern);
         const rain = new RainThreeActor(waves, atmosphere.noisyFog, atmosphere.lampBeam, atmosphere.lantern);
         const actors: ThreeActorBase[] = [
@@ -194,7 +195,7 @@ export default class GameThreeView extends ThreeViewBase {
             new GhostsThreeActor(atmosphere.noisyFog, atmosphere.lampBeam, atmosphere.horn),
             new TornadoesThreeActor(atmosphere.noisyFog, atmosphere.lampBeam, atmosphere.horn),
             new MistVeilsThreeActor(atmosphere.noisyFog, atmosphere.lampBeam, boat.lampShadow),
-            new LighthouseThreeActor(atmosphere.noisyFog),
+            new LighthouseThreeActor(atmosphere.noisyFog, atmosphere.sheen),
             new LighthouseMistThreeActor(atmosphere.noisyFog),
             new LogoThreeActor(atmosphere.noisyFog),
             rocks,
