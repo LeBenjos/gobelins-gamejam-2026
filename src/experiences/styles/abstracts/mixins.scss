@@ -87,11 +87,16 @@
     position: absolute;
     right: toVw(-360px);
     bottom: toVw(-140px);
-    padding: toVw(80px) toVw(230px) toVw(100px) toVw(80px);
-    background: getAssetUrl('images/note-background.svg') center / 100% 100% no-repeat;
+    display: grid;
     color: $secondary;
     transform: rotate(-2.5deg);
     transform-origin: right bottom;
+
+    .cta-strip-page {
+        grid-area: 1 / 1;
+        padding: toVw(80px) toVw(230px) toVw(100px) toVw(80px);
+        background: getAssetUrl('images/note-background.svg') center / 100% 100% no-repeat;
+    }
 
     .cta-strip-frame {
         position: relative;
@@ -287,28 +292,7 @@
     @include menuTexture;
     color: $primaryMuted;
     user-select: none;
-
-    .tutorial-panel {
-        position: absolute;
-        inset: 0;
-        background-color: rgba($black, 0.84);
-    }
-
-    .tutorial-frame {
-        position: absolute;
-        inset: toVw(128px) toVw(125px);
-        @include brushBorder($primary, toVw(10px));
-    }
-
     @include tutorialLayout;
-
-    .cta-strip {
-        @include ctaStrip;
-
-        .cta-strip-frame {
-            min-width: toVw(2600px);
-        }
-    }
 }
 
 @mixin notesCard {

@@ -54,11 +54,11 @@ export default class GameThreeView extends ThreeViewBase {
         TutorialPageId,
         readonly HTMLViewId[]
     >([
-        [TutorialPageId.PITCH, [ViewId.HTML_PITCH]],
-        [TutorialPageId.SETUP, [ViewId.HTML_TUTORIAL_SETUP]],
-        [TutorialPageId.SCOUT, [ViewId.HTML_TUTORIAL_SCOUT]],
-        [TutorialPageId.CAPTAIN, [ViewId.HTML_TUTORIAL_CAPTAIN]],
-        [TutorialPageId.TOOLS, [ViewId.HTML_TUTORIAL_TOOLS]],
+        [TutorialPageId.PITCH, [ViewId.HTML_TUTORIAL_BOARD, ViewId.HTML_PITCH]],
+        [TutorialPageId.SETUP, [ViewId.HTML_TUTORIAL_BOARD, ViewId.HTML_TUTORIAL_SETUP]],
+        [TutorialPageId.SCOUT, [ViewId.HTML_TUTORIAL_BOARD, ViewId.HTML_TUTORIAL_SCOUT]],
+        [TutorialPageId.CAPTAIN, [ViewId.HTML_TUTORIAL_BOARD, ViewId.HTML_TUTORIAL_CAPTAIN]],
+        [TutorialPageId.TOOLS, [ViewId.HTML_TUTORIAL_BOARD, ViewId.HTML_TUTORIAL_TOOLS]],
     ]);
     private static readonly _TOGGLE_DEBUG_VIEWS_KEYS: string[] = [KeyboardCode.SHIFT_LEFT, KeyboardCode.KEY_M];
     private static readonly _DEFAULT_ARE_DEBUG_VIEWS_SHOWN: boolean = true;
