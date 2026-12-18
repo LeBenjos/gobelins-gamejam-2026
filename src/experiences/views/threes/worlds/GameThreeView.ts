@@ -20,6 +20,7 @@ import AtmosphereThreeActor from './actors/AtmosphereThreeActor';
 import BoatThreeActor from './actors/BoatThreeActor';
 import BoatSinkFoamThreeActor from './actors/BoatSinkFoamThreeActor';
 import BoatSprayThreeActor from './actors/BoatSprayThreeActor';
+import BoatHullFoamThreeActor from './actors/BoatHullFoamThreeActor';
 import BoatWakeThreeActor from './actors/BoatWakeThreeActor';
 import GhostsThreeActor from './actors/GhostsThreeActor';
 import GridThreeActor from './actors/GridThreeActor';
@@ -191,6 +192,7 @@ export default class GameThreeView extends ThreeViewBase {
             rocks,
             new RockFoamThreeActor(foam, rocks),
             new BoatWakeThreeActor(waves, foam),
+            new BoatHullFoamThreeActor(foam),
             new BoatSinkFoamThreeActor(foam),
             new BoatSprayThreeActor(waves, foam),
             boat,

@@ -66,6 +66,7 @@ class DebugSectionRegistry {
                 'Lamp',
                 'Deck lantern',
                 'Wake',
+                'Hull foam',
                 'Spray',
                 'Horn wave',
                 'Camera',
