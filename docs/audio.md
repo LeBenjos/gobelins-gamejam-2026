@@ -132,9 +132,20 @@ Only while sailing; silent in every other phase.
 | Low-charge alarm       | Once when the charge drops into the "low" range, where the lamp starts to flicker. It plays again only after the charge went back above 50 %. Not after a light cut.                                  |
 | Rotation squeak (loop) | While the searchlight turns on its mount, louder and higher the faster it turns.                                                                                                                      |
 
-### 4.4 Not there yet
+### 4.4 Music
 
-The Kraken's sounds (the document describes them as synthesized recipes, to be replaced by files) wait for the Kraken itself. There is no music in the game for now: the music player is ready (section 5.2), but no game phase asks for a track. The template tracks stay as its example, playable from the debug panel, until real music replaces them.
+Two 4-bar loops at 90 BPM, made in GarageBand: strings (`music-strings.wav`) and a choir (`music-choir.wav`). Both are WAV so they loop without a gap. GarageBand renders a loop from silence, so the start of each file was filled with a mirrored, fading copy of its end: the seam is continuous.
+
+| Music           | When                                           | What plays                                                                                                                                      |
+| --------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MUSIC_STRINGS` | menu, tutorial                                 | The strings, full (volume 1).                                                                                                                   |
+| `MUSIC_SAILING` | calibration, ready, sailing, at the lighthouse | The same strings, quieter (0.4), and the choir as an **occasional** layer (0.7 of that): it rests 2 to 4 loops, comes in for 1 to 2, and so on. |
+
+The intro, outro and game over have no music. Going from the menu music to the sailing music crossfades over 3 s on a bar, and the strings carry on from the same point in their loop: they only get quieter.
+
+### 4.5 Not there yet
+
+The Kraken's sounds (the document describes them as synthesized recipes, to be replaced by files) wait for the Kraken itself. The template tracks stay as an example of layers driven by intensity, playable from the debug panel.
 
 ## 5. Everyday recipes
 
@@ -256,7 +267,7 @@ this._add(MusicId.MUSIC_FOG, {
 | `isBarSynced`  | `true`: wait for the next bar of the current track before switching. `false`: switch right away.                               |
 | `layers`       | Optional extra parts that come in with intensity ([section 5.3](#53-make-the-music-react-intensity-and-layers)).               |
 
-**Step 4 (🛠 devs).** Tell the game when to play it. Each frame, `AudioManager._getMusicId()` answers one question: **"which music should be playing right now?"** It looks the answer up from the game phase; today every phase says `null` (silence), so the template tracks only play when forced from the debug panel. To play a track while sailing:
+**Step 4 (🛠 devs).** Tell the game when to play it. Each frame, `AudioManager._getMusicId()` answers one question: **"which music should be playing right now?"** It looks the answer up from the game phase ([section 4.4](#44-music)). To play another track while sailing:
 
 ```ts
 private static readonly _GAME_STATE_MUSIC: Readonly<Record<GameState, MusicId | null>> = {
@@ -337,6 +348,8 @@ strings:     ································ �
 | darkness   | how weak the lamp is (0 = full, 1 = off)                           | 0.6              |
 
 So with a damaged hull, the music gets tense even at the start of the run. And arriving near the lighthouse makes it build anyway. Changes are smoothed over about a second, so layers swell in rather than pop.
+
+**Occasional layers.** A layer with `isOccasional: true` comes and goes on its own, so it stays special: it rests for `minRestLoops` to `maxRestLoops` loops of the track, then plays for `minAppearLoops` to `maxAppearLoops`, always starting and stopping on the loop's first bar (2 to 4 and 1 to 2 by default, tunable in `#debug` → **Audio** → **Music**). While it plays, its intensity range still applies (`minIntensity` and `maxIntensity` both at 0: always eligible). The sailing choir is one.
 
 🛠 **Devs:** the formula is in `AudioManager._getIntensity()`. When the storm timer or the Kraken exist, add them as new ingredients there (for example, Kraken proximity).
 
@@ -480,7 +493,7 @@ Open the game with `#debug` at the end of the URL (`http://localhost:5173/#debug
 | **Weather**              | The live `bedMix`, the storm used in the menu, the bed levels per phase, the waves and rain formulas, the sink duck, the thunder.           |
 | **Mixer**                | Mute, master and per-bus volumes, duck attack and release. **Snapshots** inside: every value of every snapshot.                             |
 | **Spatial**              | HRTF on/off, how fast sound fades with distance (`rolloffFactor`), and the distance muffling (`nearCutoff`, `farCutoff`, `filterDistance`). |
-| **Music**                | Which track is playing and which one is requested, and the intensity.                                                                       |
+| **Music**                | Which track is playing and which one is requested, the intensity, whether each occasional layer is on, and its rest and appear loops.       |
 | **Ambience**             | Whether the scatters are on (only while sailing), and a `trigger` button per scatter so you don't wait for it.                              |
 | **Boat**                 | The live hull `stress`, the engine crossfade points and volume, the deceleration, the creak threshold, delays and gain.                     |
 | **Lamp**                 | The live `cranking` and `turning`, the crank speed that counts as "full", the crank and coast gains, the alarm rearm, the squeak.           |
@@ -552,7 +565,7 @@ src/experiences/
 │   │                            the callbacks (thunder, horn, impact, sink)
 │   └── audios/
 │       ├── AudioMixer.ts        buses (volume ► snapshot ► duck), master low-pass, snapshots, ducking
-│       ├── AudioMusic.ts        two tracks taking turns: bar-synced equal-power crossfades, layers
+│       ├── AudioMusic.ts        two tracks taking turns: bar-synced equal-power crossfades, layers (by intensity or occasional)
 │       ├── AudioAmbience.ts     beds (looping, pan drift, levels) and scatters (random one-shots)
 │       ├── AudioBoat.ts         engine (4 loops mixed by speed) and hull creaks
 │       ├── AudioLamp.ts         crank, coast, squeak loops and the low-charge alarm
