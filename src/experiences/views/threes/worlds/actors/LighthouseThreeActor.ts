@@ -168,6 +168,8 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
 
     public override reset(): void {
         super.reset();
+        this._setBeamsVisible(true);
+        this._halo.visible = true;
     }
 
     private _applyLightColor(): void {
@@ -311,9 +313,17 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
         const { beamVisibility, beamCoreVisibility, haloVisibility } = this._fogZoneParams;
         const { intensity, coreStrength } = this._beamParams;
         const fogWeight = ZoneModel.getBoatWeight(ZoneId.FOG);
-        this._beamMaterial.intensity.value = this._power * intensity * MathUtils.lerp(1, beamVisibility, fogWeight);
+        const beamIntensity = this._power * intensity * MathUtils.lerp(1, beamVisibility, fogWeight);
+        const haloOpacity = this._power * MathUtils.lerp(1, haloVisibility, fogWeight);
+        this._beamMaterial.intensity.value = beamIntensity;
         this._beamMaterial.coreStrength.value = coreStrength * MathUtils.lerp(1, beamCoreVisibility, fogWeight);
-        this._haloMaterial.opacity = this._power * MathUtils.lerp(1, haloVisibility, fogWeight);
+        this._haloMaterial.opacity = haloOpacity;
+        this._setBeamsVisible(beamIntensity > 0);
+        this._halo.visible = haloOpacity > 0;
+    }
+
+    private _setBeamsVisible(isVisible: boolean): void {
+        for (const beam of this._beams) beam.visible = isVisible;
     }
 
     public override update(dt: number): void {
