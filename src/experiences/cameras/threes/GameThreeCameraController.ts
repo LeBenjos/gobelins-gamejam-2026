@@ -27,6 +27,11 @@ interface GameCameraParams {
     whirlpoolOrbitHeight: number;
     whirlpoolLookHeight: number;
     lighthouseFramingAngle: number;
+    boatAngle: number;
+    boatDistance: number;
+    boatHeight: number;
+    boatLookHeight: number;
+    boatLookShift: number;
     driftAngle: number;
     driftSwing: number;
     driftDistanceSwing: number;
@@ -60,6 +65,7 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
         GameState.CALIBRATION,
     ];
     private static readonly _VIEWPOINT_CUT_STATES: readonly GameState[] = [GameState.MENU, GameState.CALIBRATION];
+    private static readonly _BOAT_FRAMING_STATES: readonly GameState[] = [GameState.CALIBRATION, GameState.SAILING];
     private static readonly _DRIFT_ANGLE_HARMONICS: readonly Harmonic[] = [
         { rate: 0.11, phase: 0, weight: 0.7 },
         { rate: 0.27, phase: 1.3, weight: 0.3 },
@@ -88,6 +94,11 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
         whirlpoolOrbitHeight: 4,
         whirlpoolLookHeight: -5,
         lighthouseFramingAngle: 9.5,
+        boatAngle: -55,
+        boatDistance: 6.5,
+        boatHeight: 2,
+        boatLookHeight: 0.9,
+        boatLookShift: 1.4,
         driftAngle: 165,
         driftSwing: 12,
         driftDistanceSwing: 1.5,
@@ -202,9 +213,14 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
     }
 
     private _getDriftAngle(): number {
-        const { driftAngle, driftSwing } = this._params;
+        const { boatAngle, driftAngle, driftSwing } = this._params;
+        const baseAngle = this._isFramingBoat() ? boatAngle : driftAngle;
         const swing = HarmonicUtils.Sum(this._driftTime, GameThreeCameraController._DRIFT_ANGLE_HARMONICS);
-        return (driftAngle + driftSwing * swing) * MathUtils.DEG2RAD;
+        return (baseAngle + driftSwing * swing) * MathUtils.DEG2RAD;
+    }
+
+    private _isFramingBoat(): boolean {
+        return GameThreeCameraController._BOAT_FRAMING_STATES.includes(GameModel.state);
     }
 
     private _updateOrbitAngle(): void {
@@ -233,6 +249,10 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
             this._lookAtPosition.set(this._followX, this._getOrbitLookHeight(), this._followZ);
             return;
         }
+        if (this._isFramingBoat()) {
+            this._aimBoatLook();
+            return;
+        }
         const { lookAhead, lighthouseFramingAngle } = this._params;
         const { x, y, z } = this._container.position;
         const towardX = LighthouseModel.x - x;
@@ -244,8 +264,22 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
         this._lookAtPosition.set(x + towardX * reach, y + Math.tan(elevation) * lookAhead, z + towardZ * reach);
     }
 
+    private _aimBoatLook(): void {
+        const { boatLookHeight, boatLookShift } = this._params;
+        const towardX = this._followX - this._container.position.x;
+        const towardZ = this._followZ - this._container.position.z;
+        const range = Math.hypot(towardX, towardZ);
+        const shift = range > 0 ? boatLookShift / range : 0;
+        this._lookAtPosition.set(this._followX - towardZ * shift, boatLookHeight, this._followZ + towardX * shift);
+    }
+
+    private _getOrbitDistance(): number {
+        return this._isFramingBoat() ? this._params.boatDistance : this._params.orbitDistance;
+    }
+
     private _getOrbitHeight(): number {
-        return TyphoonModel.hasSwallowedBoat ? this._params.whirlpoolOrbitHeight : this._params.orbitHeight;
+        if (TyphoonModel.hasSwallowedBoat) return this._params.whirlpoolOrbitHeight;
+        return this._isFramingBoat() ? this._params.boatHeight : this._params.orbitHeight;
     }
 
     private _getOrbitLookHeight(): number {
@@ -253,7 +287,7 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
     }
 
     private _place(followWeight: number): void {
-        const { distance, height, lookAhead, orbitDistance } = this._params;
+        const { distance, height, lookAhead } = this._params;
         const { driftDistanceSwing, driftBob, driftRoll, lookDelay } = this._params;
         const time = this._driftTime;
         const swell = GameModel.state === GameState.GAME_OVER ? 0 : 1;
@@ -264,7 +298,7 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
         const bob = driftBob * drift * HarmonicUtils.Sum(time, GameThreeCameraController._DRIFT_BOB_HARMONICS);
         const roll = driftRoll * drift * HarmonicUtils.Sum(time, GameThreeCameraController._DRIFT_ROLL_HARMONICS);
         const angle = this._followHeading + MathUtils.lerp(this._orbitAngle, this._followAngle, followWeight);
-        const cameraDistance = MathUtils.lerp(orbitDistance + breathing, distance, followWeight);
+        const cameraDistance = MathUtils.lerp(this._getOrbitDistance() + breathing, distance, followWeight);
         const forwardX = Math.sin(this._followHeading);
         const forwardZ = Math.cos(this._followHeading);
         this._container.position.set(
@@ -341,6 +375,11 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
 
     private _setupDepartureDebug(): void {
         const folder = DebugManager.getSectionFolder(DebugSectionId.CALIBRATION, 'Camera');
+        folder.addBinding(this._params, 'boatAngle', { min: -180, max: 180, step: 1 });
+        folder.addBinding(this._params, 'boatDistance', { min: 2, max: 30, step: 0.5 });
+        folder.addBinding(this._params, 'boatHeight', { min: 0.3, max: 10, step: 0.1 });
+        folder.addBinding(this._params, 'boatLookHeight', { min: -2, max: 5, step: 0.1 });
+        folder.addBinding(this._params, 'boatLookShift', { min: -5, max: 5, step: 0.1 });
         folder.addBinding(this._params, 'departureDuration', { min: 0, max: 10, step: 0.1 });
         folder.addBinding(this._params, 'departureShakeDuration', { min: 0, max: 2, step: 0.05 });
         folder.addBinding(this._params, 'departureShakeAmplitude', { min: 0, max: 1, step: 0.01 });
