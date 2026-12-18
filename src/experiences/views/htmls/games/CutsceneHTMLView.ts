@@ -11,29 +11,18 @@ import { DomEvent } from '@benjos/spices';
 import markup from './CutsceneHTMLView.html?raw';
 import './CutsceneHTMLView.scss';
 
-interface CutsceneData {
-    videoId: VideoId;
-    cta: string;
-}
-
 export default class CutsceneHTMLView extends HTMLViewBase {
     private static readonly _PICTURE_SELECTOR: string = '.cutscene-picture';
-    private static readonly _CTA_SELECTOR: string = '.cutscene-cta';
     private static readonly _VIDEO_CLASS_NAME: string = 'cutscene-video';
-    private static readonly _CUTSCENES: ReadonlyMap<GameState, Readonly<CutsceneData>> = new Map<
-        GameState,
-        Readonly<CutsceneData>
-    >([
-        [GameState.INTRO, { videoId: VideoId.CUTSCENE_INTRO, cta: 'Commencer' }],
-        [GameState.OUTRO, { videoId: VideoId.CUTSCENE_OUTRO, cta: 'Continuer' }],
+    private static readonly _VIDEO_IDS: ReadonlyMap<GameState, VideoId> = new Map<GameState, VideoId>([
+        [GameState.INTRO, VideoId.CUTSCENE_INTRO],
+        [GameState.OUTRO, VideoId.CUTSCENE_OUTRO],
     ]);
 
-    private readonly _cta: HTMLSpanElement;
     private readonly _video: VideoHTMLComponent;
 
     constructor() {
         super(ViewId.HTML_CUTSCENE, HTMLLayerId.UI_2, DomUtils.CreateElement(markup, HTMLDivElement));
-        this._cta = DomUtils.GetElement(this._htmlElement, CutsceneHTMLView._CTA_SELECTOR, HTMLSpanElement);
         this._video = this._generateVideo();
     }
 
@@ -50,10 +39,9 @@ export default class CutsceneHTMLView extends HTMLViewBase {
     public override init(): void {
         this.reset();
         super.init();
-        const cutscene = CutsceneHTMLView._CUTSCENES.get(GameModel.state);
-        if (!cutscene) throw new Error(`[CutsceneHTMLView]: no cutscene for the state '${GameModel.state}'`);
-        this._cta.textContent = cutscene.cta;
-        this._video.setVideoId(cutscene.videoId);
+        const videoId = CutsceneHTMLView._VIDEO_IDS.get(GameModel.state);
+        if (!videoId) throw new Error(`[CutsceneHTMLView]: no cutscene for the state '${GameModel.state}'`);
+        this._video.setVideoId(videoId);
         this._video.play();
         this._addCallbacks();
     }
