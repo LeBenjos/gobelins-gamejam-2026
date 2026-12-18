@@ -25,6 +25,7 @@ export default class HudHTMLView extends HTMLViewBase {
     private static readonly _LAMP_FILL_SELECTOR: string = '.hud-lamp-fill';
     private static readonly _NOTE_SELECTOR: string = '.hud-note';
     private static readonly _HORN_SELECTOR: string = '.hud-horn';
+    private static readonly _HORN_CONE_SELECTOR: string = '.hud-horn-cone';
     private static readonly _SAILING_CLASS_NAME: string = 'is-sailing';
     private static readonly _CRITICAL_CLASS_NAME: string = 'is-critical';
     private static readonly _RUNNING_OUT_CLASS_NAME: string = 'is-running-out';
@@ -39,6 +40,7 @@ export default class HudHTMLView extends HTMLViewBase {
     private static readonly _CHARGE_STEPS: number = 100;
     private static readonly _READINESS_PROPERTY: string = '--readiness';
     private static readonly _READINESS_STEPS: number = 300;
+    private static readonly _CONE_TURN_PROPERTY: string = '--cone-turn';
     private static readonly _FLASH_OPACITY: number = 0.45;
     private static readonly _FLASH_DURATION: number = 0.6;
     private static readonly _FLASH_EASE: string = 'power2.out';
@@ -76,6 +78,7 @@ export default class HudHTMLView extends HTMLViewBase {
     private readonly _lampFill: HTMLSpanElement;
     private readonly _note: HTMLDivElement;
     private readonly _horn: HTMLDivElement;
+    private readonly _hornCone: SVGPathElement;
     private readonly _cells: IconHTMLComponent[] = [];
     private readonly _shards: IconHTMLComponent[] = [];
     private _isShownSailing = false;
@@ -106,6 +109,7 @@ export default class HudHTMLView extends HTMLViewBase {
         this._lampFill = DomUtils.GetElement(this._htmlElement, HudHTMLView._LAMP_FILL_SELECTOR, HTMLSpanElement);
         this._note = DomUtils.GetElement(this._htmlElement, HudHTMLView._NOTE_SELECTOR, HTMLDivElement);
         this._horn = DomUtils.GetElement(this._htmlElement, HudHTMLView._HORN_SELECTOR, HTMLDivElement);
+        this._hornCone = DomUtils.GetElement(this._htmlElement, HudHTMLView._HORN_CONE_SELECTOR, SVGPathElement);
     }
 
     public override init(): void {
@@ -324,7 +328,13 @@ export default class HudHTMLView extends HTMLViewBase {
         const isReady = HornModel.isReady;
         if (isReady === this._isHornShownReady) return;
         this._isHornShownReady = isReady;
+        if (!isReady) this._horn.style.setProperty(HudHTMLView._CONE_TURN_PROPERTY, String(this._readConeTurn()));
         this._horn.classList.toggle(HudHTMLView._READY_CLASS_NAME, isReady);
+    }
+
+    private _readConeTurn(): number {
+        const [sweep] = this._hornCone.getAnimations();
+        return sweep?.effect?.getComputedTiming().progress ?? 0;
     }
 
     private readonly _update = (): void => {
