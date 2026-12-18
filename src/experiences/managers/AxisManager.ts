@@ -52,7 +52,9 @@ class AxisManager {
     private static readonly _GAMEPAD_LEFT_STICK_Y_INDEX: number = 1;
     private static readonly _EMULATED_SIGNAL_FORMAT: AxisJoystickSignalFormat = { isGamepad: true };
     private static readonly _KEYBOARD_BUTTON_MAPPINGS: readonly KeyboardButtonMapping[] = [
-        { code: KeyboardCode.KEY_Z, buttonKey: AxisButtonKey.A, gamepadId: AxisGamepadId.GAMEPAD_1 },
+        { code: KeyboardCode.KEY_Q, buttonKey: AxisButtonKey.A, gamepadId: AxisGamepadId.GAMEPAD_1 },
+        { code: KeyboardCode.ENTER, buttonKey: AxisButtonKey.A, gamepadId: AxisGamepadId.GAMEPAD_1 },
+        { code: KeyboardCode.NUMPAD_ENTER, buttonKey: AxisButtonKey.A, gamepadId: AxisGamepadId.GAMEPAD_1 },
         { code: KeyboardCode.KEY_X, buttonKey: AxisButtonKey.X, gamepadId: AxisGamepadId.GAMEPAD_1 },
         { code: KeyboardCode.KEY_C, buttonKey: AxisButtonKey.I, gamepadId: AxisGamepadId.GAMEPAD_1 },
         { code: KeyboardCode.KEY_V, buttonKey: AxisButtonKey.S, gamepadId: AxisGamepadId.GAMEPAD_1 },

@@ -1,0 +1,7 @@
+<svg width="112" height="112" viewBox="0 0 112 112" fill="none" xmlns="http://www.w3.org/2000/svg">
+<mask id="glyph" maskUnits="userSpaceOnUse" x="0" y="0" width="112" height="112">
+<rect width="112" height="112" fill="white"/>
+<g transform="translate(0 0) scale(1)"><path d="M24.5 24.5H56V71.75A15.75 15.75 0 0 1 40.25 87.5H24.5V24.5ZM56 56H71.75A15.75 15.75 0 0 1 87.5 71.75V71.75A15.75 15.75 0 0 1 71.75 87.5H71.75A15.75 15.75 0 0 1 56 71.75V56Z" fill="black"/></g>
+</mask>
+<path d="M0 56A56 56 0 1 0 112 56A56 56 0 1 0 0 56Z" fill="#ECEAE4" mask="url(#glyph)"/>
+</svg>

@@ -56,9 +56,11 @@ class GameManager {
     private static readonly _PILOT_GAMEPAD_ID: AxisGamepadId = AxisGamepadId.GAMEPAD_1;
     private static readonly _CONTROLLER_STEER_GAMEPAD_ID: AxisGamepadId = AxisGamepadId.GAMEPAD_2;
     private static readonly _HORN_BUTTON_KEY: AxisButtonKey = AxisButtonKey.A;
+    private static readonly _CONTROLLER_HORN_BUTTON_KEY: AxisButtonKey = AxisButtonKey.W;
     private static readonly _LIGHT_CUT_BUTTON_KEY: AxisButtonKey = AxisButtonKey.X;
     private static readonly _CONTINUE_BUTTON_KEY: AxisButtonKey = AxisButtonKey.A;
     private static readonly _SKIP_BUTTON_KEY: AxisButtonKey = AxisButtonKey.X;
+    private static readonly _COMPUTER_SKIP_BUTTON_KEY: AxisButtonKey = AxisButtonKey.W;
     private static readonly _DEFAULT_PARAMS: GameParams = {
         menuInputDelay: 0.5,
         gameOverDuration: 30,
@@ -211,9 +213,12 @@ class GameManager {
         TornadoesModel.update(dt);
     }
 
+    private _hasController(): boolean {
+        return AxisManager.isOnMachine && !GyroDynamoManager.isEmulated;
+    }
+
     private _getSteerGamepadId(): AxisGamepadId {
-        const hasController = AxisManager.isOnMachine && !GyroDynamoManager.isEmulated;
-        return hasController ? GameManager._CONTROLLER_STEER_GAMEPAD_ID : GameManager._PILOT_GAMEPAD_ID;
+        return this._hasController() ? GameManager._CONTROLLER_STEER_GAMEPAD_ID : GameManager._PILOT_GAMEPAD_ID;
     }
 
     private _updateRepair(): void {
@@ -289,7 +294,12 @@ class GameManager {
     private _useTutorialButton(buttonKey: AxisButtonKey): void {
         if (TutorialModel.pageTime < this._params.menuInputDelay) return;
         if (buttonKey === GameManager._CONTINUE_BUTTON_KEY) TutorialModel.next();
-        if (buttonKey === GameManager._SKIP_BUTTON_KEY) TutorialModel.skip();
+        if (this._isSkipButton(buttonKey)) TutorialModel.skip();
+    }
+
+    private _isSkipButton(buttonKey: AxisButtonKey): boolean {
+        if (buttonKey === GameManager._SKIP_BUTTON_KEY) return true;
+        return !AxisManager.isOnMachine && buttonKey === GameManager._COMPUTER_SKIP_BUTTON_KEY;
     }
 
     private _replay(buttonKey: AxisButtonKey): void {
@@ -306,9 +316,15 @@ class GameManager {
         if (this._isRunning) GameModel.endCalibration();
     };
 
-    private _usePilotButton(buttonKey: AxisButtonKey): void {
-        if (buttonKey === GameManager._HORN_BUTTON_KEY) HornModel.sound();
-        if (buttonKey === GameManager._LIGHT_CUT_BUTTON_KEY) LampModel.cut();
+    private _isHornButton(buttonKey: AxisButtonKey, gamepadId: AxisGamepadId): boolean {
+        if (this._hasController()) return buttonKey === GameManager._CONTROLLER_HORN_BUTTON_KEY;
+        return buttonKey === GameManager._HORN_BUTTON_KEY && gamepadId === GameManager._PILOT_GAMEPAD_ID;
+    }
+
+    private _usePilotButton(buttonKey: AxisButtonKey, gamepadId: AxisGamepadId): void {
+        if (this._isHornButton(buttonKey, gamepadId)) HornModel.sound();
+        const isPilot = gamepadId === GameManager._PILOT_GAMEPAD_ID;
+        if (isPilot && buttonKey === GameManager._LIGHT_CUT_BUTTON_KEY) LampModel.cut();
     }
 
     private readonly _onButtonDown = (buttonKey: AxisButtonKey, gamepadId: AxisGamepadId): void => {
@@ -325,8 +341,7 @@ class GameManager {
             this._replay(buttonKey);
             return;
         }
-        const isPilot = gamepadId === GameManager._PILOT_GAMEPAD_ID;
-        if (GameModel.state === GameState.SAILING && isPilot) this._usePilotButton(buttonKey);
+        if (GameModel.state === GameState.SAILING) this._usePilotButton(buttonKey, gamepadId);
     };
 
     private readonly _update = (dt: number): void => {

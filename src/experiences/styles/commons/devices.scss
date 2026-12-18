@@ -1,0 +1,12 @@
+$inputDevices: CONTROLLER, GAMEPAD, KEYBOARD, MACHINE;
+
+body {
+    > #app,
+    > #root {
+        @each $device in $inputDevices {
+            &[data-device='#{$device}'] [data-devices]:not([data-devices~='#{$device}']) {
+                display: none !important;
+            }
+        }
+    }
+}

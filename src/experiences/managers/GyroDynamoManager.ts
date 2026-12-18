@@ -27,12 +27,14 @@ class GyroDynamoManager {
     private static readonly _MESSAGE_KEY: string = 'gyro';
     private static readonly _CALIBRATING_EVENT: string = 'calibrating';
     private static readonly _CALIBRATED_EVENT: string = 'calibrated';
+    private static readonly _DEVICE_SEARCH_PARAM: string = 'device';
+    private static readonly _DEBUG_DETECTED_DEVICE_OPTION: string = 'detected';
     private static readonly _BOARD_CLOCKWISE_SIGN: number = -1;
     private static readonly _CLOCKWISE: number = 1;
     private static readonly _COUNTER_CLOCKWISE: number = -1;
     private static readonly _CRANK_CLOCKWISE_POINTER_BUTTON: number = 0;
     private static readonly _CRANK_COUNTER_CLOCKWISE_KEYBOARD_CODE: string = KeyboardCode.KEY_R;
-    private static readonly _CALIBRATE_KEYBOARD_CODE: string = KeyboardCode.KEY_T;
+    private static readonly _CALIBRATE_KEYBOARD_CODE: string = KeyboardCode.KEY_E;
     private static readonly _GAMEPAD_INDEX: number = 0;
     private static readonly _GAMEPAD_RIGHT_STICK_X_INDEX: number = 2;
     private static readonly _GAMEPAD_RIGHT_STICK_Y_INDEX: number = 3;
@@ -78,6 +80,8 @@ class GyroDynamoManager {
     private _emulatedCalibrationTime = 0;
     private _emulatedCalibrationEvent: string | undefined;
     private _emulatedDevice: InputDevice = InputDevice.KEYBOARD;
+    private _forcedDevice: InputDevice | null = null;
+    private readonly _debugForcedDevice = { device: GyroDynamoManager._DEBUG_DETECTED_DEVICE_OPTION };
     private _isCalibrating = false;
     private _isWaitingForReference = false;
     private _stableDuration = 0;
@@ -90,7 +94,24 @@ class GyroDynamoManager {
     public init(): void {
         this._controller = this._generateController();
         this._addCallbacks();
+        if (DebugManager.isActive) this._forcedDevice = this._readUrlDevice();
         if (DebugManager.isActive) this._setupDebug();
+    }
+
+    private _readUrlDevice(): InputDevice | null {
+        const value = new URLSearchParams(window.location.search).get(GyroDynamoManager._DEVICE_SEARCH_PARAM);
+        if (value === null) return null;
+        const device = Object.values(InputDevice).find((id) => id === value.toUpperCase());
+        if (!device) throw new Error(`[GyroDynamoManager]: the device '${value}' does not exist`);
+        return device;
+    }
+
+    private _setForcedDevice(device: InputDevice | null): void {
+        this._forcedDevice = device;
+        const url = new URL(window.location.href);
+        if (device === null) url.searchParams.delete(GyroDynamoManager._DEVICE_SEARCH_PARAM);
+        else url.searchParams.set(GyroDynamoManager._DEVICE_SEARCH_PARAM, device.toLowerCase());
+        window.history.replaceState(null, '', url);
     }
 
     private _addCallbacks(): void {
@@ -361,6 +382,16 @@ class GyroDynamoManager {
 
     private _setupDebug(): void {
         const gyroDynamoFolder = DebugManager.addFolder('Gyro Dynamo');
+        this._debugForcedDevice.device = this._forcedDevice ?? GyroDynamoManager._DEBUG_DETECTED_DEVICE_OPTION;
+        const forcedDeviceOptions: Record<string, string> = {
+            detected: GyroDynamoManager._DEBUG_DETECTED_DEVICE_OPTION,
+        };
+        for (const device of Object.values(InputDevice)) forcedDeviceOptions[device] = device;
+        gyroDynamoFolder
+            .addBinding(this._debugForcedDevice, 'device', { label: 'forcedDevice', options: forcedDeviceOptions })
+            .on('change', (event) => {
+                this._setForcedDevice(Object.values(InputDevice).find((device) => device === event.value) ?? null);
+            });
         gyroDynamoFolder.addBinding(this._dynamoParams, 'deadzone', { min: 0, max: 5, step: 0.05 });
         gyroDynamoFolder.addBinding(this._dynamoParams, 'smoothing', { min: 0, max: 30, step: 0.1 });
         gyroDynamoFolder.addButton({ title: 'resetOrientation' }).on('click', () => this.resetOrientation());
@@ -395,6 +426,7 @@ class GyroDynamoManager {
     }
 
     public get device(): InputDevice {
+        if (this._forcedDevice !== null) return this._forcedDevice;
         if (!this.isEmulated) return InputDevice.CONTROLLER;
         if (AxisManager.isOnMachine) return InputDevice.MACHINE;
         return this._emulatedDevice;

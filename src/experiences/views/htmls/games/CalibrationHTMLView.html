@@ -5,18 +5,21 @@
         <h3 class="notes-card-title">Calibrez la lentille</h3>
         <p class="notes-card-text">
             <span class="calibration-hint">
-                <span class="calibration-device" data-device="CONTROLLER"
-                    >Posez la manette dans son socle, pointée vers l’écran, puis appuyez sur le bouton rouge.</span
+                <span data-devices="CONTROLLER"
+                    >Posez la manivelle dans son socle, pointée vers l’écran, puis appuyez sur le bouton rouge.</span
                 >
-                <span class="calibration-device" data-device="GAMEPAD">Éclaireur, cliquez le stick droit.</span>
-                <span class="calibration-device" data-device="KEYBOARD">Éclaireur, appuyez sur T.</span>
-                <span class="calibration-device" data-device="MACHINE"
-                    >Éclaireur, appuyez sur le bouton X du joystick 2.</span
-                >
+                <span data-devices="GAMEPAD">Cliquez sur le stick droit pour la calibrer.</span>
+                <span data-devices="KEYBOARD">Appuyez sur E pour la calibrer.</span>
+                <span data-devices="MACHINE">Appuyez sur le bouton X du joystick 2 pour la calibrer.</span>
             </span>
-            <span class="calibration-progress">Calibrage de la lentille… Ne bougez plus la manette.</span>
+            <span class="calibration-progress"
+                >Calibrage de la lentille…<span data-devices="CONTROLLER"> Ne bougez plus la manivelle.</span></span
+            >
         </p>
-        <span class="notes-card-photo"></span>
+        <span class="notes-card-photo" data-devices="CONTROLLER"></span>
+        <img data-icon-id="GAMEPAD_RS" data-devices="GAMEPAD" class="icon notes-card-icon" alt="" />
+        <img data-icon-id="KEY_E" data-devices="KEYBOARD" class="icon notes-card-icon" alt="" />
+        <img data-icon-id="BUTTON_X" data-devices="MACHINE" class="icon notes-card-icon" alt="" />
         <p class="notes-card-signature">– Notes retrouvées à bord</p>
     </div>
 </div>

@@ -1,7 +1,10 @@
 import { HTMLLayerId } from '@/constants/HTMLLayerId';
+import type { InputDevice } from '@/constants/InputDevice';
 import { ViewId, type HTMLViewId } from '@/constants/ViewId';
 import type HTMLViewBase from '@/views/htmls/bases/HTMLViewBase';
 import DebugManager from '@/managers/DebugManager';
+import GyroDynamoManager from '@/managers/GyroDynamoManager';
+import TickerManager from '@/managers/TickerManager';
 import ScreenPalette from '@/views/htmls/bases/ScreenPalette';
 import LedStripsHTMLView from '@/views/htmls/debugs/LedStripsHTMLView';
 import ZoneMapHTMLView from '@/views/htmls/debugs/ZoneMapHTMLView';
@@ -26,14 +29,33 @@ class HTMLEngine {
     private readonly _viewBuilder = new Map<HTMLViewId, new () => HTMLViewBase>();
     private readonly _views = new Map<HTMLViewId, HTMLViewBase>();
     private readonly _currentViewByLayer = new Map<HTMLLayerId, HTMLViewBase>();
+    private _device: InputDevice | null = null;
 
     public init(): void {
         this._domElementContainer = DomUtils.GetApp();
         ScreenPalette.init();
+        this._updateDevice();
+        this._addCallbacks();
         this._declareViews();
         this._generateView(ViewId.HTML_LOADER).init();
         if (DebugManager.isActive) this._generateDeclaredViews();
     }
+
+    private _addCallbacks(): void {
+        this._removeCallbacks();
+        TickerManager.add(this._updateDevice);
+    }
+
+    private _removeCallbacks(): void {
+        TickerManager.remove(this._updateDevice);
+    }
+
+    private readonly _updateDevice = (): void => {
+        const device = GyroDynamoManager.device;
+        if (device === this._device) return;
+        this._device = device;
+        this._domElementContainer.dataset.device = device;
+    };
 
     private _declareViews(): void {
         this._viewBuilder.set(ViewId.HTML_LOADER, LoaderHTMLView);

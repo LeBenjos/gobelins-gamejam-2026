@@ -14,11 +14,23 @@
         <h3 class="notes-card-title">Trop de lumière…</h3>
         <p class="notes-card-text">
             <span class="hud-note-hint"
-                >La lampe est en surcharge. Appuyez sur le bouton rouge du socle pour la recalibrer.</span
+                >La surcharge a désorienté la lentille.
+                <span data-devices="CONTROLLER"
+                    >Reposez bien la manivelle sur son socle, comme à l’installation, puis appuyez sur le bouton
+                    rouge.</span
+                >
+                <span data-devices="GAMEPAD">Cliquez sur le stick droit pour la recalibrer.</span>
+                <span data-devices="KEYBOARD">Appuyez sur E pour la recalibrer.</span>
+                <span data-devices="MACHINE">Appuyez sur le bouton X du joystick 2 pour la recalibrer.</span></span
             >
-            <span class="hud-note-progress">Recalibrage de la lentille… Ne bougez plus la manette.</span>
+            <span class="hud-note-progress"
+                >Recalibrage de la lentille…<span data-devices="CONTROLLER"> Ne bougez plus la manivelle.</span></span
+            >
         </p>
-        <span class="notes-card-photo"></span>
+        <span class="notes-card-photo" data-devices="CONTROLLER"></span>
+        <img data-icon-id="GAMEPAD_RS" data-devices="GAMEPAD" class="icon notes-card-icon" alt="" />
+        <img data-icon-id="KEY_E" data-devices="KEYBOARD" class="icon notes-card-icon" alt="" />
+        <img data-icon-id="BUTTON_X" data-devices="MACHINE" class="icon notes-card-icon" alt="" />
         <p class="notes-card-signature">– Notes retrouvées à bord</p>
     </div>
     <div class="hud-lamp">

@@ -265,6 +265,15 @@
         background: getAssetUrl('images/calibrate.svg') center / contain no-repeat;
     }
 
+    .notes-card-icon {
+        position: absolute;
+        right: toVw(190px);
+        bottom: toVw(375px);
+        width: toVw(300px);
+        height: toVw(300px);
+        filter: brightness(0.21);
+    }
+
     .notes-card-signature {
         @include textNotesParagraph;
         position: absolute;

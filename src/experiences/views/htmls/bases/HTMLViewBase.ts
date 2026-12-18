@@ -1,5 +1,6 @@
 import type { HTMLLayerId } from '@/constants/HTMLLayerId';
 import type { HTMLViewId } from '@/constants/ViewId';
+import ControlHTMLComponent from '@/views/htmls/components/ControlHTMLComponent';
 import IconHTMLComponent from '@/views/htmls/components/IconHTMLComponent';
 import VideoHTMLComponent from '@/views/htmls/components/VideoHTMLComponent';
 import './HTMLViewBase.scss';
@@ -12,6 +13,7 @@ export default abstract class HTMLViewBase {
     private readonly _layerId: HTMLLayerId;
     protected readonly _htmlElement: HTMLDivElement;
     protected readonly _icons: readonly IconHTMLComponent[];
+    protected readonly _controls: readonly ControlHTMLComponent[];
     protected readonly _videos: readonly VideoHTMLComponent[];
 
     constructor(viewId: HTMLViewId, layerId: HTMLLayerId, htmlElement: HTMLDivElement) {
@@ -19,6 +21,7 @@ export default abstract class HTMLViewBase {
         this._layerId = layerId;
         this._htmlElement = htmlElement;
         this._icons = this._generateIcons();
+        this._controls = this._generateControls();
         this._videos = this._generateVideos();
     }
 
@@ -28,6 +31,15 @@ export default abstract class HTMLViewBase {
                 throw new Error(`[HTMLViewBase]: icon in '${this._viewId}' must be an <img>`);
             }
             return new IconHTMLComponent(element);
+        });
+    }
+
+    private _generateControls(): ControlHTMLComponent[] {
+        return Array.from(this._htmlElement.querySelectorAll(ControlHTMLComponent.SELECTOR), (element) => {
+            if (!(element instanceof HTMLElement)) {
+                throw new Error(`[HTMLViewBase]: control in '${this._viewId}' must be an HTML element`);
+            }
+            return new ControlHTMLComponent(element);
         });
     }
 

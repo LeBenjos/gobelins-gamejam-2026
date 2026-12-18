@@ -14,6 +14,7 @@ import SerialControllerManager from '@/managers/SerialControllerManager';
 import ThreeAssetManager from '@/managers/threes/ThreeAssetManager';
 import GameModel from '@/models/GameModel';
 import AmbienceRegistry from '@/registries/AmbienceRegistry';
+import ControlRegistry from '@/registries/ControlRegistry';
 import DebugSectionRegistry from '@/registries/DebugSectionRegistry';
 import GameOverTextRegistry from '@/registries/GameOverTextRegistry';
 import IconRegistry from '@/registries/IconRegistry';
@@ -53,6 +54,7 @@ class InitCommand {
         ZoneRegistry.init();
         DebugSectionRegistry.init();
         IconRegistry.init();
+        ControlRegistry.init();
         VideoRegistry.init();
         GameOverTextRegistry.init();
     }
