@@ -54,6 +54,10 @@ export default class VideoHTMLComponent {
         this._applyVideoId();
     }
 
+    public setIsMuted(isMuted: boolean): void {
+        this._htmlElement.muted = isMuted;
+    }
+
     public setIsLooping(isLooping: boolean): void {
         this._htmlElement.loop = isLooping;
         this._htmlElement.dataset.videoLoop = String(isLooping);
@@ -77,6 +81,10 @@ export default class VideoHTMLComponent {
 
     public get videoId(): VideoId {
         return this._videoId;
+    }
+
+    public get isMuted(): boolean {
+        return this._htmlElement.muted;
     }
 
     public get isLooping(): boolean {

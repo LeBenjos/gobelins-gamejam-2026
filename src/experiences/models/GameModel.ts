@@ -11,12 +11,18 @@ class GameModel {
     private static readonly _SEQUENCE: readonly [GameState, ...GameState[]] = [
         GameState.MENU,
         GameState.TUTORIAL,
+        GameState.INTRO,
         GameState.CALIBRATION,
         GameState.READY,
         GameState.SAILING,
-        GameState.REPAIR,
+        GameState.OUTRO,
     ];
-    private static readonly _LIGHTHOUSE_LIT_STATES: readonly GameState[] = [GameState.MENU, GameState.TUTORIAL];
+    private static readonly _CUTSCENE_STATES: readonly GameState[] = [GameState.INTRO, GameState.OUTRO];
+    private static readonly _LIGHTHOUSE_LIT_STATES: readonly GameState[] = [
+        GameState.MENU,
+        GameState.TUTORIAL,
+        GameState.INTRO,
+    ];
     private static readonly _GAME_OVER_TEXT_IDS: readonly [GameOverTextId, ...GameOverTextId[]] = [
         GameOverTextId.LAST_PASSAGE,
         GameOverTextId.DARK_LIGHTHOUSE,
@@ -119,6 +125,11 @@ class GameModel {
         this.next();
     }
 
+    public endIntro(): void {
+        if (this._state !== GameState.INTRO) return;
+        this.next();
+    }
+
     public setupDebug(folder: FolderApi): void {
         const gameFolder = folder.addFolder({ title: 'Game Model', expanded: false });
         gameFolder.addBinding(this, 'state', { readonly: true });
@@ -149,6 +160,10 @@ class GameModel {
 
     public get gameOverTextId(): GameOverTextId {
         return this._gameOverTextId;
+    }
+
+    public get isInCutscene(): boolean {
+        return GameModel._CUTSCENE_STATES.includes(this._state);
     }
 
     public get isCalibrating(): boolean {

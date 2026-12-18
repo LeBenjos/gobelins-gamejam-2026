@@ -5,6 +5,7 @@ import DebugManager from '@/managers/DebugManager';
 import ScreenPalette from '@/views/htmls/bases/ScreenPalette';
 import ZoneMapHTMLView from '@/views/htmls/debugs/ZoneMapHTMLView';
 import CalibrationHTMLView from '@/views/htmls/games/CalibrationHTMLView';
+import CutsceneHTMLView from '@/views/htmls/games/CutsceneHTMLView';
 import GameOverHTMLView from '@/views/htmls/games/GameOverHTMLView';
 import HudHTMLView from '@/views/htmls/games/HudHTMLView';
 import MenuHTMLView from '@/views/htmls/games/MenuHTMLView';
@@ -45,6 +46,7 @@ class HTMLEngine {
         this._viewBuilder.set(ViewId.HTML_TUTORIAL_SCOUT, TutorialScoutHTMLView);
         this._viewBuilder.set(ViewId.HTML_TUTORIAL_CAPTAIN, TutorialCaptainHTMLView);
         this._viewBuilder.set(ViewId.HTML_TUTORIAL_TOOLS, TutorialToolsHTMLView);
+        this._viewBuilder.set(ViewId.HTML_CUTSCENE, CutsceneHTMLView);
         this._viewBuilder.set(ViewId.HTML_READY, ReadyHTMLView);
         this._viewBuilder.set(ViewId.HTML_HUD, HudHTMLView);
         this._viewBuilder.set(ViewId.HTML_REPAIR, RepairHTMLView);

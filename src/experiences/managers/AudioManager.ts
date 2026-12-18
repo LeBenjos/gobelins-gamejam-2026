@@ -103,13 +103,13 @@ class AudioManager {
     private static readonly _DEBUG_SPATIAL_SIDE_DISTANCE: number = 15;
     private static readonly _DEBUG_SPATIAL_FORWARD_DISTANCE: number = 5;
     private static readonly _GAME_STATE_MUSIC: Readonly<Record<GameState, MusicId | null>> = {
-        [GameState.MENU]: null,
-        [GameState.CALIBRATION]: null,
-        [GameState.TUTORIAL]: null,
-        [GameState.READY]: null,
+        [GameState.MENU]: MusicId.MUSIC_STRINGS,
+        [GameState.CALIBRATION]: MusicId.MUSIC_SAILING,
+        [GameState.TUTORIAL]: MusicId.MUSIC_STRINGS,
+        [GameState.READY]: MusicId.MUSIC_SAILING,
         [GameState.INTRO]: null,
-        [GameState.SAILING]: null,
-        [GameState.REPAIR]: null,
+        [GameState.SAILING]: MusicId.MUSIC_SAILING,
+        [GameState.REPAIR]: MusicId.MUSIC_SAILING,
         [GameState.OUTRO]: null,
         [GameState.GAME_OVER]: null,
     };
@@ -494,6 +494,7 @@ class AudioManager {
         const debugSnapshot = this._debugParams.snapshot;
         if (debugSnapshot !== AudioDebugSnapshot.AUTO) return debugSnapshot;
         if (!GameManager.isRunning) return AudioSnapshotId.DEFAULT;
+        if (GameModel.isInCutscene) return AudioSnapshotId.CUTSCENE;
         if (GameModel.state === GameState.GAME_OVER) return AudioSnapshotId.GAME_OVER;
         if (GameModel.state === GameState.SAILING && LampModel.charge <= 0) return AudioSnapshotId.LAMP_OFF;
         return AudioSnapshotId.DEFAULT;

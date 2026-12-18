@@ -13,6 +13,8 @@ class VideoRegistry {
         this._add(VideoId.JOYSTICK_UP_DOWN, 'videos/joystick-up-down.mp4');
         this._add(VideoId.CRANK_ROTATION, 'videos/crank-rotation.mp4');
         this._add(VideoId.CRANK_TILT, 'videos/crank-tilt.mp4');
+        this._add(VideoId.CUTSCENE_INTRO, 'videos/cutscene-intro.webm');
+        this._add(VideoId.CUTSCENE_OUTRO, 'videos/cutscene-outro.webm');
     }
 
     private _add(id: VideoId, path: string): void {
