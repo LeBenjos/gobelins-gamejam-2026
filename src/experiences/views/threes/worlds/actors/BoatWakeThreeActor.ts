@@ -5,7 +5,7 @@ import type FoamThreeShader from '@/shaders/threes/FoamThreeShader';
 import type Waves from '@/tools/Waves';
 import ThreeActorBase from '@/views/threes/bases/actors/ThreeActorBase';
 import { AdditiveBlending, BufferAttribute, BufferGeometry, DynamicDrawUsage, MathUtils, Mesh } from 'three';
-import { abs, attribute, float, max, sin, smoothstep, step, uniform } from 'three/tsl';
+import { abs, attribute, float, max, positionLocal, sin, smoothstep, step, uniform, vec2 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node, type UniformNode } from 'three/webgpu';
 import type { FolderApi } from 'tweakpane';
 
@@ -46,7 +46,12 @@ export default class BoatWakeThreeActor extends ThreeActorBase {
     private static readonly _DEFAULT_WASH_INNER_RATIO: number = 0.3;
     private static readonly _DEFAULT_WASH_RAMP: number = 0.8;
     private static readonly _DEFAULT_LIFETIME: number = 5;
-    private static readonly _DEFAULT_WASH_LIFETIME: number = 3;
+    private static readonly _DEFAULT_WASH_LIFETIME: number = 4.5;
+    private static readonly _DEFAULT_WASH_HOLD: number = 1;
+    private static readonly _DEFAULT_CHURN_TILES_PER_METER: number = 0.9;
+    private static readonly _DEFAULT_CHURN_SPEED: number = 0.35;
+    private static readonly _CHURN_DETAIL_SCALE: number = 1.7;
+    private static readonly _DEFAULT_GLOW: number = 0.08;
     private static readonly _DEFAULT_STERN_DISTANCE: number = 2.6;
     private static readonly _DEFAULT_RIPPLE_SPACING: number = 0.4;
     private static readonly _DEFAULT_RIPPLE_SPEED: number = 1.5;
@@ -61,8 +66,8 @@ export default class BoatWakeThreeActor extends ThreeActorBase {
         maxHalfWidth: 4,
         armThickness: 0.25,
         armGrowth: 0.35,
-        washHalfWidth: 0.4,
-        washGrowth: 0.15,
+        washHalfWidth: 0.55,
+        washGrowth: 0.3,
         rippleReach: 1.2,
         fullSpeed: 3.5,
     };
@@ -82,6 +87,12 @@ export default class BoatWakeThreeActor extends ThreeActorBase {
         BoatWakeThreeActor._DEFAULT_WASH_INNER_RATIO
     );
     private readonly _washRamp: UniformNode<'float', number> = uniform(BoatWakeThreeActor._DEFAULT_WASH_RAMP);
+    private readonly _washHold: UniformNode<'float', number> = uniform(BoatWakeThreeActor._DEFAULT_WASH_HOLD);
+    private readonly _churnTilesPerMeter: UniformNode<'float', number> = uniform(
+        BoatWakeThreeActor._DEFAULT_CHURN_TILES_PER_METER
+    );
+    private readonly _churnSpeed: UniformNode<'float', number> = uniform(BoatWakeThreeActor._DEFAULT_CHURN_SPEED);
+    private readonly _glow: UniformNode<'float', number> = uniform(BoatWakeThreeActor._DEFAULT_GLOW);
     private readonly _sampleXs = new Float32Array(BoatWakeThreeActor._SAMPLE_COUNT);
     private readonly _sampleZs = new Float32Array(BoatWakeThreeActor._SAMPLE_COUNT);
     private readonly _sampleTimes = new Float32Array(BoatWakeThreeActor._SAMPLE_COUNT);
@@ -160,7 +171,7 @@ export default class BoatWakeThreeActor extends ThreeActorBase {
             fog: false,
         });
         material.positionNode = this._foam.getPositionNode();
-        material.colorNode = this._foam.getColorNode();
+        material.colorNode = this._foam.getColorNode(this._glow);
         material.opacityNode = this._foam.getOpacityNode(this._generateMaskNode());
         return material;
     }
@@ -195,8 +206,18 @@ export default class BoatWakeThreeActor extends ThreeActorBase {
     ): Node<'float'> {
         const across = float(1).sub(smoothstep(halfWidth.mul(this._washInnerRatio), halfWidth, lateral));
         const behindStern = smoothstep(this._sternDistance, this._sternDistance.add(this._washRamp), distance);
-        const fade = float(1).sub(smoothstep(0, this._washLifetime, age));
-        return across.mul(behindStern).mul(fade);
+        const fade = float(1).sub(smoothstep(this._washHold, this._washLifetime, age));
+        return across.mul(behindStern).mul(fade).mul(this._generateChurnNode());
+    }
+
+    private _generateChurnNode(): Node<'float'> {
+        const coordinates = positionLocal.xz.mul(this._churnTilesPerMeter);
+        const flow = this._waves.timeNode.mul(this._churnSpeed);
+        const coarse = this._foam.getNoiseNode(coordinates.add(vec2(flow, 0)));
+        const fine = this._foam.getNoiseNode(
+            coordinates.mul(BoatWakeThreeActor._CHURN_DETAIL_SCALE).sub(vec2(0, flow))
+        );
+        return coarse.add(fine);
     }
 
     private _generateMesh(): Mesh {
@@ -377,6 +398,7 @@ export default class BoatWakeThreeActor extends ThreeActorBase {
     private _setupWakeDebug(folder: FolderApi): void {
         folder.addBinding(this._lifetime, 'value', { label: 'lifetime', min: 0.5, max: 20, step: 0.1 });
         folder.addBinding(this._washLifetime, 'value', { label: 'washLifetime', min: 0.5, max: 20, step: 0.1 });
+        folder.addBinding(this._glow, 'value', { label: 'glow', min: 0, max: 0.5, step: 0.005 });
         folder.addBinding(this._params, 'spreadAngle', { min: 0, max: 60, step: 0.5 });
         folder.addBinding(this._params, 'maxHalfWidth', { min: 0.5, max: 10, step: 0.1 });
         folder.addBinding(this._params, 'armThickness', { min: 0.02, max: 1, step: 0.01 });
@@ -403,6 +425,14 @@ export default class BoatWakeThreeActor extends ThreeActorBase {
             step: 0.01,
         });
         detailsFolder.addBinding(this._washRamp, 'value', { label: 'washRamp', min: 0.05, max: 4, step: 0.05 });
+        detailsFolder.addBinding(this._washHold, 'value', { label: 'washHold', min: 0, max: 5, step: 0.1 });
+        detailsFolder.addBinding(this._churnTilesPerMeter, 'value', {
+            label: 'churnTilesPerMeter',
+            min: 0.05,
+            max: 4,
+            step: 0.05,
+        });
+        detailsFolder.addBinding(this._churnSpeed, 'value', { label: 'churnSpeed', min: 0, max: 3, step: 0.05 });
         detailsFolder.addBinding(this._params, 'spacing', { min: 0.1, max: 2, step: 0.05 });
         detailsFolder.addBinding(this._params, 'bowOffset', { min: 0, max: 3, step: 0.05 });
         detailsFolder.addBinding(this._params, 'bowLead', { min: 0, max: 2, step: 0.05 });
