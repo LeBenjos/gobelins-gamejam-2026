@@ -9,6 +9,7 @@ import DomResizeManager from '@/managers/doms/DomResizeManager';
 import GameManager from '@/managers/GameManager';
 import LedManager from '@/managers/LedManager';
 import GyroDynamoManager from '@/managers/GyroDynamoManager';
+import LeaderboardManager from '@/managers/LeaderboardManager';
 import LoaderManager from '@/managers/LoaderManager';
 import SerialControllerManager from '@/managers/SerialControllerManager';
 import ThreeAssetManager from '@/managers/threes/ThreeAssetManager';
@@ -75,6 +76,7 @@ class InitCommand {
         AxisManager.init();
         SerialControllerManager.init();
         GyroDynamoManager.init();
+        LeaderboardManager.init();
 
         AudioManager.init();
 

@@ -1,5 +1,109 @@
 <div class="html-view repair">
-    <p class="repair-title">Arrivés au phare</p>
-    <p class="repair-time"></p>
-    <p class="repair-cta"><span data-control-id="CONTINUE" class="control repair-cta-icon"></span>Continuer</p>
+    <div class="repair-shade"></div>
+    <p class="repair-header">Traversée accomplie</p>
+    <div class="repair-heading">
+        <h1 class="repair-title">“Le phare veille à nouveau”</h1>
+        <p class="repair-subtitle">Ensemble, vous avez défié la tempête.</p>
+    </div>
+    <div class="repair-sheet">
+        <div class="repair-paper"></div>
+        <div class="repair-results">
+            <div class="repair-cell">
+                <p class="repair-label">Temps de traversée</p>
+                <p class="repair-value repair-time"></p>
+            </div>
+            <div class="repair-cell">
+                <p class="repair-label">État de la coque</p>
+                <p class="repair-value repair-hull"></p>
+            </div>
+            <div class="repair-cell repair-replay">
+                <p class="repair-cta">
+                    <span data-control-id="CONTINUE" class="control repair-cta-icon"></span>Rejouer
+                </p>
+                <p class="repair-cta"><span data-control-id="SKIP" class="control repair-cta-icon"></span>Menu</p>
+            </div>
+            <div class="repair-cell repair-record" data-devices="CONTROLLER MACHINE">
+                <div class="repair-record-step" data-record-steps="ASKING">
+                    <p class="repair-label">Inscrire votre record ?</p>
+                    <div class="repair-choices">
+                        <p class="repair-cta">
+                            <span data-control-id="CONTINUE" class="control repair-cta-icon"></span>Oui
+                        </p>
+                        <p class="repair-cta">
+                            <span data-control-id="SKIP" class="control repair-cta-icon"></span>Non
+                        </p>
+                    </div>
+                </div>
+                <div class="repair-record-step" data-record-steps="SAVING">
+                    <p class="repair-label">Inscription…</p>
+                </div>
+                <div class="repair-record-step" data-record-steps="SAVED">
+                    <p class="repair-label">Record inscrit</p>
+                </div>
+                <div class="repair-record-step" data-record-steps="FAILED">
+                    <p class="repair-label">Inscription impossible</p>
+                </div>
+            </div>
+            <span class="repair-line repair-line-top"></span>
+            <span class="repair-line repair-line-middle"></span>
+            <span class="repair-line repair-line-left"></span>
+            <span class="repair-line repair-line-column"></span>
+            <span class="repair-line repair-line-board"></span>
+        </div>
+        <ol class="repair-board" data-devices="CONTROLLER MACHINE">
+            <li class="repair-row">
+                <span class="repair-rank"></span><span class="repair-row-name"></span
+                ><img data-icon-id="CONTROLLER" class="icon repair-row-icon" alt="" /><span
+                    class="repair-row-time"
+                ></span>
+            </li>
+            <li class="repair-row">
+                <span class="repair-rank"></span><span class="repair-row-name"></span
+                ><img data-icon-id="CONTROLLER" class="icon repair-row-icon" alt="" /><span
+                    class="repair-row-time"
+                ></span>
+            </li>
+            <li class="repair-row">
+                <span class="repair-rank"></span><span class="repair-row-name"></span
+                ><img data-icon-id="CONTROLLER" class="icon repair-row-icon" alt="" /><span
+                    class="repair-row-time"
+                ></span>
+            </li>
+            <li class="repair-row">
+                <span class="repair-rank"></span><span class="repair-row-name"></span
+                ><img data-icon-id="CONTROLLER" class="icon repair-row-icon" alt="" /><span
+                    class="repair-row-time"
+                ></span>
+            </li>
+            <li class="repair-row">
+                <span class="repair-rank"></span><span class="repair-row-name"></span
+                ><img data-icon-id="CONTROLLER" class="icon repair-row-icon" alt="" /><span
+                    class="repair-row-time"
+                ></span>
+            </li>
+            <li class="repair-row">
+                <span class="repair-rank"></span><span class="repair-row-name"></span
+                ><img data-icon-id="CONTROLLER" class="icon repair-row-icon" alt="" /><span
+                    class="repair-row-time"
+                ></span>
+            </li>
+            <li class="repair-row">
+                <span class="repair-rank"></span><span class="repair-row-name"></span
+                ><img data-icon-id="CONTROLLER" class="icon repair-row-icon" alt="" /><span
+                    class="repair-row-time"
+                ></span>
+            </li>
+            <li class="repair-row">
+                <span class="repair-rank"></span><span class="repair-row-name"></span
+                ><img data-icon-id="CONTROLLER" class="icon repair-row-icon" alt="" /><span
+                    class="repair-row-time"
+                ></span>
+            </li>
+        </ol>
+    </div>
+    <div class="repair-naming">
+        <div class="repair-naming-paper"></div>
+        <p class="repair-label">Votre nom</p>
+        <p class="repair-name"></p>
+    </div>
 </div>

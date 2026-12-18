@@ -23,6 +23,7 @@ class GameModel {
         GameState.REPAIR,
     ];
     private static readonly _WON_STATES: readonly GameState[] = [GameState.ARRIVAL, GameState.REPAIR];
+    private static readonly _RUN_START_STATES: readonly GameState[] = [GameState.TUTORIAL, GameState.CALIBRATION];
     private static readonly _GAME_OVER_TEXT_IDS: readonly [GameOverTextId, ...GameOverTextId[]] = [
         GameOverTextId.LAST_PASSAGE,
         GameOverTextId.DARK_LIGHTHOUSE,
@@ -76,7 +77,7 @@ class GameModel {
 
     private _setState(state: GameState): void {
         if (state === this._state) return;
-        if (this._state === GameState.MENU) this._isLighthouseRepaired = false;
+        if (GameModel._RUN_START_STATES.includes(state)) this._isLighthouseRepaired = false;
         if (GameModel._WON_STATES.includes(state)) this._isLighthouseRepaired = true;
         this._state = state;
         this._stateTime = 0;

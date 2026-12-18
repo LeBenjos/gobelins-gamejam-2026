@@ -118,6 +118,7 @@ declare module 'axis-api' {
         username: string;
         value: number;
         valueString?: string;
+        [key: string]: unknown;
     }
 
     export interface AxisSavedScore extends AxisScore {

@@ -14,6 +14,7 @@ class IconRegistry {
         this._add(IconId.CELL_EMPTY, 'icons/cell-empty.svg');
         this._add(IconId.CELL_FILL, 'icons/cell-fill.svg');
         this._add(IconId.CELL_FILL_DYING, 'icons/cell-fill-dying.svg');
+        this._add(IconId.CONTROLLER, 'icons/controller.svg');
         this._add(IconId.GAMEPAD_B, 'icons/gamepad-b.svg');
         this._add(IconId.GAMEPAD_LS, 'icons/gamepad-ls.svg');
         this._add(IconId.GAMEPAD_RS, 'icons/gamepad-rs.svg');

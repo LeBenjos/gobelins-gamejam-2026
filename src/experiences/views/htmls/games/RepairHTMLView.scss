@@ -1,78 +1,373 @@
 @use '../../../styles/abstracts/import.scss' as *;
 
+$sheetInDuration: 1.1s;
+$lineThickness: toVw(12px);
+$sheetTop: toVw(1340px);
+$sheetLeft: toVw(240px);
+$sheetTilt: -2.7deg;
+$timeColumnWidth: toVw(1115px);
+$hullColumnWidth: toVw(1165px);
+$resultsWidth: calc(#{$timeColumnWidth} + #{$hullColumnWidth});
+$resultsInset: toVw(105px);
+$statsRowHeight: toVw(830px);
+$actionsRowHeight: toVw(700px);
+$resultsHeight: calc(#{$statsRowHeight} + #{$actionsRowHeight});
+$boardRowHeight: toVw(181px);
+$boardWidth: toVw(2260px);
+$boardLineOverhang: toVw(40px);
+$compactSheetWidth: calc(#{$resultsWidth} + #{$resultsInset} * 2);
+$recordSteps: ASKING, SAVING, SAVED, FAILED;
+$virtualKeyboardTop: 410px;
+$doneSteps: SAVED, FAILED, SKIPPED;
+
+@function repairDelay($offset: 0s) {
+    @return calc(var(--repair-delay) * 1s + #{$offset});
+}
+
+@mixin repairReveal($offset) {
+    animation: reveal-in $revealDuration $revealEase repairDelay($offset) both;
+}
+
+@mixin inkLine($direction) {
+    position: absolute;
+    background-color: $secondary;
+    mask: getAssetUrl('images/border-#{$direction}.svg') center / 100% 100% no-repeat;
+}
+
 body {
     > #app,
     > #root {
         .repair {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: calc(var(--repair-gap) * 1rem);
-            background: radial-gradient(
-                ellipse at center,
-                rgba(5, 5, 5, var(--repair-backdrop-center)) 0%,
-                rgba(5, 5, 5, var(--repair-backdrop-edge)) 100%
-            );
-            color: $hudInk;
-            text-align: center;
+            color: $primary;
             user-select: none;
-            animation: repair-in 1.2s ease calc(var(--repair-delay) * 1s) both;
+            @include menuTexture;
 
-            .repair-title {
-                margin: 0;
-                font-family: $hudSerifFontFamily;
-                font-size: calc(var(--repair-title-size) * 1rem);
-                animation: reveal-in $revealDuration $revealEase calc(var(--repair-delay) * 1s) both;
+            .repair-shade {
+                position: absolute;
+                inset: 0;
+                background: linear-gradient(
+                    to bottom,
+                    rgba($secondary, calc(var(--repair-shade) * 0.3)) 0%,
+                    rgba($secondary, var(--repair-shade)) 35%
+                );
+                animation: repair-fade-in 1.2s ease repairDelay() both;
             }
 
-            .repair-time {
+            .repair-header {
+                @include textCta;
+                position: absolute;
+                top: toVw(150px);
+                left: 0;
+                width: 100%;
                 margin: 0;
-                color: $hudDim;
-                font-family: $hudMonoFontFamily;
-                font-size: calc(var(--repair-time-size) * 1rem);
-                letter-spacing: 0.2em;
-                animation: reveal-in $revealDuration $revealEase calc(var(--repair-delay) * 1s + #{$revealStagger * 2})
-                    both;
+                color: $primaryMuted;
+                font-size: toVw(120px);
+                text-align: center;
+                @include repairReveal($revealStagger);
+            }
+
+            .repair-heading {
+                position: absolute;
+                top: toVw(660px);
+                left: 0;
+                width: 100%;
+            }
+
+            .repair-title {
+                @include textPrimaryTitle;
+                @include textGlow;
+                margin: 0;
+                @include repairReveal($revealStagger * 2);
+            }
+
+            .repair-subtitle {
+                @include textPrimaryParagraph;
+                margin: toVw(10px) 0 0;
+                color: $primaryMuted;
+                @include repairReveal($revealStagger * 3);
+            }
+
+            .repair-sheet {
+                position: absolute;
+                top: $sheetTop;
+                left: $sheetLeft;
+                width: toVw(5400px);
+                height: toVw(2700px);
+                color: $secondary;
+                transform-origin: left top;
+                rotate: $sheetTilt;
+                animation: repair-sheet-in $sheetInDuration cubic-bezier(0.22, 1, 0.36, 1) repairDelay(0.3s) both;
+            }
+
+            .repair-paper {
+                position: absolute;
+                inset: 0;
+                background-color: $primary;
+                mask: getAssetUrl('images/note-background.svg') center / 100% 100% no-repeat;
+            }
+
+            .repair-results {
+                position: absolute;
+                top: toVw(75px);
+                left: $resultsInset;
+                display: grid;
+                grid-template-columns: $timeColumnWidth $hullColumnWidth;
+                grid-template-rows: $statsRowHeight $actionsRowHeight;
+            }
+
+            .repair-cell {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: toVw(40px);
+                @include repairReveal($sheetInDuration + $revealStagger * 4);
+            }
+
+            .repair-label {
+                @include textPrimary;
+                margin: 0;
+            }
+
+            .repair-value {
+                @include textPrimaryTitle;
+                margin: 0;
             }
 
             .repair-cta {
                 @include textCta;
-                position: absolute;
-                bottom: toVw(300px);
-                left: 0;
                 display: flex;
                 align-items: center;
-                justify-content: center;
                 gap: toVw(40px);
-                width: 100%;
                 margin: 0;
-                animation:
-                    reveal-in $revealDuration $revealEase calc(var(--repair-delay) * 1s + #{$revealStagger * 4}) both,
-                    repair-cta-pulse 1.6s ease-in-out
-                        calc(var(--repair-delay) * 1s + #{$revealStagger * 4 + $revealDuration}) infinite alternate;
             }
 
             .repair-cta-icon {
                 width: 1.2em;
                 height: 1.2em;
+                filter: brightness(0.2);
+            }
+
+            .repair-replay {
+                display: grid;
+                place-content: center;
+                justify-items: start;
+                gap: toVw(90px);
+
+                .repair-cta {
+                    opacity: 0;
+                    transition: opacity 0.6s ease;
+                }
+            }
+
+            .repair-record-step {
+                display: none;
+                flex-direction: column;
+                align-items: center;
+                gap: toVw(60px);
+            }
+
+            .repair-choices {
+                display: flex;
+                gap: toVw(160px);
+            }
+
+            .repair-naming {
+                position: absolute;
+                bottom: calc(#{$virtualKeyboardTop} + #{toVw(80px)});
+                left: 50%;
+                display: none;
+                flex-direction: column;
+                align-items: center;
+                gap: toVw(30px);
+                min-width: toVw(1800px);
+                padding: toVw(110px) toVw(260px) toVw(140px);
+                color: $secondary;
+                translate: -50% 0;
+                rotate: -2deg;
+                animation: repair-fade-in 0.4s ease both;
+            }
+
+            .repair-naming-paper {
+                position: absolute;
+                inset: 0;
+                background-color: $notesPaper;
+                mask: getAssetUrl('images/note-background.svg') center / 100% 100% no-repeat;
+            }
+
+            .repair-naming .repair-label,
+            .repair-name {
+                position: relative;
+            }
+
+            .repair-name {
+                @include textPrimaryTitle;
+                min-height: 1.05em;
+                margin: 0;
+
+                &::after {
+                    content: '_';
+                    animation: repair-caret 1s steps(1) infinite;
+                }
+            }
+
+            &[data-record-step='NAMING'] .repair-naming {
+                display: flex;
+            }
+
+            @each $step in $recordSteps {
+                &[data-record-step='#{$step}'] .repair-record-step[data-record-steps~='#{$step}'] {
+                    display: flex;
+                }
+            }
+
+            @each $step in $doneSteps {
+                &[data-record-step='#{$step}'] .repair-replay .repair-cta {
+                    opacity: 1;
+                }
+            }
+
+            .repair-line-top,
+            .repair-line-middle {
+                @include inkLine(horizontal);
+                left: 0;
+                width: $resultsWidth;
+                height: $lineThickness;
+            }
+
+            .repair-line-top {
+                top: 0;
+            }
+
+            .repair-line-middle {
+                top: $statsRowHeight;
+            }
+
+            .repair-line-left,
+            .repair-line-column,
+            .repair-line-board {
+                @include inkLine(vertical);
+                top: 0;
+                width: $lineThickness;
+                height: $resultsHeight;
+            }
+
+            .repair-line-left {
+                left: 0;
+            }
+
+            .repair-line-column {
+                left: $timeColumnWidth;
+            }
+
+            .repair-line-board {
+                top: calc(-1 * #{$boardLineOverhang});
+                left: $resultsWidth;
+                height: calc(#{$resultsHeight} + #{$boardLineOverhang});
+            }
+
+            .repair-board {
+                position: absolute;
+                top: toVw(75px);
+                left: calc(#{$resultsInset} + #{$resultsWidth});
+                width: $boardWidth;
+                margin: 0;
+                padding: 0;
+                list-style: none;
+                @include repairReveal($sheetInDuration + $revealStagger * 5);
+            }
+
+            .repair-row {
+                position: relative;
+                display: flex;
+                align-items: center;
+                gap: toVw(40px);
+                height: $boardRowHeight;
+                padding: 0 toVw(60px);
+                font-family: $crimsonTextFontFamily;
+                font-size: toVw(86px);
+
+                &::after {
+                    @include inkLine(horizontal);
+                    content: '';
+                    bottom: 0;
+                    left: 0;
+                    width: 100%;
+                    height: toVw(8px);
+                }
+
+                &.is-player {
+                    color: $tertiary;
+                }
+            }
+
+            .repair-rank {
+                min-width: toVw(110px);
+            }
+
+            .repair-row-name {
+                overflow: hidden;
+                flex: 1;
+                white-space: nowrap;
+                text-overflow: ellipsis;
+            }
+
+            .repair-row-icon {
+                width: toVw(110px);
+                height: toVw(110px);
+                filter: brightness(0.2);
+
+                &[hidden] {
+                    visibility: hidden;
+                }
+            }
+
+            .repair-row-time {
+                min-width: toVw(260px);
+                text-align: right;
+            }
+        }
+
+        &[data-device='GAMEPAD'],
+        &[data-device='KEYBOARD'] {
+            .repair-sheet {
+                left: calc(50vw - #{$compactSheetWidth} / 2);
+                width: $compactSheetWidth;
+            }
+
+            .repair-replay {
+                display: flex;
+                flex-direction: row;
+                gap: toVw(260px);
+                grid-column: 1 / -1;
+            }
+
+            .repair-line-column {
+                height: $statsRowHeight;
+            }
+
+            .repair-line-board {
+                top: 0;
+                height: $resultsHeight;
             }
         }
     }
 }
 
-@keyframes repair-in {
+@keyframes repair-fade-in {
     from {
         opacity: 0;
     }
 }
 
-@keyframes repair-cta-pulse {
+@keyframes repair-sheet-in {
     from {
-        opacity: 1;
+        translate: 0 110vh;
     }
+}
 
-    to {
-        opacity: 0.45;
+@keyframes repair-caret {
+    50% {
+        opacity: 0;
     }
 }

@@ -2,11 +2,14 @@ import { AxisButtonKey } from '@/constants/AxisButtonKey';
 import { AxisGamepadId } from '@/constants/AxisGamepadId';
 import { DebugSectionId } from '@/constants/DebugSectionId';
 import { GameState } from '@/constants/GameState';
+import { InputDevice } from '@/constants/InputDevice';
+import { RecordStep } from '@/constants/RecordStep';
 import { ZoneId } from '@/constants/ZoneId';
 import AxisManager from '@/managers/AxisManager';
 import DebugManager from '@/managers/DebugManager';
 import DomKeyboardManager from '@/managers/doms/DomKeyboardManager';
 import GyroDynamoManager from '@/managers/GyroDynamoManager';
+import LeaderboardManager from '@/managers/LeaderboardManager';
 import TickerManager from '@/managers/TickerManager';
 import BoatModel from '@/models/BoatModel';
 import GameModel from '@/models/GameModel';
@@ -16,6 +19,7 @@ import HullModel from '@/models/HullModel';
 import LampModel from '@/models/LampModel';
 import LevelModel, { type LevelPoint } from '@/models/LevelModel';
 import LighthouseModel from '@/models/LighthouseModel';
+import RecordModel, { type RecordRow } from '@/models/RecordModel';
 import RocksModel from '@/models/RocksModel';
 import StormModel from '@/models/StormModel';
 import TornadoesModel from '@/models/TornadoesModel';
@@ -65,7 +69,7 @@ class GameManager {
     private static readonly _DEFAULT_PARAMS: GameParams = {
         menuInputDelay: 0.5,
         gameOverDuration: 30,
-        repairInputDelay: 4,
+        repairInputDelay: 5.5,
     };
 
     private readonly _params: GameParams = { ...GameManager._DEFAULT_PARAMS };
@@ -85,6 +89,9 @@ class GameManager {
         TyphoonModel.onGenerationChange.add(this._onGenerationChange);
         GyroDynamoManager.onCalibrating.add(this._onCalibrating);
         GyroDynamoManager.onCalibrated.add(this._onCalibrated);
+        GameModel.onStateChange.add(this._onGameStateChange);
+        LeaderboardManager.onKeyboardInput.add(this._onKeyboardInput);
+        LeaderboardManager.onKeyboardValidate.add(this._onKeyboardValidate);
         if (DebugManager.isActive) this._setupDebug();
         if (DebugManager.isActive) DomKeyboardManager.onKeyDown.add(this._onKeyDown);
         if (DebugManager.isActive) DebugManager.onSectionShow.add(this._onDebugSectionShow);
@@ -158,6 +165,7 @@ class GameManager {
         GhostsModel.reset();
         TornadoesModel.reset();
         TutorialModel.reset();
+        RecordModel.reset();
         GameModel.reset(state);
     }
 
@@ -238,6 +246,10 @@ class GameManager {
     private _updateRepair(dt: number): void {
         BoatModel.dock(dt);
         LampModel.aimAhead(dt);
+        RecordModel.update(dt);
+        if (RecordModel.step === RecordStep.NAMING && !LeaderboardManager.isKeyboardOpen) {
+            LeaderboardManager.openKeyboard();
+        }
     }
 
     private _updateGameOver(dt: number): void {
@@ -317,11 +329,70 @@ class GameManager {
         return !AxisManager.isOnMachine && buttonKey === GameManager._COMPUTER_SKIP_BUTTON_KEY;
     }
 
-    private _leaveRepair(buttonKey: AxisButtonKey): void {
-        if (buttonKey !== GameManager._CONTINUE_BUTTON_KEY) return;
-        if (GameModel.stateTime < this._params.repairInputDelay) return;
-        this._resetModels(this._getRunSeed(), GameState.MENU);
+    private _isOnMachineDevice(): boolean {
+        const { device } = GyroDynamoManager;
+        return device === InputDevice.MACHINE || device === InputDevice.CONTROLLER;
     }
+
+    private _openRecord(): void {
+        const canRecord = this._isOnMachineDevice();
+        RecordModel.open(canRecord);
+        if (canRecord) void LeaderboardManager.getRows().then(this._onRecordRows);
+    }
+
+    private _useRecordButton(buttonKey: AxisButtonKey): void {
+        if (LeaderboardManager.isKeyboardOpen) return;
+        if (GameModel.stateTime < this._params.repairInputDelay) return;
+        if (RecordModel.step === RecordStep.ASKING) {
+            this._answerRecord(buttonKey);
+            return;
+        }
+        if (RecordModel.isDone && RecordModel.stepTime >= this._params.menuInputDelay) this._leaveRepair(buttonKey);
+    }
+
+    private _leaveRepair(buttonKey: AxisButtonKey): void {
+        if (this._isSkipButton(buttonKey)) this._resetModels(this._getRunSeed(), GameState.MENU);
+        else this._replay(buttonKey);
+    }
+
+    private _answerRecord(buttonKey: AxisButtonKey): void {
+        if (this._isSkipButton(buttonKey)) RecordModel.decline();
+        if (buttonKey === GameManager._CONTINUE_BUTTON_KEY) RecordModel.accept();
+    }
+
+    private _saveRecord(): void {
+        const hasController = GyroDynamoManager.device === InputDevice.CONTROLLER;
+        const row = RecordModel.submit(GameModel.elapsedTime, hasController);
+        void LeaderboardManager.postRow(row).then(this._onRecordSaved, this._onRecordFailed);
+    }
+
+    private readonly _onRecordRows = (rows: RecordRow[]): void => {
+        RecordModel.setRows(rows);
+    };
+
+    private readonly _onRecordSaved = (): void => {
+        RecordModel.save();
+    };
+
+    private readonly _onRecordFailed = (): void => {
+        RecordModel.fail();
+    };
+
+    private readonly _onKeyboardInput = (text: string): void => {
+        RecordModel.type(text);
+    };
+
+    private readonly _onKeyboardValidate = (): void => {
+        if (RecordModel.step !== RecordStep.NAMING) return;
+        LeaderboardManager.closeKeyboard();
+        if (RecordModel.hasName) this._saveRecord();
+        else RecordModel.decline();
+    };
+
+    private readonly _onGameStateChange = (state: GameState): void => {
+        if (state === GameState.REPAIR) this._openRecord();
+        else LeaderboardManager.closeKeyboard();
+    };
 
     private _replay(buttonKey: AxisButtonKey): void {
         if (buttonKey !== GameManager._CONTINUE_BUTTON_KEY) return;
@@ -359,7 +430,7 @@ class GameManager {
             return;
         }
         if (GameModel.state === GameState.REPAIR) {
-            this._leaveRepair(buttonKey);
+            this._useRecordButton(buttonKey);
             return;
         }
         if (GameModel.state === GameState.GAME_OVER) {
@@ -380,6 +451,7 @@ class GameManager {
         debugFolder.addBinding(this._params, 'repairInputDelay', { min: 0, max: 10, step: 0.1 });
         GameModel.setupDebug(debugFolder);
         TutorialModel.setupDebug(debugFolder);
+        RecordModel.setupDebug(debugFolder);
         BoatModel.setupDebug(debugFolder);
         ViewpointModel.setupDebug(debugFolder);
         HullModel.setupDebug(debugFolder);

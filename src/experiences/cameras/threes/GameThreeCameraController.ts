@@ -122,7 +122,7 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
         arrivalAngle: 20,
         arrivalDistance: 55,
         arrivalHeight: 3,
-        arrivalLanternAngle: 12,
+        arrivalLanternAngle: 10,
         departureDuration: 4,
         departureShakeDuration: 0.8,
         departureShakeAmplitude: 0.06,
