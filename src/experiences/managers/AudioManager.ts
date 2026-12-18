@@ -104,7 +104,6 @@ class AudioManager {
         [GameState.MENU]: null,
         [GameState.CALIBRATION]: null,
         [GameState.TUTORIAL]: null,
-        [GameState.READY]: null,
         [GameState.INTRO]: null,
         [GameState.SAILING]: null,
         [GameState.REPAIR]: null,

@@ -58,7 +58,6 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
         GameState.MENU,
         GameState.TUTORIAL,
         GameState.CALIBRATION,
-        GameState.READY,
     ];
     private static readonly _VIEWPOINT_CUT_STATES: readonly GameState[] = [GameState.MENU, GameState.CALIBRATION];
     private static readonly _DRIFT_ANGLE_HARMONICS: readonly Harmonic[] = [

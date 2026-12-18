@@ -12,7 +12,6 @@ class GameModel {
         GameState.MENU,
         GameState.TUTORIAL,
         GameState.CALIBRATION,
-        GameState.READY,
         GameState.SAILING,
         GameState.REPAIR,
     ];

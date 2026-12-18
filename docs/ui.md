@@ -52,7 +52,7 @@ One mixin per text style of the mockups, sizes already through `toVw()`:
 | `textNotesParagraph`   | notes p     | IM Fell English italic  | 86          |
 | `textCta`              | cta         | Crimson Text, uppercase | 100         |
 
-`textGlow` adds the soft halo of the big titles. Secondary text of the tutorial is `$primaryMuted` (`$primary` at 70 %). Two layout mixins are shared by the onboarding screens: `ctaStrip` (the tilted torn-paper strip `images/note-background.svg`, mostly off screen in the bottom right corner, holding `.cta-strip-frame` and its `.cta` lines, with dark-inked `.cta-icon`s, the frame open on its right side) and `tutorialPage` (dark panel, chalk frame, "Joueur" header, labels, the strip). `menuTexture` lays the dusty film texture `images/menu-texture.webp` over a whole view (`::after` at 50 %, on top of the transparency the image already carries); the menu, pitch, setup, tutorial, ready and game over views use it, not the HUD, calibration or repair notes.
+`textGlow` adds the soft halo of the big titles. Secondary text of the tutorial is `$primaryMuted` (`$primary` at 70 %). Two layout mixins are shared by the onboarding screens: `ctaStrip` (the tilted torn-paper strip `images/note-background.svg`, mostly off screen in the bottom right corner, holding `.cta-strip-frame` and its `.cta` lines, with dark-inked `.cta-icon`s, the frame open on its right side) and `tutorialPage` (dark panel, chalk frame, "Joueur" header, labels, the strip). `menuTexture` lays the dusty film texture `images/menu-texture.webp` over a whole view (`::after` at 50 %, on top of the transparency the image already carries); the menu, pitch, setup, tutorial and game over views use it, not the HUD, calibration or repair notes.
 
 ```scss
 .tutorial-title {
@@ -140,20 +140,18 @@ video.setVideoId(VideoId.CRANK_ROTATION);
 
 ## Onboarding flow
 
-`GameModel` walks `MENU` → `TUTORIAL` → `READY` → `SAILING`. `TutorialModel` holds the page (`TutorialPageId`: `PITCH`, `SETUP`, `SCOUT`, `CAPTAIN`, `TOOLS`) and emits `onPageChange`, then `onComplete` after the last page or a skip. `GameManager` turns A (continue) and X (skip) from either gamepad into `TutorialModel.next()` / `skip()`, after `menuInputDelay` on each page, and recalibrates the gyroscope when the tutorial ends. `GameThreeView` shows `MenuHTMLView` for the title, then one view per page (`PitchHTMLView`, `TutorialSetupHTMLView`, `TutorialScoutHTMLView`, `TutorialCaptainHTMLView`, `TutorialToolsHTMLView`), all on `UI_2` so they crossfade. The setup page, before "Joueur I", has no panel or strip: the instructions to place, plug and calibrate the crank, the drawing `images/setup-controller.webp` (red arrows drawn in), and a centred "(A) Tout est prêt à bord ?". The tools page ("Outils de bord") shows the horn sonar charging then ready with the same animated `images/sonar-charging.svg` and `sonar-active.svg` as the HUD reference, and the photos of the arcade machine's side button and the base's red button (`images/tools-sonar-button.png`, `tools-recalibrate-button.png`), their red arrows drawn in.
-
-`READY` shows `ReadyHTMLView` ("Êtes-vous prêts ?") over the HUD for `readyDuration` (3 s, `GameManager`); nothing moves yet, then `GameManager` moves on to `SAILING`. The title glows out over that duration: the view passes it to its CSS animation as `--ready-duration`.
+`GameModel` walks `MENU` → `TUTORIAL` → `CALIBRATION` → `SAILING`. `TutorialModel` holds the page (`TutorialPageId`: `PITCH`, `SETUP`, `SCOUT`, `CAPTAIN`, `TOOLS`) and emits `onPageChange`, then `onComplete` after the last page or a skip. `GameManager` turns A (continue) and X (skip) from either gamepad into `TutorialModel.next()` / `skip()`, after `menuInputDelay` on each page, and recalibrates the gyroscope when the tutorial ends. `GameThreeView` shows `MenuHTMLView` for the title, then one view per page (`PitchHTMLView`, `TutorialSetupHTMLView`, `TutorialScoutHTMLView`, `TutorialCaptainHTMLView`, `TutorialToolsHTMLView`), all on `UI_2` so they crossfade. The setup page, before "Joueur I", has no panel or strip: the instructions to place, plug and calibrate the crank, the drawing `images/setup-controller.webp` (red arrows drawn in), and a centred "(A) Tout est prêt à bord ?". The tools page ("Outils de bord") shows the horn sonar charging then ready with the same animated `images/sonar-charging.svg` and `sonar-active.svg` as the HUD reference, and the photos of the arcade machine's side button and the base's red button (`images/tools-sonar-button.png`, `tools-recalibrate-button.png`), their red arrows drawn in.
 
 ## In game
 
-`GameThreeView._STATE_HTML_VIEW_IDS` lists the views of each `GameState`; views of the previous state that are not in the new list are hidden. `READY` shows the HUD and `ReadyHTMLView`, `SAILING` the HUD alone, `GAME_OVER` `GameOverHTMLView` alone.
+`GameThreeView._STATE_HTML_VIEW_IDS` lists the views of each `GameState`; views of the previous state that are not in the new list are hidden. `SAILING` shows the HUD, `GAME_OVER` `GameOverHTMLView` alone.
 
-- **HUD** (`HudHTMLView`, `UI_1`): hull, lamp and horn show only while sailing (`is-sailing`), so the ready screen keeps the storm timer alone.
+- **HUD** (`HudHTMLView`, `UI_1`): hull, lamp and horn show only while sailing (`is-sailing`).
     - **Coque**: one `IconHTMLComponent` per hull point, `CELL_FILL` or `CELL_EMPTY`. When `HullModel.isCritical` (at most `criticalPoints` left, 2 by default) the full cells turn `CELL_FILL_DYING` and the label red.
     - **Tempête**: the time left before the storm wins (`StormModel.remainingTime`, from `timeLimit`, 3 min), `m:ss`. It turns red when `StormModel.isRunningOut` (`warningTime`, 10 s); at 0 `StormModel.onTimeOut` ends the run.
     - **Lampe**: the frame `images/progress-full.svg` is drawn on the bar's `::after`; `.hud-lamp-fill`, a `$primary` rounded rectangle under the frame (drawn on `::after`, so the frame stays on top while the fill blinks), is cut by `clip-path: inset()` from the right by `1 - --charge`, so its rounded corners never stretch. The SVG's drop shadow is a CSS `drop-shadow` on the bar, so it follows the fill. Low charge or overheating turn the fill red and make it blink.
     - **Corne** (bottom right): a sonar drawn as an SVG inline in `HudHTMLView.html` (not an `<img>`, so code and CSS reach its parts), roughened by one shared filter `#hud-horn-grain`. `.hud-horn-arc`, the white outer arc, fills clockwise from the top with `HornModel.readiness` (0 when the horn sounds, 1 after `cooldown`, 30 s), passed as `--readiness` to its `stroke-dashoffset`. While it charges the cone and the centre dot pulse; once `HornModel.isReady` (`is-ready`) the cone sweeps around and a ring pings out from the centre. The standalone `images/sonar-charging.svg` and `images/sonar-active.svg` are the same two states, animated in SMIL, for reference.
-- **Game over** (`GameOverHTMLView`, `UI_2`): header, title and paragraph come from `GameOverTextRegistry`, a table of texts by `GameOverTextId`. `GameModel` draws one at random when the run is lost (never the same twice in a row) and exposes it as `gameOverTextId`. **Add a text:** its id in `constants/GameOverTextId.ts`, its entry in `registries/GameOverTextRegistry.ts`, the id in `GameModel._GAME_OVER_TEXT_IDS`. A (either gamepad, after `menuInputDelay`) replays a new map from `READY`; without input the game goes back to the title after `gameOverDuration` (30 s).
+- **Game over** (`GameOverHTMLView`, `UI_2`): header, title and paragraph come from `GameOverTextRegistry`, a table of texts by `GameOverTextId`. `GameModel` draws one at random when the run is lost (never the same twice in a row) and exposes it as `gameOverTextId`. **Add a text:** its id in `constants/GameOverTextId.ts`, its entry in `registries/GameOverTextRegistry.ts`, the id in `GameModel._GAME_OVER_TEXT_IDS`. A (either gamepad, after `menuInputDelay`) replays a new map from the calibration; without input the game goes back to the title after `gameOverDuration` (30 s).
 
 ## Notes cards
 
@@ -172,11 +170,11 @@ Where each screen of the mockups goes, as decided for the UI work. All of them e
 | -------------------------------------- | ------------- | --------------------------------------------------------------------------- |
 | HUD (Coque, Tempête, Lampe, Corne)     | `UI_1`        | hull cell icons, `textPrimary`, lamp bar frame, inline sonar SVG            |
 | Title, pitch, tutorial                 | `UI_2`        | `textPrimaryTitle`, `textPrimaryParagraph`, videos, `brushBorder($primary)` |
-| "Êtes-vous prêts ?", game over         | `UI_2`        | `textPrimaryTitle`, `textPrimaryParagraph`, `textCta` + `BUTTON_A`          |
+| Game over                              | `UI_2`        | `textPrimaryTitle`, `textPrimaryParagraph`, `textCta` + `BUTTON_A`          |
 | Notes card ("Notes retrouvées à bord") | in its screen | `notesCard`, `notesCardShown`, `notesCardHidden`                            |
 | "(A) pour continuer" strip             | in its screen | `textCta`, `BUTTON_A` / `BUTTON_X`                                          |
 
-The HUD stays under "Êtes-vous prêts ?" (its storm timer shows) but not under the game over screen.
+The HUD does not stay under the game over screen.
 
 ## Rules
 

@@ -33,7 +33,6 @@ interface ForcedZoneShortcut {
 
 interface GameParams {
     menuInputDelay: number;
-    readyDuration: number;
     gameOverDuration: number;
     repairDuration: number;
 }
@@ -60,7 +59,6 @@ class GameManager {
     private static readonly _SKIP_BUTTON_KEY: AxisButtonKey = AxisButtonKey.X;
     private static readonly _DEFAULT_PARAMS: GameParams = {
         menuInputDelay: 0.5,
-        readyDuration: 3,
         gameOverDuration: 30,
         repairDuration: 3,
     };
@@ -153,9 +151,6 @@ class GameManager {
                 this._updateTitle(dt);
                 TutorialModel.update(dt);
                 break;
-            case GameState.READY:
-                this._updateReady();
-                break;
             case GameState.SAILING:
                 this._updateSailing(dt);
                 break;
@@ -172,10 +167,6 @@ class GameManager {
         ViewpointModel.update(dt);
         StormModel.updateWeather(dt);
         LighthouseModel.updateGlitch(dt);
-    }
-
-    private _updateReady(): void {
-        if (GameModel.stateTime >= this._params.readyDuration) GameModel.next();
     }
 
     private _updateSailing(dt: number): void {
@@ -318,7 +309,6 @@ class GameManager {
     private _setupDebug(): void {
         const debugFolder = DebugManager.addFolder(GameManager._DEBUG_TITLE);
         debugFolder.addBinding(this._params, 'menuInputDelay', { min: 0, max: 3, step: 0.1 });
-        debugFolder.addBinding(this._params, 'readyDuration', { min: 0, max: 10, step: 0.1 });
         debugFolder.addBinding(this._params, 'gameOverDuration', { min: 0, max: 120, step: 1 });
         debugFolder.addBinding(this._params, 'repairDuration', { min: 0, max: 10, step: 0.1 });
         GameModel.setupDebug(debugFolder);
@@ -340,10 +330,6 @@ class GameManager {
 
     public get isRunning(): boolean {
         return this._isRunning;
-    }
-
-    public get readyDuration(): number {
-        return this._params.readyDuration;
     }
 }
 

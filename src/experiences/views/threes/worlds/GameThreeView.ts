@@ -44,7 +44,6 @@ export default class GameThreeView extends ThreeViewBase {
     >([
         [GameState.MENU, [ViewId.HTML_MENU]],
         [GameState.CALIBRATION, [ViewId.HTML_CALIBRATION]],
-        [GameState.READY, [ViewId.HTML_HUD, ViewId.HTML_READY]],
         [GameState.SAILING, [ViewId.HTML_HUD]],
         [GameState.REPAIR, [ViewId.HTML_REPAIR]],
         [GameState.GAME_OVER, [ViewId.HTML_GAME_OVER]],
