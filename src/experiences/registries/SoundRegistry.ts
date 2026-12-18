@@ -50,14 +50,43 @@ class SoundRegistry {
         this._addSfx(SoundId.LAMP_COAST, 'proj_decharge_roue_libre_boucle.mp3', 1, 0, 0);
         this._addSfx(SoundId.LAMP_LOW_CHARGE, 'proj_surchauffe_alerte.mp3', 2.2, 0, 1);
         this._addSfx(SoundId.LAMP_SQUEAK, 'proj_rotation_grincement_boucle.wav', 1, 0, 0);
+        this._addSpatial(SoundId.LAMP_OVERLOAD, AudioBusId.SFX, 'proj_court_circuit.mp3', 1.3, 0.05, 2, 6);
+        this._addSpatial(SoundId.LAMP_RECALIBRATED, AudioBusId.SFX, 'proj_recalibrage.wav', 1, 0.03, 1, 6);
+        this._addSpatial(SoundId.TORNADO_WIND, AudioBusId.SFX, 'obs_tornade_vent_boucle.wav', 1.3, 0, 0, 14);
+        this._addSpatial(SoundId.WHIRLPOOL_CHURN, AudioBusId.SFX, 'obs_tourbillon_boucle.wav', 1.2, 0, 0, 12);
+        this._addSpatial(SoundId.WHIRLPOOL_SWALLOW, AudioBusId.SFX, 'obs_tourbillon_englouti.wav', 1.5, 0, 3, 10);
+        this._addSpatial(SoundId.GHOST_WHISPERS, AudioBusId.SFX, 'obs_fantome_murmures_boucle.wav', 0.8, 0, 0, 7);
+        this._addSpatial(SoundId.GHOST_BURN, AudioBusId.SFX, 'obs_fantome_brulure_boucle.wav', 1.1, 0, 0, 8);
+        this._addSpatial(SoundId.FOG_BELL, AudioBusId.AMBIENCE, 'amb_cloche_bouee_boucle.wav', 1, 0, 0, 15);
+        this._addSfx(SoundId.STORM_HEARTBEAT, 'amb_coeur_boucle.wav', 1, 0, 0);
     }
 
     private _addAmbience(id: SoundId, file: string, volume: number, pitchVariation: number, priority: number): void {
-        this._addOnBus(id, AudioBusId.AMBIENCE, file, volume, pitchVariation, priority);
+        this._addOnBus(
+            id,
+            AudioBusId.AMBIENCE,
+            file,
+            volume,
+            pitchVariation,
+            priority,
+            SoundRegistry._DEFAULT_REF_DISTANCE
+        );
     }
 
     private _addSfx(id: SoundId, file: string, volume: number, pitchVariation: number, priority: number): void {
-        this._addOnBus(id, AudioBusId.SFX, file, volume, pitchVariation, priority);
+        this._addOnBus(id, AudioBusId.SFX, file, volume, pitchVariation, priority, SoundRegistry._DEFAULT_REF_DISTANCE);
+    }
+
+    private _addSpatial(
+        id: SoundId,
+        busId: AudioBusId,
+        file: string,
+        volume: number,
+        pitchVariation: number,
+        priority: number,
+        refDistance: number
+    ): void {
+        this._addOnBus(id, busId, file, volume, pitchVariation, priority, refDistance);
     }
 
     private _addOnBus(
@@ -66,7 +95,8 @@ class SoundRegistry {
         file: string,
         volume: number,
         pitchVariation: number,
-        priority: number
+        priority: number,
+        refDistance: number
     ): void {
         this._add(id, {
             path: AssetUtils.GetPath(`sounds/${file}`),
@@ -74,7 +104,7 @@ class SoundRegistry {
             volume,
             pitchVariation,
             priority,
-            refDistance: SoundRegistry._DEFAULT_REF_DISTANCE,
+            refDistance,
             duckAmount: 0,
         });
     }

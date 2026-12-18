@@ -98,7 +98,7 @@ Then everything goes through one **master low-pass filter** (used by the snapsho
 
 ## 4. What the game plays, and when
 
-The sound bank comes from the sound design document (Camille, v2). Its files are in `public/assets/sounds/`, under the names of the bank (`amb_`, `bat_`, `proj_` for ambience, boat and searchlight; `_boucle` for a loop, `_01`… for variants picked at random, never twice in a row). The five loops that must not click are WAV: the four engine loops and the searchlight squeak. Every value below is tunable in `#debug` → **Audio**.
+The sound bank comes from the sound design document (Camille, v2). Its files are in `public/assets/sounds/`, under the names of the bank (`amb_`, `bat_`, `proj_`, `obs_` for ambience, boat, searchlight and obstacles; `_boucle` for a loop, `_01`… for variants picked at random, never twice in a row). The loops that must not click are WAV: the four engine loops, the searchlight squeak and the obstacle, bell and heartbeat loops (section 4.4). Every value below is tunable in `#debug` → **Audio**.
 
 ### 4.1 Ambience
 
@@ -131,8 +131,38 @@ Only while sailing; silent in every other phase.
 | Coast (loop)           | While the lamp has charge: the wheel turning freely, slower and deeper as the charge drops. It fades out while cranking, to leave room for the gears, and stops when the lamp is empty or overloaded. |
 | Low-charge alarm       | Once when the charge drops into the "low" range, where the lamp starts to flicker. It plays again only after the charge went back above 50 %. Not after a light cut.                                  |
 | Rotation squeak (loop) | While the searchlight turns on its mount, louder and higher the faster it turns.                                                                                                                      |
+| Short circuit          | When the overload knocks the lens out (`LampModel.onOverload`), placed on the lamp.                                                                                                                   |
+| Lights back on         | When the scout has recalibrated the lens (`LampModel.onRecover`): a clunk and the buzz of the lamp coming back, placed on the lamp.                                                                   |
 
-### 4.4 Not there yet
+### 4.4 Obstacles and the storm timer
+
+`AudioHazards` reads the obstacle models every frame and moves one 3D emitter per obstacle, so each one is heard from where it is: louder as it comes closer (`refDistance` in `SoundRegistry`), panned to its side, muffled with distance. An emitter only plays while its volume is above zero; everything stops outside the sailing phase. Tuned in `#debug` → **Audio** → **Hazards**.
+
+| Sound                      | When                                                                                                                                                       |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tornado wind (loop, 3D)    | On each tornado, 4 m up its funnel, at its presence (it fades in and out with the funnel). `refDistance` 14 m: heard from where it spawns, 40 to 55 m out. |
+| Whirlpool churn (loop, 3D) | On the two nearest whirlpools within 80 m, fading in over the last 25 m. `refDistance` 12 m.                                                               |
+| Whirlpool swallow          | When a whirlpool swallows the boat (`TyphoonModel.onSwallow`), at its eye, on top of the sinking blast.                                                    |
+| Ghost whispers (loop, 3D)  | On each ghost ship, at its presence, fading as it burns. `refDistance` 7 m, so a horde is a murmur until one comes close.                                  |
+| Ghost burning (loop, 3D)   | On each ghost ship held in the beam: rises with its exposure, then dies with it as it burns away.                                                          |
+| Bell buoy (loop, 3D)       | In the fog ring, at its weight: a bell that slowly circles the boat 35 m out, somewhere in the mist.                                                       |
+| Heartbeat (loop)           | In the last 25 s of the storm timer, from 35 % to full volume and up to 1.35× faster as time runs out.                                                     |
+
+These sounds come from Freesound (high-quality previews, made into seamless mono loops or trimmed one-shots). Four are CC-BY and must be credited:
+
+| File                              | Sound                                                                         | Licence   |
+| --------------------------------- | ----------------------------------------------------------------------------- | --------- |
+| `obs_tornade_vent_boucle.wav`     | "210523_1598_FR_StrongWind" by kevp888, https://freesound.org/s/573289/       | CC BY 4.0 |
+| `obs_tourbillon_boucle.wav`       | "CD_LUMIERE_005FX_Abyss" by kevp888, https://freesound.org/s/706096/          | CC BY 4.0 |
+| `obs_tourbillon_englouti.wav`     | "Sinking_Submarine" by gkillhour, https://freesound.org/s/267223/             | CC BY 4.0 |
+| `proj_court_circuit.mp3`          | "Short circuit, A" by Moulaythami, https://freesound.org/s/576590/            | CC BY 4.0 |
+| `obs_fantome_murmures_boucle.wav` | "Ghost Whispers" by Litruv, https://freesound.org/s/175944/                   | CC0       |
+| `obs_fantome_brulure_boucle.wav`  | "bonfire flames sizzling" by florianreichelt, https://freesound.org/s/563764/ | CC0       |
+| `amb_cloche_bouee_boucle.wav`     | "S29-19 Bell buoy" by craigsmith, https://freesound.org/s/675693/             | CC0       |
+| `proj_recalibrage.wav`            | "Gym Lights Powering Up" by OBXJohn, https://freesound.org/s/262510/          | CC0       |
+| `amb_coeur_boucle.wav`            | "heart beat" by greyseraphim, https://freesound.org/s/21409/                  | CC0       |
+
+### 4.5 Not there yet
 
 The Kraken's sounds (the document describes them as synthesized recipes, to be replaced by files) wait for the Kraken itself. There is no music in the game for now: the music player is ready (section 5.2), but no game phase asks for a track. The template tracks stay as its example, playable from the debug panel, until real music replaces them.
 
@@ -556,6 +586,7 @@ src/experiences/
 │       ├── AudioAmbience.ts     beds (looping, pan drift, levels) and scatters (random one-shots)
 │       ├── AudioBoat.ts         engine (4 loops mixed by speed) and hull creaks
 │       ├── AudioLamp.ts         crank, coast, squeak loops and the low-charge alarm
+│       ├── AudioHazards.ts      3D loops on tornadoes, whirlpools, ghost ships, the fog bell; the heartbeat
 │       ├── AudioLoop.ts         one looping sound with a smoothed gain and playback rate
 │       ├── AudioVariants.ts     picks one of several sounds, never twice in a row
 │       ├── AudioVoices.ts       24 voices for one-shots: stereo (pan, rate, low-pass, delay) or 3D route, priority
@@ -598,7 +629,7 @@ src/experiences/
 **How it's built:**
 
 - `AudioManager` is a singleton started by `InitCommand` after the input managers, so it can unlock audio on the first key, click or arcade button. It's also the second asset source of `LoaderManager`: sounds load and decode behind the loading screen.
-- Each frame (`TickerManager`), it updates the listener, then (once loaded) intensity, snapshot, music, ambience, the boat and the lamp (`AudioBoat`, `AudioLamp`, which read `BoatModel` and `LampModel`). These run every frame but are cheap: no per-frame allocation, and the audio engine only gets a new value when a target actually changes.
+- Each frame (`TickerManager`), it updates the listener, then (once loaded) intensity, snapshot, music, ambience, the boat, the lamp and the hazards (`AudioBoat`, `AudioLamp`, `AudioHazards`, which read `BoatModel`, `LampModel` and the obstacle models). These run every frame but are cheap: no per-frame allocation, and the audio engine only gets a new value when a target actually changes.
 - Web Audio requires a new source node each time a sound starts. That's the one allocation per play, never per frame.
 - Music, beds, the engine and lamp loops (`AudioLoop`) and emitters use their own looping sources. Voices are only for one-shots.
 - Fades use the audio engine's own scheduling (`setTargetAtTime`, `setValueCurveAtTime`, ramps), so they stay smooth even if a frame drops.

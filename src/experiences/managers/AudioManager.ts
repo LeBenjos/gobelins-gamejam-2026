@@ -21,6 +21,7 @@ import LevelModel from '@/models/LevelModel';
 import LighthouseModel from '@/models/LighthouseModel';
 import RocksModel from '@/models/RocksModel';
 import StormModel from '@/models/StormModel';
+import TyphoonModel from '@/models/TyphoonModel';
 import ViewpointModel from '@/models/ViewpointModel';
 import MusicRegistry from '@/registries/MusicRegistry';
 import SoundRegistry from '@/registries/SoundRegistry';
@@ -30,6 +31,7 @@ import type { FolderApi } from 'tweakpane';
 import AudioAmbience from './audios/AudioAmbience';
 import AudioBoat from './audios/AudioBoat';
 import AudioEmitter from './audios/AudioEmitter';
+import AudioHazards from './audios/AudioHazards';
 import AudioLamp from './audios/AudioLamp';
 import AudioMixer from './audios/AudioMixer';
 import AudioMusic from './audios/AudioMusic';
@@ -176,6 +178,7 @@ class AudioManager {
     declare private _ambience: AudioAmbience;
     declare private _boat: AudioBoat;
     declare private _lamp: AudioLamp;
+    declare private _hazards: AudioHazards;
 
     public readonly onLoad = new Action();
     public readonly onProgress = new Action();
@@ -190,6 +193,7 @@ class AudioManager {
         this._ambience = this._generateAmbience();
         this._boat = this._generateBoat();
         this._lamp = this._generateLamp();
+        this._hazards = this._generateHazards();
         this._declareSounds();
         this._addCallbacks();
         TickerManager.add(this._update);
@@ -243,6 +247,15 @@ class AudioManager {
         );
     }
 
+    private _generateHazards(): AudioHazards {
+        return new AudioHazards(
+            this._context,
+            this._mixer.getBus(SoundRegistry.get(SoundId.STORM_HEARTBEAT).busId),
+            this._getSoundBuffer,
+            this._createEmitter
+        );
+    }
+
     private _declareSounds(): void {
         for (const [id, sound] of SoundRegistry.sounds) this._declareSound(id, sound.path);
         for (const [id, music] of MusicRegistry.musics) {
@@ -266,6 +279,9 @@ class AudioManager {
         RocksModel.onBoatCollide.add(this._onImpact);
         HullModel.onHit.add(this._onImpact);
         HullModel.onBreak.add(this._onHullBreak);
+        LampModel.onOverload.add(this._onLampOverload);
+        LampModel.onRecover.add(this._onLampRecover);
+        TyphoonModel.onSwallow.add(this._onWhirlpoolSwallow);
     }
 
     private _removeCallbacks(): void {
@@ -277,6 +293,9 @@ class AudioManager {
         RocksModel.onBoatCollide.remove(this._onImpact);
         HullModel.onHit.remove(this._onImpact);
         HullModel.onBreak.remove(this._onHullBreak);
+        LampModel.onOverload.remove(this._onLampOverload);
+        LampModel.onRecover.remove(this._onLampRecover);
+        TyphoonModel.onSwallow.remove(this._onWhirlpoolSwallow);
     }
 
     private readonly _onUserInput = (): void => {
@@ -307,6 +326,18 @@ class AudioManager {
     private readonly _onHullBreak = (): void => {
         this.play(SoundId.SINK, { delay: this._params.sinkDelay });
         this._sinkDuck = 1;
+    };
+
+    private readonly _onLampOverload = (): void => {
+        this.playAt(SoundId.LAMP_OVERLOAD, LampModel.pivotX, LampModel.pivotHeight, LampModel.pivotZ);
+    };
+
+    private readonly _onLampRecover = (): void => {
+        this.playAt(SoundId.LAMP_RECALIBRATED, LampModel.pivotX, LampModel.pivotHeight, LampModel.pivotZ);
+    };
+
+    private readonly _onWhirlpoolSwallow = (index: number): void => {
+        this.playAt(SoundId.WHIRLPOOL_SWALLOW, TyphoonModel.getWhirlpoolX(index), 0, TyphoonModel.getWhirlpoolZ(index));
     };
 
     public beginLoad(): void {
@@ -358,6 +389,10 @@ class AudioManager {
         this._voices.playAt(buffer, this._mixer.getBus(sound.busId), sound, x, y, z);
         this._duckFor(sound.duckAmount, buffer);
     }
+
+    private readonly _createEmitter = (id: SoundId): AudioEmitter => {
+        return this.createEmitter(id);
+    };
 
     public createEmitter(id: SoundId): AudioEmitter {
         const sound = SoundRegistry.get(id);
@@ -486,6 +521,7 @@ class AudioManager {
         this._updateAmbience(dt);
         this._boat.update(dt, this._getEngineLevel(), isSailing);
         this._lamp.update(dt, GyroDynamoManager.dynamoSpeed, isSailing);
+        this._hazards.update(dt, isSailing);
     };
 
     public stopAll(): void {
@@ -518,6 +554,7 @@ class AudioManager {
         this._ambience.setupDebug(debugFolder);
         this._boat.setupDebug(debugFolder);
         this._lamp.setupDebug(debugFolder);
+        this._hazards.setupDebug(debugFolder);
         this._voices.setupDebug(debugFolder);
     }
 
