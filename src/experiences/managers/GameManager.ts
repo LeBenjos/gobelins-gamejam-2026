@@ -58,6 +58,7 @@ class GameManager {
         { keys: [KeyboardCode.SHIFT_LEFT, KeyboardCode.DIGIT_5], zone: ZoneId.ROCKS },
         { keys: [KeyboardCode.SHIFT_LEFT, KeyboardCode.DIGIT_6], zone: ZoneId.KRAKEN },
     ];
+    private static readonly _REACH_LIGHTHOUSE_KEYS: string[] = [KeyboardCode.SHIFT_LEFT, KeyboardCode.KEY_P];
     private static readonly _PILOT_GAMEPAD_ID: AxisGamepadId = AxisGamepadId.GAMEPAD_1;
     private static readonly _CONTROLLER_STEER_GAMEPAD_ID: AxisGamepadId = AxisGamepadId.GAMEPAD_2;
     private static readonly _HORN_BUTTON_KEY: AxisButtonKey = AxisButtonKey.A;
@@ -181,11 +182,17 @@ class GameManager {
                 this._updateTitle(dt);
                 TutorialModel.update(dt);
                 break;
+            case GameState.INTRO:
+                this._updateTitle(dt);
+                break;
             case GameState.SAILING:
                 this._updateSailing(dt);
                 break;
             case GameState.ARRIVAL:
                 this._updateArrival(dt);
+                break;
+            case GameState.OUTRO:
+                this._dockBoat(dt);
                 break;
             case GameState.REPAIR:
                 this._updateRepair(dt);
@@ -243,9 +250,13 @@ class GameManager {
         TornadoesModel.dismiss(dt);
     }
 
-    private _updateRepair(dt: number): void {
+    private _dockBoat(dt: number): void {
         BoatModel.dock(dt);
         LampModel.aimAhead(dt);
+    }
+
+    private _updateRepair(dt: number): void {
+        this._dockBoat(dt);
         RecordModel.update(dt);
         if (RecordModel.step === RecordStep.NAMING && !LeaderboardManager.isKeyboardOpen) {
             LeaderboardManager.openKeyboard(RecordModel.nameMaxLength);
@@ -290,7 +301,12 @@ class GameManager {
         if (e.repeat) return;
         const shortcut = GameManager._FORCED_ZONE_SHORTCUTS.find(({ keys }) => DomKeyboardManager.areAllKeysDown(keys));
         if (shortcut) ZoneModel.setForcedZone(shortcut.zone);
+        if (DomKeyboardManager.areAllKeysDown(GameManager._REACH_LIGHTHOUSE_KEYS)) this._approachLighthouse();
     };
+
+    private _approachLighthouse(): void {
+        if (GameModel.state === GameState.SAILING) this._moveBoatNearLighthouse();
+    }
 
     private readonly _onDebugSectionShow = (sectionId: DebugSectionId): void => {
         const { state, zone, isWreck, isHeld, isNearLighthouse } = DebugSectionRegistry.get(sectionId);
@@ -394,6 +410,17 @@ class GameManager {
         else LeaderboardManager.closeKeyboard();
     };
 
+    private _skipCutscene(buttonKey: AxisButtonKey): void {
+        if (buttonKey !== GameManager._CONTINUE_BUTTON_KEY) return;
+        if (GameModel.stateTime < this._params.menuInputDelay) return;
+        GameModel.endCutscene();
+    }
+
+    public endCutscene(): void {
+        if (!this._isRunning || this._isHoldingScreen) return;
+        GameModel.endCutscene();
+    }
+
     private _replay(buttonKey: AxisButtonKey): void {
         if (buttonKey !== GameManager._CONTINUE_BUTTON_KEY) return;
         if (GameModel.stateTime < this._params.menuInputDelay) return;
@@ -427,6 +454,10 @@ class GameManager {
         }
         if (GameModel.state === GameState.TUTORIAL) {
             this._useTutorialButton(buttonKey);
+            return;
+        }
+        if (GameModel.isInCutscene) {
+            this._skipCutscene(buttonKey);
             return;
         }
         if (GameModel.state === GameState.REPAIR) {

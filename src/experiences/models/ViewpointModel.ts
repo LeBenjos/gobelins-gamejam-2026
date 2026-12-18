@@ -12,7 +12,11 @@ interface ViewpointParams {
 }
 
 class ViewpointModel {
-    private static readonly _LIGHTHOUSE_STATES: readonly GameState[] = [GameState.MENU, GameState.TUTORIAL];
+    private static readonly _LIGHTHOUSE_STATES: readonly GameState[] = [
+        GameState.MENU,
+        GameState.TUTORIAL,
+        GameState.INTRO,
+    ];
     private static readonly _DEFAULT_PARAMS: ViewpointParams = {
         lighthouseDistance: 45,
         lighthouseOrbitSpeed: 3,

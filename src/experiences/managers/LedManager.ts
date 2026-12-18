@@ -139,6 +139,7 @@ class LedManager {
         switch (GameModel.state) {
             case GameState.MENU:
             case GameState.TUTORIAL:
+            case GameState.INTRO:
                 this._addTitle();
                 break;
             case GameState.CALIBRATION:
@@ -150,6 +151,7 @@ class LedManager {
             case GameState.ARRIVAL:
                 this._addRelight();
                 break;
+            case GameState.OUTRO:
             case GameState.REPAIR:
                 this._addLayer(this._params.winColor, 1);
                 break;

@@ -2,6 +2,9 @@
 
 $introFadeInDuration: 0.5s;
 $outroFadeOutDuration: 1.5s;
+$barWidth: toVw(1002px);
+$barHeight: toVw(60px);
+$barRadius: toVw(10px);
 
 body {
     > #app,
@@ -29,54 +32,36 @@ body {
         left: 0;
         width: 100dvw;
         height: 100dvh;
+        background: $black;
         user-select: none;
 
-        .loading-progress {
-            z-index: 2;
+        .loading-bar {
             position: absolute;
             top: 50%;
             left: 50%;
+            width: $barWidth;
+            height: $barHeight;
             transform: translate(-50%, -50%);
-            padding-bottom: 2.5rem;
-            opacity: 1;
-            font-size: 2rem;
-            color: $white;
-            display: flex;
-            align-items: center;
-            gap: 0.25rem;
+            filter: drop-shadow(0 toVw(10px) toVw(35px) rgba($white, 0.47));
+
+            &::after {
+                content: '';
+                position: absolute;
+                inset: 0;
+                background: getAssetUrl('images/progress-full.svg') center / 100% 100% no-repeat;
+            }
 
             &[hidden] {
                 display: none;
             }
         }
 
-        .loading-bar {
-            z-index: 1;
-            width: 100dvw;
-            height: 0.25rem;
+        .loading-fill {
             position: absolute;
-            top: 50%;
-            left: 0;
-            opacity: 1;
-            background-color: $white;
-            transform-origin: top left;
-            translate: 0 -50%;
-            scale: var(--loading-progress, 0) 1;
-
-            &.ended {
-                transform-origin: top right;
-                animation: outBar $outroFadeOutDuration cubic-bezier(0.77, 0, 0.175, 1) forwards;
-
-                @keyframes outBar {
-                    0% {
-                        scale: 1 1;
-                    }
-
-                    100% {
-                        scale: 0 1;
-                    }
-                }
-            }
+            inset: 0;
+            border-radius: $barRadius;
+            background: $primary;
+            clip-path: inset(0 calc((1 - var(--loading-progress, 0)) * 100%) 0 0 round $barRadius);
         }
 
         .loading-error {

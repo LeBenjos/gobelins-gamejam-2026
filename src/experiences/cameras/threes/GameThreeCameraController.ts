@@ -71,10 +71,12 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
     private static readonly _ORBIT_STATES: readonly GameState[] = [
         GameState.MENU,
         GameState.TUTORIAL,
+        GameState.INTRO,
         GameState.CALIBRATION,
     ];
     private static readonly _VIEWPOINT_CUT_STATES: readonly GameState[] = [GameState.MENU, GameState.CALIBRATION];
     private static readonly _BOAT_FRAMING_STATES: readonly GameState[] = [GameState.CALIBRATION, GameState.SAILING];
+    private static readonly _LIGHTHOUSE_REACHED_STATES: readonly GameState[] = [GameState.OUTRO, GameState.REPAIR];
     private static readonly _DRIFT_ANGLE_HARMONICS: readonly Harmonic[] = [
         { rate: 0.11, phase: 0, weight: 0.7 },
         { rate: 0.27, phase: 1.3, weight: 0.3 },
@@ -346,7 +348,7 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
     }
 
     private _getApproach(): number {
-        if (GameModel.state === GameState.REPAIR) return 1;
+        if (GameThreeCameraController._LIGHTHOUSE_REACHED_STATES.includes(GameModel.state)) return 1;
         if (GameModel.state !== GameState.ARRIVAL) return 0;
         return MathUtils.smootherstep(GameModel.stateTime, 0, this._params.approachDuration);
     }

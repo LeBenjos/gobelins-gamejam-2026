@@ -8,6 +8,7 @@ export interface MusicLayerData {
     volume: number;
     minIntensity: number;
     maxIntensity: number;
+    isOccasional: boolean;
 }
 
 export interface MusicData {
@@ -38,6 +39,7 @@ class MusicRegistry {
                     volume: 0.6,
                     minIntensity: 0.25,
                     maxIntensity: 0.5,
+                    isOccasional: false,
                 },
                 {
                     id: MusicLayerId.MUSIC_LAYER_TEMPLATE_SAILING_TENSION,
@@ -45,6 +47,7 @@ class MusicRegistry {
                     volume: 0.35,
                     minIntensity: 0.6,
                     maxIntensity: 0.9,
+                    isOccasional: false,
                 },
             ],
         });
@@ -56,6 +59,33 @@ class MusicRegistry {
             fadeDuration: 2,
             isBarSynced: true,
             layers: [],
+        });
+        this._add(MusicId.MUSIC_STRINGS, {
+            path: AssetUtils.GetPath('sounds/music-strings.wav'),
+            volume: 1,
+            bpm: 90,
+            beatsPerBar: 4,
+            fadeDuration: 3,
+            isBarSynced: true,
+            layers: [],
+        });
+        this._add(MusicId.MUSIC_SAILING, {
+            path: AssetUtils.GetPath('sounds/music-strings.wav'),
+            volume: 0.4,
+            bpm: 90,
+            beatsPerBar: 4,
+            fadeDuration: 3,
+            isBarSynced: true,
+            layers: [
+                {
+                    id: MusicLayerId.MUSIC_LAYER_SAILING_CHOIR,
+                    path: AssetUtils.GetPath('sounds/music-choir.wav'),
+                    volume: 0.7,
+                    minIntensity: 0,
+                    maxIntensity: 0,
+                    isOccasional: true,
+                },
+            ],
         });
     }
 

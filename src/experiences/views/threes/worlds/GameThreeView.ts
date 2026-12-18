@@ -45,9 +45,11 @@ export default class GameThreeView extends ThreeViewBase {
         readonly HTMLViewId[]
     >([
         [GameState.MENU, [ViewId.HTML_MENU]],
+        [GameState.INTRO, [ViewId.HTML_CUTSCENE]],
         [GameState.CALIBRATION, [ViewId.HTML_CALIBRATION]],
         [GameState.SAILING, [ViewId.HTML_HUD]],
         [GameState.ARRIVAL, []],
+        [GameState.OUTRO, [ViewId.HTML_CUTSCENE]],
         [GameState.REPAIR, [ViewId.HTML_REPAIR]],
         [GameState.GAME_OVER, [ViewId.HTML_GAME_OVER]],
     ]);
