@@ -3,7 +3,7 @@ import DebugManager from '@/managers/DebugManager';
 import LampModel from '@/models/LampModel';
 import NoiseTextureUtils from '@/utils/NoiseTextureUtils';
 import { Vector2, Vector3, type CanvasTexture } from 'three';
-import { atan, exp, float, renderGroup, smoothstep, step, texture, uniform, vec2 } from 'three/tsl';
+import { atan, exp, float, Fn, If, renderGroup, smoothstep, step, texture, uniform, vec2 } from 'three/tsl';
 import type { Node, UniformNode } from 'three/webgpu';
 
 interface LampBeamParams {
@@ -126,9 +126,15 @@ export default class LampBeamThreeShader {
     }
 
     public getShapeNode(position: Node<'vec3'>): Node<'float'> {
-        const { wobbledRadius } = this._getBeamRadius(position);
-        const insideCone = float(1).sub(smoothstep(float(1).sub(this._softness), 1, wobbledRadius));
-        return insideCone.mul(this._getRangeNode(position));
+        return Fn(() => {
+            const shape = float(0).toVar();
+            If(this._power.greaterThan(0), () => {
+                const { wobbledRadius } = this._getBeamRadius(position);
+                const insideCone = float(1).sub(smoothstep(float(1).sub(this._softness), 1, wobbledRadius));
+                shape.assign(insideCone.mul(this._getRangeNode(position)));
+            });
+            return shape;
+        })();
     }
 
     public getLightMaskNode(position: Node<'vec3'>): Node<'float'> {

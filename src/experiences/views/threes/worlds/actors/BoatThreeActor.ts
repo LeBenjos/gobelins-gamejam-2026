@@ -37,7 +37,7 @@ import {
     type MeshBasicMaterialParameters,
     type MeshStandardMaterialParameters,
 } from 'three';
-import { diffuseColor, normalWorld, positionWorld, shadow } from 'three/tsl';
+import { diffuseColor, Fn, If, normalWorld, positionWorld, shadow, vec3 } from 'three/tsl';
 import { type Node, type ShadowNode } from 'three/webgpu';
 import { DebugSectionId } from '@/constants/DebugSectionId';
 import DebugManager from '@/managers/DebugManager';
@@ -305,7 +305,13 @@ export default class BoatThreeActor extends ThreeGltfActorBase {
     private _generateLampShadow(): ShadowNode {
         const lampShadow = shadow(this._lampLight, this._lampLight.shadow);
         const occlusion = lampShadow as unknown as Node<'vec3'>;
-        this._lampLight.shadow.shadowNode = occlusion.mul(this._lampBeamShader.getLightMaskNode(positionWorld));
+        this._lampLight.shadow.shadowNode = Fn(() => {
+            const light = vec3(0).toVar();
+            If(this._lampBeamShader.power.greaterThan(0), () => {
+                light.assign(occlusion.mul(this._lampBeamShader.getLightMaskNode(positionWorld)));
+            });
+            return light;
+        })();
         return lampShadow;
     }
 
