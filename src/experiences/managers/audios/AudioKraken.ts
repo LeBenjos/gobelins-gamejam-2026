@@ -31,7 +31,7 @@ interface AudioKrakenParams {
     presenceLevel: number;
     presenceWatchLevel: number;
     wakeLevel: number;
-    watchWakeRate: number;
+    underwaterLevel: number;
     beatLevel: number;
     beatGrowth: number;
     gazeLevel: number;
@@ -69,7 +69,7 @@ export default class AudioKraken {
         presenceLevel: 0.7,
         presenceWatchLevel: 1,
         wakeLevel: 1,
-        watchWakeRate: 0.8,
+        underwaterLevel: 1,
         beatLevel: 0.7,
         beatGrowth: 0.15,
         gazeLevel: 1,
@@ -142,9 +142,9 @@ export default class AudioKraken {
     }
 
     public playPhase(phase: KrakenPhase): void {
-        const { wakeLevel, watchWakeRate } = this._params;
-        if (phase === KrakenPhase.DORMANT) return;
-        this._play(SoundId.KRAKEN_WAKE, wakeLevel, phase === KrakenPhase.WATCH ? watchWakeRate : 1);
+        const { wakeLevel, underwaterLevel } = this._params;
+        if (phase === KrakenPhase.TENTACLES) this._play(SoundId.KRAKEN_WAKE, wakeLevel, 1);
+        if (phase === KrakenPhase.WATCH) this._play(SoundId.KRAKEN_UNDERWATER, underwaterLevel, 1);
     }
 
     public playEyeBeat(beat: number): void {
@@ -285,7 +285,7 @@ export default class AudioKraken {
         krakenFolder.addBinding(this._params, 'presenceLevel', { min: 0, max: 3, step: 0.01 });
         krakenFolder.addBinding(this._params, 'presenceWatchLevel', { min: 0, max: 3, step: 0.01 });
         krakenFolder.addBinding(this._params, 'wakeLevel', { min: 0, max: 3, step: 0.01 });
-        krakenFolder.addBinding(this._params, 'watchWakeRate', { min: 0.25, max: 2, step: 0.01 });
+        krakenFolder.addBinding(this._params, 'underwaterLevel', { min: 0, max: 3, step: 0.01 });
         krakenFolder.addBinding(this._params, 'beatLevel', { min: 0, max: 3, step: 0.01 });
         krakenFolder.addBinding(this._params, 'beatGrowth', { min: 0, max: 1, step: 0.01 });
         krakenFolder.addBinding(this._params, 'gazeLevel', { min: 0, max: 3, step: 0.01 });

@@ -59,13 +59,14 @@ class SoundRegistry {
         this._addSpatial(SoundId.GHOST_BURN, AudioBusId.SFX, 'obs_fantome_brulure_boucle.wav', 1.1, 0, 0, 8);
         this._addSpatial(SoundId.FOG_BELL, AudioBusId.AMBIENCE, 'amb_cloche_bouee_boucle.wav', 1, 0, 0, 15);
         this._addSfx(SoundId.STORM_HEARTBEAT, 'amb_coeur_boucle.wav', 1, 0, 0);
-        this._addSfx(SoundId.KRAKEN_PRESENCE, 'kraken_presence_boucle.wav', 0.6, 0, 0);
-        this._addSfx(SoundId.KRAKEN_WAKE, 'kraken_grondement.mp3', 1, 0, 2, 0.35);
+        this._addSfx(SoundId.KRAKEN_PRESENCE, 'krk_fond.mp3', 0.6, 0, 0);
+        this._addSfx(SoundId.KRAKEN_WAKE, 'krk_fond_entree_zone.mp3', 1, 0, 2, 0.35);
+        this._addSfx(SoundId.KRAKEN_UNDERWATER, 'krk_kraken_sous_l_eau.mp3', 1, 0, 2, 0.35);
         this._addSpatial(SoundId.KRAKEN_EMERGE_1, AudioBusId.SFX, 'kraken_emergence_01.mp3', 0.9, 0.06, 1, 25);
         this._addSpatial(SoundId.KRAKEN_EMERGE_2, AudioBusId.SFX, 'kraken_emergence_02.mp3', 0.9, 0.06, 1, 25);
         this._addSpatial(SoundId.KRAKEN_EMERGE_3, AudioBusId.SFX, 'kraken_emergence_03.mp3', 0.9, 0.06, 1, 25);
         this._addSpatial(SoundId.KRAKEN_STREAM, AudioBusId.SFX, 'kraken_ruissellement_boucle.wav', 0.4, 0, 0, 15);
-        this._addSpatial(SoundId.KRAKEN_REAR, AudioBusId.SFX, 'kraken_armement.mp3', 1.4, 0.05, 1, 25);
+        this._addSpatial(SoundId.KRAKEN_REAR, AudioBusId.SFX, 'krk_tentacule_attaque.mp3', 1.4, 0.05, 1, 25);
         this._addSpatial(SoundId.KRAKEN_WHIP, AudioBusId.SFX, 'kraken_fouet.mp3', 1.7, 0.08, 1, 25);
         this._addSpatial(SoundId.KRAKEN_SLAM_1, AudioBusId.SFX, 'kraken_frappe_01.mp3', 1.2, 0.05, 2, 25, 0.4);
         this._addSpatial(SoundId.KRAKEN_SLAM_2, AudioBusId.SFX, 'kraken_frappe_02.mp3', 1.2, 0.05, 2, 25, 0.4);
