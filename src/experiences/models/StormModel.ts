@@ -52,7 +52,7 @@ class StormModel {
         { rate: 0.37, phase: 1.4, weight: 0.2 },
     ];
     private static readonly _DEFAULT_PARAMS: StormParams = {
-        timeLimit: 180,
+        timeLimit: 420,
         warningTime: 10,
         calmIntensity: 0.1,
         rampExponent: 1.5,
