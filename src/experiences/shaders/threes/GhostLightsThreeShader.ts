@@ -3,7 +3,7 @@ import DebugManager from '@/managers/DebugManager';
 import { GhostPhase } from '@/constants/GhostPhase';
 import GhostsModel, { type Ghost } from '@/models/GhostsModel';
 import { Vector3 } from 'three';
-import { float, renderGroup, smoothstep, uniform } from 'three/tsl';
+import { float, Fn, If, renderGroup, smoothstep, uniform } from 'three/tsl';
 import type { Node, UniformNode } from 'three/webgpu';
 
 interface GhostLightsParams {
@@ -25,6 +25,7 @@ export default class GhostLightsThreeShader {
     );
     private readonly _radius: UniformNode<'float', number> = uniform(1).setGroup(renderGroup);
     private readonly _falloffPower: UniformNode<'float', number> = uniform(1).setGroup(renderGroup);
+    private readonly _litCount: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
 
     constructor() {
         this._applyParams();
@@ -36,23 +37,31 @@ export default class GhostLightsThreeShader {
     }
 
     public getFalloffNode(position: Node<'vec3'>): Node<'float'> {
-        let falloff: Node<'float'> = float(0);
-        for (const light of this._lights) {
-            const distance = position.xz.distance(light.xy);
-            const shape = float(1)
-                .sub(smoothstep(0, this._radius, distance))
-                .pow(this._falloffPower);
-            falloff = falloff.add(shape.mul(light.z));
-        }
-        return falloff;
+        return Fn(() => {
+            const falloff = float(0).toVar();
+            If(this._litCount.greaterThan(0), () => {
+                for (const light of this._lights) {
+                    const distance = position.xz.distance(light.xy);
+                    const shape = float(1)
+                        .sub(smoothstep(0, this._radius, distance))
+                        .pow(this._falloffPower);
+                    falloff.addAssign(shape.mul(light.z));
+                }
+            });
+            return falloff;
+        })();
     }
 
     public update(): void {
+        let litCount = 0;
         for (let index = 0; index < this._lights.length; index++) {
             const light = this._lights[index];
             const ghost = GhostsModel.ghosts[index];
-            if (light && ghost) this._updateLight(light.value, ghost);
+            if (!light || !ghost) continue;
+            this._updateLight(light.value, ghost);
+            if (light.value.z > 0) litCount++;
         }
+        this._litCount.value = litCount;
     }
 
     private _updateLight(light: Vector3, ghost: Readonly<Ghost>): void {
