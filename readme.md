@@ -508,7 +508,7 @@ In the test scene, the cone just above the cube is a lamp that follows it (`Foll
 
 #### Leaderboard, virtual keyboard, LEDs
 
-Use the library directly with `import { Axis } from 'axis-api'`: its default import resolves to the wrong object under Vite. Its types are in `types/axis-api.d.ts`; complete them when you use something they don't cover, with every type name starting with `Axis`.
+Use the library directly with `import { Axis } from 'axis-api'`: its default import resolves to the wrong object under Vite. The LED strips go through `AxisManager.setStripsColor()`, driven by `LedManager`; a strip is written LED by LED through the launcher, so send a colour only when it changes, a few times per second at most. Its types are in `types/axis-api.d.ts`; complete them when you use something they don't cover, with every type name starting with `Axis`.
 
 ### Data
 

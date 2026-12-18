@@ -7,6 +7,7 @@ import DomKeyboardManager from '@/managers/doms/DomKeyboardManager';
 import DomPointerManager from '@/managers/doms/DomPointerManager';
 import DomResizeManager from '@/managers/doms/DomResizeManager';
 import GameManager from '@/managers/GameManager';
+import LedManager from '@/managers/LedManager';
 import GyroDynamoManager from '@/managers/GyroDynamoManager';
 import LoaderManager from '@/managers/LoaderManager';
 import SerialControllerManager from '@/managers/SerialControllerManager';
@@ -76,6 +77,7 @@ class InitCommand {
         AudioManager.init();
 
         GameManager.init();
+        LedManager.init();
 
         ThreeAssetManager.init();
         ThreeRaycasterManager.init();

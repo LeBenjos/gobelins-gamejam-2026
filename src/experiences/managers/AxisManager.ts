@@ -15,6 +15,7 @@ import {
     type AxisJoystickPosition,
     type AxisJoystickQuickMoveEvent,
     type AxisJoystickSignalFormat,
+    type AxisLedGroup,
 } from 'axis-api';
 
 interface KeyboardButtonMapping {
@@ -46,6 +47,7 @@ interface GamepadStickMapping {
 class AxisManager {
     private static readonly _GAMEPAD_INDEX: number = 0;
     private static readonly _EXIT_OVERLAY_SELECTOR: string = 'axis-exit-overlay';
+    private static readonly _LED_STRIP_NAMES: readonly string[] = ['left-strip', 'right-strip'];
     private static readonly _GAMEPAD_LEFT_STICK_X_INDEX: number = 0;
     private static readonly _GAMEPAD_LEFT_STICK_Y_INDEX: number = 1;
     private static readonly _EMULATED_SIGNAL_FORMAT: AxisJoystickSignalFormat = { isGamepad: true };
@@ -277,6 +279,23 @@ class AxisManager {
         return button;
     }
 
+    public setStripsColor(color: string): void {
+        for (let strip = 0; strip < this.ledStripCount; strip++) this._getLedStrip(strip).setColor(color);
+    }
+
+    public setStripLedColor(strip: number, index: number, color: string): void {
+        const led = this._getLedStrip(strip).leds[index];
+        if (!led) throw new Error(`[AxisManager]: LED ${index} of strip ${strip} not found`);
+        led.setColor(color);
+    }
+
+    private _getLedStrip(strip: number): AxisLedGroup {
+        const name = AxisManager._LED_STRIP_NAMES[strip] ?? '';
+        const ledStrip = Axis.ledManager.getLedGroupByName(name);
+        if (!ledStrip) throw new Error(`[AxisManager]: LED strip ${strip} ('${name}') not found`);
+        return ledStrip;
+    }
+
     private _getJoystick(gamepadId: AxisGamepadId): AxisJoystick {
         return gamepadId === AxisGamepadId.GAMEPAD_1 ? Axis.joystick1 : Axis.joystick2;
     }
@@ -288,6 +307,14 @@ class AxisManager {
 
     public get isOnMachine(): boolean {
         return Axis.ipcRenderer !== null;
+    }
+
+    public get ledStripCount(): number {
+        return AxisManager._LED_STRIP_NAMES.length;
+    }
+
+    public get ledStripLength(): number {
+        return this._getLedStrip(0).leds.length;
     }
 }
 

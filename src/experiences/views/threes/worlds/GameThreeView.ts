@@ -58,11 +58,15 @@ export default class GameThreeView extends ThreeViewBase {
         [TutorialPageId.CAPTAIN, [ViewId.HTML_TUTORIAL_CAPTAIN]],
         [TutorialPageId.TOOLS, [ViewId.HTML_TUTORIAL_TOOLS]],
     ]);
-    private static readonly _TOGGLE_ZONE_MAP_KEYS: string[] = [KeyboardCode.SHIFT_LEFT, KeyboardCode.KEY_M];
-    private static readonly _DEFAULT_IS_ZONE_MAP_ACTIVE: boolean = true;
+    private static readonly _TOGGLE_DEBUG_VIEWS_KEYS: string[] = [KeyboardCode.SHIFT_LEFT, KeyboardCode.KEY_M];
+    private static readonly _DEFAULT_ARE_DEBUG_VIEWS_SHOWN: boolean = true;
+    private static readonly _DEBUG_HTML_VIEW_IDS: readonly HTMLViewId[] = [
+        ViewId.HTML_ZONE_MAP,
+        ViewId.HTML_LED_STRIPS,
+    ];
 
     private _shownHTMLViewIds: readonly HTMLViewId[] = [];
-    private _isZoneMapActive = GameThreeView._DEFAULT_IS_ZONE_MAP_ACTIVE;
+    private _areDebugViewsShown = GameThreeView._DEFAULT_ARE_DEBUG_VIEWS_SHOWN;
 
     constructor(scene: Scene) {
         super(ViewId.THREE_GAME, scene);
@@ -80,7 +84,7 @@ export default class GameThreeView extends ThreeViewBase {
         GameManager.start();
         this._addCallbacks();
         this._showStateHTMLView(GameModel.state);
-        if (DebugManager.isActive) this._updateZoneMap();
+        if (DebugManager.isActive) this._updateDebugViews();
     }
 
     public override reset(): void {
@@ -89,7 +93,7 @@ export default class GameThreeView extends ThreeViewBase {
         this._removeCallbacks();
         for (const htmlViewId of this._shownHTMLViewIds) void HTMLEngine.hide(htmlViewId);
         this._shownHTMLViewIds = [];
-        void HTMLEngine.hide(ViewId.HTML_ZONE_MAP);
+        for (const htmlViewId of GameThreeView._DEBUG_HTML_VIEW_IDS) void HTMLEngine.hide(htmlViewId);
     }
 
     private _addCallbacks(): void {
@@ -111,17 +115,19 @@ export default class GameThreeView extends ThreeViewBase {
 
     private readonly _onKeyDown = (e: KeyboardEvent): void => {
         if (e.repeat) return;
-        if (DomKeyboardManager.areAllKeysDown(GameThreeView._TOGGLE_ZONE_MAP_KEYS)) this._toggleZoneMap();
+        if (DomKeyboardManager.areAllKeysDown(GameThreeView._TOGGLE_DEBUG_VIEWS_KEYS)) this._toggleDebugViews();
     };
 
-    private _toggleZoneMap(): void {
-        this._isZoneMapActive = !this._isZoneMapActive;
-        this._updateZoneMap();
+    private _toggleDebugViews(): void {
+        this._areDebugViewsShown = !this._areDebugViewsShown;
+        this._updateDebugViews();
     }
 
-    private _updateZoneMap(): void {
-        if (this._isZoneMapActive) void HTMLEngine.show(ViewId.HTML_ZONE_MAP);
-        else void HTMLEngine.hide(ViewId.HTML_ZONE_MAP);
+    private _updateDebugViews(): void {
+        for (const htmlViewId of GameThreeView._DEBUG_HTML_VIEW_IDS) {
+            if (this._areDebugViewsShown) void HTMLEngine.show(htmlViewId);
+            else void HTMLEngine.hide(htmlViewId);
+        }
     }
 
     private readonly _onTutorialPageChange = (page: TutorialPageId): void => {

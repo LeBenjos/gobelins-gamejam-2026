@@ -18,6 +18,7 @@ const HTMLViewId = {
     HTML_REPAIR: 'HTML_REPAIR',
     HTML_GAME_OVER: 'HTML_GAME_OVER',
     HTML_ZONE_MAP: 'HTML_ZONE_MAP',
+    HTML_LED_STRIPS: 'HTML_LED_STRIPS',
 } as const;
 
 export const ViewId = {

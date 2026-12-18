@@ -3,6 +3,7 @@ import { ViewId, type HTMLViewId } from '@/constants/ViewId';
 import type HTMLViewBase from '@/views/htmls/bases/HTMLViewBase';
 import DebugManager from '@/managers/DebugManager';
 import ScreenPalette from '@/views/htmls/bases/ScreenPalette';
+import LedStripsHTMLView from '@/views/htmls/debugs/LedStripsHTMLView';
 import ZoneMapHTMLView from '@/views/htmls/debugs/ZoneMapHTMLView';
 import CalibrationHTMLView from '@/views/htmls/games/CalibrationHTMLView';
 import GameOverHTMLView from '@/views/htmls/games/GameOverHTMLView';
@@ -48,6 +49,7 @@ class HTMLEngine {
         this._viewBuilder.set(ViewId.HTML_REPAIR, RepairHTMLView);
         this._viewBuilder.set(ViewId.HTML_GAME_OVER, GameOverHTMLView);
         this._viewBuilder.set(ViewId.HTML_ZONE_MAP, ZoneMapHTMLView);
+        this._viewBuilder.set(ViewId.HTML_LED_STRIPS, LedStripsHTMLView);
     }
 
     private _generateDeclaredViews(): void {
