@@ -78,6 +78,7 @@ export default class LampBeamThreeShader {
     private readonly _smudgeScale: UniformNode<'float', number> = uniform(1).setGroup(renderGroup);
     private readonly _smudgeStrength: UniformNode<'float', number> = uniform(0).setGroup(renderGroup);
     private readonly _noiseTexture: CanvasTexture;
+    private readonly _shapeNodes = new Map<Node<'vec3'>, Node<'float'>>();
 
     constructor() {
         this._applyParams();
@@ -126,6 +127,15 @@ export default class LampBeamThreeShader {
     }
 
     public getShapeNode(position: Node<'vec3'>): Node<'float'> {
+        let shape = this._shapeNodes.get(position);
+        if (!shape) {
+            shape = this._generateShapeNode(position);
+            this._shapeNodes.set(position, shape);
+        }
+        return shape;
+    }
+
+    private _generateShapeNode(position: Node<'vec3'>): Node<'float'> {
         return Fn(() => {
             const shape = float(0).toVar();
             If(this._power.greaterThan(0), () => {
