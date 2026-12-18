@@ -49,6 +49,7 @@ class LedManager {
         GameState.TUTORIAL,
         GameState.CALIBRATION,
         GameState.SAILING,
+        GameState.ARRIVAL,
     ];
     private static readonly _QUANTIZE_MASK: number = 0xf8f8f8;
     private static readonly _HEX_RADIX: number = 16;
@@ -146,6 +147,9 @@ class LedManager {
             case GameState.SAILING:
                 this._addSea();
                 break;
+            case GameState.ARRIVAL:
+                this._addRelight();
+                break;
             case GameState.REPAIR:
                 this._addLayer(this._params.winColor, 1);
                 break;
@@ -175,6 +179,13 @@ class LedManager {
 
     private _addLighthouse(): void {
         this._addEvent(this._params.dangerColor, LighthouseModel.lightPower * this._params.lighthouseGain);
+    }
+
+    private _addRelight(): void {
+        const litWeight = GameModel.lighthouseLitWeight;
+        const power = GameModel.lighthousePower;
+        this._addLayer(this._params.dangerColor, power * (1 - litWeight) * this._params.lighthouseGain);
+        this._addLayer(this._params.winColor, power * litWeight);
     }
 
     private _addSea(): void {

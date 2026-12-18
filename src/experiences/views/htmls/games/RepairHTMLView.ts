@@ -14,11 +14,12 @@ export default class RepairHTMLView extends HTMLViewBase {
     private static readonly _SECONDS_PER_MINUTE: number = 60;
     private static readonly _FOLDER_TITLE: string = 'Screen';
     private static readonly _DEFAULT_PARAMS = {
-        repairBackdropCenter: 0.35,
-        repairBackdropEdge: 0.75,
+        repairBackdropCenter: 0.15,
+        repairBackdropEdge: 0.6,
         repairTitleSize: 3.25,
         repairTimeSize: 0.85,
         repairGap: 0.75,
+        repairDelay: 3.5,
     };
     private static readonly _DETAIL_KEYS: (keyof typeof RepairHTMLView._DEFAULT_PARAMS)[] = ['repairGap'];
 
@@ -39,6 +40,7 @@ export default class RepairHTMLView extends HTMLViewBase {
             repairTitleSize: { min: 1, max: 8, step: 0.05 },
             repairTimeSize: { min: 0.5, max: 3, step: 0.05 },
             repairGap: { min: 0, max: 4, step: 0.05 },
+            repairDelay: { min: 0, max: 10, step: 0.1 },
         });
     }
 

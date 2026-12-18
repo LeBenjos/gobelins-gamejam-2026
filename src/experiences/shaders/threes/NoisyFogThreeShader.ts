@@ -612,13 +612,12 @@ export default class NoisyFogThreeShader {
     }
 
     private _applyGlowColors(): void {
-        const isLit = GameModel.isLighthouseLit;
+        const litWeight = GameModel.lighthouseLitWeight;
         const power = GameModel.lighthousePower;
+        const { storm, stormCore, lit, litCore } = this._glowColors;
         this._glowPower.value = power;
-        this._glowColor.value.copy(isLit ? this._glowColors.lit : this._glowColors.storm).multiplyScalar(power);
-        this._glowCoreColor.value
-            .copy(isLit ? this._glowColors.litCore : this._glowColors.stormCore)
-            .multiplyScalar(power);
+        this._glowColor.value.lerpColors(storm, lit, litWeight).multiplyScalar(power);
+        this._glowCoreColor.value.lerpColors(stormCore, litCore, litWeight).multiplyScalar(power);
     }
 
     private _applyFogZone(fogWeight: number): void {

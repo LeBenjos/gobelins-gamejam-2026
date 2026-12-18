@@ -119,6 +119,7 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
     private readonly _beamMistScale: UniformNode<'float', number>;
     private readonly _stormLightColor: Color = new Color(LighthouseThreeActor._STORM_LIGHT_COLOR);
     private readonly _litLightColor: Color = new Color(LighthouseThreeActor._LIT_LIGHT_COLOR);
+    private readonly _lightColor: Color = new Color(LighthouseThreeActor._STORM_LIGHT_COLOR);
     private readonly _haloMaterial: SpriteNodeMaterial;
     private readonly _halo: Sprite;
     private readonly _fogZoneParams: FogZoneParams = { ...LighthouseThreeActor._DEFAULT_FOG_ZONE_PARAMS };
@@ -128,7 +129,7 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
     private readonly _beamPivot: Group;
     private readonly _beams: Mesh[];
     private readonly _beamSpinBehavior: SpinThreeBehavior;
-    private _isLit = false;
+    private _litWeight = 0;
     private _power = 1;
 
     constructor(noisyFog: NoisyFogThreeShader) {
@@ -170,9 +171,9 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
     }
 
     private _applyLightColor(): void {
-        this._isLit = GameModel.isLighthouseLit;
+        this._litWeight = GameModel.lighthouseLitWeight;
         this._power = GameModel.lighthousePower;
-        const color = this._isLit ? this._litLightColor : this._stormLightColor;
+        const color = this._lightColor.lerpColors(this._stormLightColor, this._litLightColor, this._litWeight);
         this._light.color.copy(color).multiplyScalar(this._power);
         this._projectorMaterial.color.copy(color).multiplyScalar(this._power);
         this._haloMaterial.color.copy(color);
@@ -317,7 +318,8 @@ export default class LighthouseThreeActor extends ThreeGltfActorBase {
 
     public override update(dt: number): void {
         super.update(dt);
-        const hasLightChanged = GameModel.isLighthouseLit !== this._isLit || GameModel.lighthousePower !== this._power;
+        const hasLightChanged =
+            GameModel.lighthouseLitWeight !== this._litWeight || GameModel.lighthousePower !== this._power;
         if (hasLightChanged) this._applyLightColor();
         this._applyVisibility();
     }

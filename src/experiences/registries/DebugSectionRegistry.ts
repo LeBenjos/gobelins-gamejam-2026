@@ -136,7 +136,7 @@ class DebugSectionRegistry {
             isWreck: false,
             isHeld: false,
             isNearLighthouse: true,
-            folderTitles: [],
+            folderTitles: ['Camera'],
         });
         this._add(DebugSectionId.REPAIR, {
             title: '10 · Repair',

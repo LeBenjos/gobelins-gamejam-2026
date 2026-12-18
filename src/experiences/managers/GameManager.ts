@@ -34,7 +34,7 @@ interface ForcedZoneShortcut {
 interface GameParams {
     menuInputDelay: number;
     gameOverDuration: number;
-    repairDuration: number;
+    repairInputDelay: number;
 }
 
 class GameManager {
@@ -43,6 +43,7 @@ class GameManager {
     private static readonly _SEED_RANGE: number = 2 ** 32;
     private static readonly _ZONE_SEARCH_PARAM: string = 'zone';
     private static readonly _START_SEARCH_PARAM: string = 'start';
+    private static readonly _ARRIVAL_START_LEAD: number = 20;
     private static readonly _LIGHTHOUSE_START: string = 'lighthouse';
     private static readonly _FORCED_ZONE_SHORTCUTS: readonly ForcedZoneShortcut[] = [
         { keys: [KeyboardCode.SHIFT_LEFT, KeyboardCode.DIGIT_0], zone: null },
@@ -64,7 +65,7 @@ class GameManager {
     private static readonly _DEFAULT_PARAMS: GameParams = {
         menuInputDelay: 0.5,
         gameOverDuration: 30,
-        repairDuration: 3,
+        repairInputDelay: 4,
     };
 
     private readonly _params: GameParams = { ...GameManager._DEFAULT_PARAMS };
@@ -175,8 +176,11 @@ class GameManager {
             case GameState.SAILING:
                 this._updateSailing(dt);
                 break;
+            case GameState.ARRIVAL:
+                this._updateArrival(dt);
+                break;
             case GameState.REPAIR:
-                this._updateRepair();
+                this._updateRepair(dt);
                 break;
             case GameState.GAME_OVER:
                 this._updateGameOver(dt);
@@ -187,7 +191,7 @@ class GameManager {
     private _updateTitle(dt: number): void {
         ViewpointModel.update(dt);
         StormModel.updateWeather(dt);
-        LighthouseModel.updateGlitch(dt);
+        if (!GameModel.isLighthouseRepaired) LighthouseModel.updateGlitch(dt);
     }
 
     private _updateSailing(dt: number): void {
@@ -221,9 +225,19 @@ class GameManager {
         return this._hasController() ? GameManager._CONTROLLER_STEER_GAMEPAD_ID : GameManager._PILOT_GAMEPAD_ID;
     }
 
-    private _updateRepair(): void {
-        if (this._isHoldingScreen) return;
-        if (GameModel.stateTime >= this._params.repairDuration) this._resetModels(this._getRunSeed(), GameState.MENU);
+    private _updateArrival(dt: number): void {
+        BoatModel.sailToward(dt, LighthouseModel.x, LighthouseModel.z);
+        LampModel.aimAhead(dt);
+        StormModel.updateWeather(dt);
+        ZoneModel.update();
+        LighthouseModel.update();
+        GhostsModel.dismiss(dt);
+        TornadoesModel.dismiss(dt);
+    }
+
+    private _updateRepair(dt: number): void {
+        BoatModel.dock(dt);
+        LampModel.aimAhead(dt);
     }
 
     private _updateGameOver(dt: number): void {
@@ -237,7 +251,8 @@ class GameManager {
     }
 
     private _moveBoatNearLighthouse(): void {
-        LevelModel.getPathPoint(LevelModel.radius - LevelModel.lighthouseClearRadius, this._arrivalPoint);
+        const distance = LighthouseModel.approachRadius + GameManager._ARRIVAL_START_LEAD;
+        LevelModel.getPathPoint(LevelModel.radius - distance, this._arrivalPoint);
         const { x, z } = this._arrivalPoint;
         BoatModel.reset(x, z, Math.atan2(LighthouseModel.x - x, LighthouseModel.z - z));
     }
@@ -302,6 +317,12 @@ class GameManager {
         return !AxisManager.isOnMachine && buttonKey === GameManager._COMPUTER_SKIP_BUTTON_KEY;
     }
 
+    private _leaveRepair(buttonKey: AxisButtonKey): void {
+        if (buttonKey !== GameManager._CONTINUE_BUTTON_KEY) return;
+        if (GameModel.stateTime < this._params.repairInputDelay) return;
+        this._resetModels(this._getRunSeed(), GameState.MENU);
+    }
+
     private _replay(buttonKey: AxisButtonKey): void {
         if (buttonKey !== GameManager._CONTINUE_BUTTON_KEY) return;
         if (GameModel.stateTime < this._params.menuInputDelay) return;
@@ -337,6 +358,10 @@ class GameManager {
             this._useTutorialButton(buttonKey);
             return;
         }
+        if (GameModel.state === GameState.REPAIR) {
+            this._leaveRepair(buttonKey);
+            return;
+        }
         if (GameModel.state === GameState.GAME_OVER) {
             this._replay(buttonKey);
             return;
@@ -352,7 +377,7 @@ class GameManager {
         const debugFolder = DebugManager.addFolder(GameManager._DEBUG_TITLE);
         debugFolder.addBinding(this._params, 'menuInputDelay', { min: 0, max: 3, step: 0.1 });
         debugFolder.addBinding(this._params, 'gameOverDuration', { min: 0, max: 120, step: 1 });
-        debugFolder.addBinding(this._params, 'repairDuration', { min: 0, max: 10, step: 0.1 });
+        debugFolder.addBinding(this._params, 'repairInputDelay', { min: 0, max: 10, step: 0.1 });
         GameModel.setupDebug(debugFolder);
         TutorialModel.setupDebug(debugFolder);
         BoatModel.setupDebug(debugFolder);

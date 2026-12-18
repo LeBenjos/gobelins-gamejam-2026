@@ -540,7 +540,7 @@ Add `#debug` to the URL: `http://localhost:5173/#debug`.
 - `Left Shift + C`: toggle the debug camera (OrbitControls)
 - `Left Shift + W`: toggle wireframe
 - `Left Shift + 1` to `6`: force a zone over the whole sea (neutral, fog, typhoon, ghosts, rocks, kraken); `Left Shift + 0` brings the map back. The choice stays in the URL (`?zone=fog`), so it survives a reload
-- `?start=lighthouse` (or Show in "9 · Arrival"): start the run where the rocks end around the lighthouse, 50 m out, heading for it, to work on the arrival; any other Show removes it
+- `?start=lighthouse` (or Show in "9 · Arrival"): start the run 70 m from the lighthouse, 20 m before the arrival takes the boat over, heading for it, to work on the arrival; any other Show removes it
 - `?device=machine` (or `forcedDevice` in the Gyro Dynamo folder): show the screens and flow of another setup (`controller`, `gamepad`, `keyboard`, `machine`), for example the machine without the controller from the dev computer
 - `Left Shift + M`, in the game world: hide or show the map of the zones in the bottom right corner, shown by default, with the route, the lighthouse and the boat; the zone the boat is in is underlined in the legend
 - `Left Ctrl + Click`, with the debug camera on: center it on an object

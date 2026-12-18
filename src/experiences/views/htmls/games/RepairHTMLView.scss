@@ -17,11 +17,13 @@ body {
             color: $hudInk;
             text-align: center;
             user-select: none;
+            animation: repair-in 1.2s ease calc(var(--repair-delay) * 1s) both;
 
             .repair-title {
                 margin: 0;
                 font-family: $hudSerifFontFamily;
                 font-size: calc(var(--repair-title-size) * 1rem);
+                animation: reveal-in $revealDuration $revealEase calc(var(--repair-delay) * 1s) both;
             }
 
             .repair-time {
@@ -30,7 +32,47 @@ body {
                 font-family: $hudMonoFontFamily;
                 font-size: calc(var(--repair-time-size) * 1rem);
                 letter-spacing: 0.2em;
+                animation: reveal-in $revealDuration $revealEase calc(var(--repair-delay) * 1s + #{$revealStagger * 2})
+                    both;
+            }
+
+            .repair-cta {
+                @include textCta;
+                position: absolute;
+                bottom: toVw(300px);
+                left: 0;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: toVw(40px);
+                width: 100%;
+                margin: 0;
+                animation:
+                    reveal-in $revealDuration $revealEase calc(var(--repair-delay) * 1s + #{$revealStagger * 4}) both,
+                    repair-cta-pulse 1.6s ease-in-out
+                        calc(var(--repair-delay) * 1s + #{$revealStagger * 4 + $revealDuration}) infinite alternate;
+            }
+
+            .repair-cta-icon {
+                width: 1.2em;
+                height: 1.2em;
             }
         }
+    }
+}
+
+@keyframes repair-in {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes repair-cta-pulse {
+    from {
+        opacity: 1;
+    }
+
+    to {
+        opacity: 0.45;
     }
 }

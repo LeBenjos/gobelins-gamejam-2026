@@ -38,6 +38,15 @@ interface GameCameraParams {
     driftBob: number;
     driftRoll: number;
     lookDelay: number;
+    approachDuration: number;
+    approachHeight: number;
+    approachLookHeight: number;
+    approachTurn: number;
+    arrivalDuration: number;
+    arrivalAngle: number;
+    arrivalDistance: number;
+    arrivalHeight: number;
+    arrivalLanternAngle: number;
     departureDuration: number;
     departureShakeDuration: number;
     departureShakeAmplitude: number;
@@ -105,6 +114,15 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
         driftBob: 0.25,
         driftRoll: 2,
         lookDelay: 0.4,
+        approachDuration: 2.5,
+        approachHeight: 8,
+        approachLookHeight: 24,
+        approachTurn: 0.5,
+        arrivalDuration: 4,
+        arrivalAngle: 20,
+        arrivalDistance: 55,
+        arrivalHeight: 3,
+        arrivalLanternAngle: 12,
         departureDuration: 4,
         departureShakeDuration: 0.8,
         departureShakeAmplitude: 0.06,
@@ -287,7 +305,8 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
     }
 
     private _place(followWeight: number): void {
-        const { distance, height, lookAhead } = this._params;
+        const { distance, height, lookAhead, approachHeight, arrivalAngle, arrivalDistance, arrivalHeight } =
+            this._params;
         const { driftDistanceSwing, driftBob, driftRoll, lookDelay } = this._params;
         const time = this._driftTime;
         const swell = GameModel.state === GameState.GAME_OVER ? 0 : 1;
@@ -297,21 +316,59 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
             swell * driftDistanceSwing * HarmonicUtils.Sum(time, GameThreeCameraController._DRIFT_DISTANCE_HARMONICS);
         const bob = driftBob * drift * HarmonicUtils.Sum(time, GameThreeCameraController._DRIFT_BOB_HARMONICS);
         const roll = driftRoll * drift * HarmonicUtils.Sum(time, GameThreeCameraController._DRIFT_ROLL_HARMONICS);
-        const angle = this._followHeading + MathUtils.lerp(this._orbitAngle, this._followAngle, followWeight);
-        const cameraDistance = MathUtils.lerp(this._getOrbitDistance() + breathing, distance, followWeight);
+        const approach = this._getApproach();
+        const arrival = this._getArrival();
+        const followAngle = MathUtils.lerp(this._orbitAngle, this._followAngle, followWeight);
+        const angle = this._followHeading + followAngle + arrival * arrivalAngle * MathUtils.DEG2RAD;
+        const followDistance = MathUtils.lerp(this._getOrbitDistance() + breathing, distance, followWeight);
+        const cameraDistance = MathUtils.lerp(followDistance, arrivalDistance, arrival);
+        const followHeight = MathUtils.lerp(this._getOrbitHeight(), height, followWeight);
+        const approachedHeight = MathUtils.lerp(followHeight, approachHeight, approach);
         const forwardX = Math.sin(this._followHeading);
         const forwardZ = Math.cos(this._followHeading);
         this._container.position.set(
             this._followX + Math.sin(angle) * cameraDistance,
-            MathUtils.lerp(this._getOrbitHeight(), height, followWeight) + bob,
+            MathUtils.lerp(approachedHeight, arrivalHeight, arrival) + bob,
             this._followZ + Math.cos(angle) * cameraDistance
         );
         this._aimOrbitLook();
         this._followLookPosition.set(this._followX + forwardX * lookAhead, 0, this._followZ + forwardZ * lookAhead);
+        this._aimLighthouseApproach(approach, arrival);
         this._lookAtPosition.lerp(this._followLookPosition, lookWeight);
         this._camera.position.setScalar(0);
         this._camera.lookAt(this._lookAtPosition);
         this._camera.rotateZ(roll * MathUtils.DEG2RAD);
+    }
+
+    private _getArrival(): number {
+        if (GameModel.state !== GameState.REPAIR) return 0;
+        return MathUtils.smootherstep(GameModel.stateTime, 0, this._params.arrivalDuration);
+    }
+
+    private _getApproach(): number {
+        if (GameModel.state === GameState.REPAIR) return 1;
+        if (GameModel.state !== GameState.ARRIVAL) return 0;
+        return MathUtils.smootherstep(GameModel.stateTime, 0, this._params.approachDuration);
+    }
+
+    private _aimLighthouseApproach(approach: number, arrival: number): void {
+        if (approach <= 0) return;
+        const { x, y, z } = this._container.position;
+        const aheadX = this._followLookPosition.x - x;
+        const aheadZ = this._followLookPosition.z - z;
+        const aheadYaw = Math.atan2(aheadX, aheadZ);
+        const aheadPitch = Math.atan2(this._followLookPosition.y - y, Math.hypot(aheadX, aheadZ));
+        const towardX = LighthouseModel.lightX - x;
+        const towardZ = LighthouseModel.lightZ - z;
+        const range = Math.hypot(towardX, towardZ);
+        const { approachLookHeight, arrivalLanternAngle } = this._params;
+        const lanternLift = arrival * arrivalLanternAngle * MathUtils.DEG2RAD;
+        const towardPitch = Math.atan2(approachLookHeight - y, range) - lanternLift;
+        const turn = MathUtils.smoothstep(approach, 0, this._params.approachTurn);
+        const yaw = aheadYaw + AngleUtils.Wrap(Math.atan2(towardX, towardZ) - aheadYaw) * turn;
+        const pitch = MathUtils.lerp(aheadPitch, towardPitch, approach);
+        const reach = range * Math.cos(pitch);
+        this._followLookPosition.set(x + Math.sin(yaw) * reach, y + Math.sin(pitch) * range, z + Math.cos(yaw) * reach);
     }
 
     private _applyShake(dt: number): void {
@@ -387,6 +444,19 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
         detailsFolder.addBinding(this._params, 'lookDelay', { min: 0, max: 0.95, step: 0.05 });
     }
 
+    private _setupArrivalDebug(): void {
+        const folder = DebugManager.getSectionFolder(DebugSectionId.ARRIVAL, 'Camera');
+        folder.addBinding(this._params, 'approachDuration', { min: 0.1, max: 10, step: 0.1 });
+        folder.addBinding(this._params, 'approachHeight', { min: 0.5, max: 40, step: 0.5 });
+        folder.addBinding(this._params, 'approachLookHeight', { min: 0, max: 40, step: 0.5 });
+        folder.addBinding(this._params, 'approachTurn', { min: 0.01, max: 1, step: 0.01 });
+        folder.addBinding(this._params, 'arrivalDuration', { min: 0.1, max: 10, step: 0.1 });
+        folder.addBinding(this._params, 'arrivalAngle', { min: -180, max: 180, step: 1 });
+        folder.addBinding(this._params, 'arrivalDistance', { min: 3, max: 60, step: 0.5 });
+        folder.addBinding(this._params, 'arrivalHeight', { min: 0.5, max: 40, step: 0.5 });
+        folder.addBinding(this._params, 'arrivalLanternAngle', { min: -17, max: 17, step: 0.5 });
+    }
+
     private _setupHitDebug(): void {
         const hitFolder = DebugManager.getSectionFolder(DebugSectionId.ROCKS, 'Hit on a rock');
         const folder = hitFolder.addFolder({ title: 'Camera shake', expanded: false });
@@ -416,5 +486,6 @@ export default class GameThreeCameraController extends ThreeCameraControllerBase
         this._setupSailingDebug();
         this._setupHitDebug();
         this._setupWreckDebug();
+        this._setupArrivalDebug();
     }
 }

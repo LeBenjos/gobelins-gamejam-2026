@@ -4,6 +4,7 @@ export const GameState = {
     CALIBRATION: 'CALIBRATION',
     INTRO: 'INTRO',
     SAILING: 'SAILING',
+    ARRIVAL: 'ARRIVAL',
     REPAIR: 'REPAIR',
     OUTRO: 'OUTRO',
     GAME_OVER: 'GAME_OVER',

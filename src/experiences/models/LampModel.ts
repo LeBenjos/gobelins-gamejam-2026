@@ -236,6 +236,12 @@ class LampModel {
         this._angle = BoatModel.heading + this._getRelativeAngle(this._angle);
     }
 
+    public aimAhead(dt: number): void {
+        if (this._isOverloaded) this._recover();
+        this.keepCharged();
+        this.update(dt, 0, 0, 0, false);
+    }
+
     public sink(dt: number, yaw: number, pitch: number): void {
         this._charge = Math.max(0, this._charge - this._params.sinkDrainRate * dt);
         this.update(dt, yaw, pitch, 0, false);
