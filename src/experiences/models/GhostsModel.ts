@@ -51,6 +51,7 @@ interface GhostsParams {
     beamTolerance: number;
     minLampPower: number;
     dissolveDuration: number;
+    watchDissolveDuration: number;
     exposureRecovery: number;
     exposureSlowdown: number;
 }
@@ -88,6 +89,7 @@ class GhostsModel {
         beamTolerance: 3,
         minLampPower: 0.3,
         dissolveDuration: 2.5,
+        watchDissolveDuration: 1.2,
         exposureRecovery: 0.5,
         exposureSlowdown: 0.8,
     };
@@ -199,10 +201,16 @@ class GhostsModel {
 
     private _updateExposure(ghost: Ghost, dt: number): void {
         if (ghost.phase === GhostPhase.VANISH) return;
-        const { dissolveDuration, exposureRecovery } = this._params;
-        const change = this._isLit(ghost) ? ghost.presence / dissolveDuration : -exposureRecovery;
+        const change = this._isLit(ghost)
+            ? ghost.presence / this._getDissolveDuration()
+            : -this._params.exposureRecovery;
         ghost.exposure = MathUtils.clamp(ghost.exposure + change * dt, 0, 1);
         if (ghost.exposure >= 1) this._setPhase(ghost, GhostPhase.VANISH);
+    }
+
+    private _getDissolveDuration(): number {
+        const { dissolveDuration, watchDissolveDuration } = this._params;
+        return KrakenModel.phase === KrakenPhase.WATCH ? watchDissolveDuration : dissolveDuration;
     }
 
     private _isOutOfLampReach(ghost: Ghost): boolean {
@@ -326,6 +334,7 @@ class GhostsModel {
         ghostsFolder.addBinding(this._params, 'beamTolerance', { min: 0, max: 30, step: 0.5 });
         ghostsFolder.addBinding(this._params, 'minLampPower', { min: 0, max: 1, step: 0.01 });
         ghostsFolder.addBinding(this._params, 'dissolveDuration', { min: 0.1, max: 10, step: 0.1 });
+        ghostsFolder.addBinding(this._params, 'watchDissolveDuration', { min: 0.1, max: 10, step: 0.1 });
         ghostsFolder.addBinding(this._params, 'exposureRecovery', { min: 0, max: 5, step: 0.05 });
         ghostsFolder.addBinding(this._params, 'exposureSlowdown', { min: 0, max: 1, step: 0.05 });
     }
